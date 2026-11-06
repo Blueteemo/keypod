@@ -25,9 +25,17 @@ private val COMMON = mapOf(
     KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE to Act.PLAY,
     KeyEvent.KEYCODE_MEDIA_NEXT to Act.NEXT,
     KeyEvent.KEYCODE_MEDIA_PREVIOUS to Act.PREV,
+    // number-pad navigation works everywhere, so a phone that reports the wrong keyboard type still works
+    KeyEvent.KEYCODE_2 to Act.UP,
+    KeyEvent.KEYCODE_8 to Act.DOWN,
+    KeyEvent.KEYCODE_4 to Act.PREV,
+    KeyEvent.KEYCODE_6 to Act.NEXT,
+    KeyEvent.KEYCODE_5 to Act.SELECT,
+    KeyEvent.KEYCODE_STAR to Act.BACK,
+    KeyEvent.KEYCODE_POUND to Act.PLAY,
 )
 
-/** Default keys per profile. Letters stay free on keyboards so they can type and jump in lists. */
+/** Default keys per profile. Letters stay free on keyboards so they can type and jump in lists; digits type only in search. */
 fun defaultKeys(p: Profile): Map<Int, Act> = COMMON + when (p) {
     Profile.SCROLL_ASSIST -> mapOf(
         KeyEvent.KEYCODE_DEL to Act.BACK,
@@ -43,16 +51,9 @@ fun defaultKeys(p: Profile): Map<Int, Act> = COMMON + when (p) {
         KeyEvent.KEYCODE_SPACE to Act.PLAY,
     )
     Profile.KEYPAD -> mapOf(
-        KeyEvent.KEYCODE_2 to Act.UP,
-        KeyEvent.KEYCODE_8 to Act.DOWN,
-        KeyEvent.KEYCODE_4 to Act.PREV,
-        KeyEvent.KEYCODE_6 to Act.NEXT,
-        KeyEvent.KEYCODE_5 to Act.SELECT,
         KeyEvent.KEYCODE_CALL to Act.SELECT,
-        KeyEvent.KEYCODE_STAR to Act.BACK,
         KeyEvent.KEYCODE_SOFT_LEFT to Act.BACK,
         KeyEvent.KEYCODE_MENU to Act.BACK,
-        KeyEvent.KEYCODE_POUND to Act.PLAY,
         KeyEvent.KEYCODE_SOFT_RIGHT to Act.PLAY,
     )
 }

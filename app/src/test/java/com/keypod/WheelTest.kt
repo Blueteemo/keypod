@@ -18,7 +18,7 @@ class WheelTest {
 
     @Test fun profilesMapTheirOwnKeys() {
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.KEYPAD, emptyMap()))
-        assertEquals(null, keyAct(KeyEvent.KEYCODE_2, Profile.SCROLL_ASSIST, emptyMap())) // digits type on keyboards
+        assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.SCROLL_ASSIST, emptyMap())) // digit nav works on every layout
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_W, Profile.QWERTY, emptyMap()))
         assertEquals(null, keyAct(KeyEvent.KEYCODE_W, Profile.SCROLL_ASSIST, emptyMap())) // letters jump in lists
         assertEquals(Act.BACK, keyAct(KeyEvent.KEYCODE_DEL, Profile.SCROLL_ASSIST, emptyMap()))

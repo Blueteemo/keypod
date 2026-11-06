@@ -21,13 +21,15 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 
 <p>
   <img src="docs/main.png" width="32%" alt="Main menu">
-  <img src="docs/artists.png" width="32%" alt="Artists">
+  <img src="docs/search.png" width="32%" alt="Search while you type">
   <img src="docs/now.png" width="32%" alt="Now Playing">
 </p>
 <p>
-  <img src="docs/titan-square.png" width="32%" alt="Square screen (Unihertz Titan)">
-  <img src="docs/portrait.png" width="16%" alt="Tall screen">
+  <img src="docs/charts.png" width="32%" alt="Discover: charts">
+  <img src="docs/radio.png" width="32%" alt="Live radio">
+  <img src="docs/menu.png" width="32%" alt="Song menu">
 </p>
+<sub>Screenshots at the Titan 2 Elite's 1080 × 1200 screen.</sub>
 
 ## Features
 
