@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
 }
@@ -15,12 +17,27 @@ android {
         versionName = "0.1.0"
     }
 
+    // release key lives outside the repo; without it release builds fall back to the debug key
+    val keyProps = Properties().apply {
+        file(System.getProperty("user.home") + "/.local/share/keypod/signing.properties").takeIf { it.exists() }?.inputStream()?.use(::load)
+    }
+    signingConfigs {
+        keyProps.getProperty("KEYPOD_STORE")?.let { store ->
+            create("release") {
+                storeFile = file(store)
+                storePassword = keyProps.getProperty("KEYPOD_PASS")
+                keyAlias = "keypod"
+                keyPassword = keyProps.getProperty("KEYPOD_PASS")
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
 
