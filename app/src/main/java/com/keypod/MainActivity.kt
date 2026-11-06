@@ -12,17 +12,25 @@ import android.os.BatteryManager
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
-import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.ctify.player.CtifyApp
+import com.ctify.player.player.PlaybackService
+import com.ctify.player.player.PlayerHub
+import com.ctify.player.ui.songs.Snack
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class MainActivity : Activity() {
     lateinit var pod: PodView
-    var player: MediaController? = null; private set
+    lateinit var controls: Controls
+    lateinit var menus: Menus
+    val app: CtifyApp get() = application as CtifyApp
     private var future: ListenableFuture<MediaController>? = null
-    private val prefs by lazy { getSharedPreferences("keypod", MODE_PRIVATE) }
     private lateinit var clicker: Clicker
+    private var skipping = false
 
     private val battRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent) {
@@ -33,192 +41,142 @@ class MainActivity : Activity() {
         }
     }
 
-    private val playerListener = object : Player.Listener {
-        override fun onEvents(p: Player, events: Player.Events) {
-            (pod.stack.first() as ListScreen).refresh()
-            pod.invalidate()
+    override fun onCreate(state: Bundle?) {
+        super.onCreate(state)
+        // draw under the camera cutout too, so no black strip is left above the title bar
+        if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
+            layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+        PlayerHub.init(this)
+        controls = Controls(this)
+        clicker = Clicker()
+        pod = PodView(this)
+        menus = Menus(this)
+        setContentView(pod)
+        pod.requestFocus()
+        pod.push(menus.main())
+        registerReceiver(battRx, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+        pod.scope.launch { Snack.messages.collect { pod.flash(it.text) } }
+        pod.scope.launch { PlayerHub.playback.collect { pod.invalidate() } }
+        // the main menu shows Now Playing only once something plays
+        pod.scope.launch {
+            PlayerHub.playback.map { it?.track?.id ?: it?.station?.uuid }.distinctUntilChanged().collect { pod.load(pod.stack.first() as ListScreen) }
+        }
+        val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        if (checkSelfPermission(perms[0]) == PackageManager.PERMISSION_GRANTED) loadLibrary(true) else { loadLibrary(false); requestPermissions(perms, 1) }
+    }
+
+    // the iPod has no status or navigation bar; swipe from an edge to bring them back for a moment
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus) return
+        if (Build.VERSION.SDK_INT >= 30) {
+            window.setDecorFitsSystemWindows(false)
+            window.insetsController?.let {
+                it.hide(android.view.WindowInsets.Type.systemBars())
+                it.systemBarsBehavior = android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = android.view.View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY or
+                android.view.View.SYSTEM_UI_FLAG_FULLSCREEN or android.view.View.SYSTEM_UI_FLAG_HIDE_NAVIGATION or
+                android.view.View.SYSTEM_UI_FLAG_LAYOUT_STABLE
         }
     }
 
-    override fun onCreate(state: Bundle?) {
-        super.onCreate(state)
-        clicker = Clicker()
-        pod = PodView(this)
-        setContentView(pod)
-        pod.requestFocus()
-        pod.push(mainMenu())
-        registerReceiver(battRx, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-        else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        if (Build.VERSION.SDK_INT < 23 || checkSelfPermission(perms[0]) == PackageManager.PERMISSION_GRANTED) loadLibrary()
-        else requestPermissions(perms, 1)
-    }
-
     override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
-        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadLibrary()
-        else pod.flash("Allow music access in Settings")
+        if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadLibrary(true)
+        else pod.flash("Allow music access to see your songs")
     }
 
-    private fun loadLibrary() = Thread {
-        runCatching { Library.load(this) }
-        runOnUiThread { pod.stack.forEach { (it as? ListScreen)?.refresh() }; pod.invalidate() }
-    }.start()
+    private fun loadLibrary(device: Boolean) = pod.scope.launch {
+        runCatching { app.repository.load(includeDevice = device) }
+        pod.refreshAll()
+    }
 
     override fun onStart() {
         super.onStart()
         val f = MediaController.Builder(this, SessionToken(this, ComponentName(this, PlaybackService::class.java))).buildAsync()
         future = f
         f.addListener({
-            player = runCatching { f.get() }.getOrNull()?.also { it.addListener(playerListener) }
-            (pod.stack.first() as ListScreen).refresh()
+            val c = runCatching { f.get() }.getOrNull() ?: return@addListener
+            PlayerHub.remote = c
             pod.invalidate()
         }, { runOnUiThread(it) })
     }
 
     override fun onStop() {
         future?.let { MediaController.releaseFuture(it) }
-        future = null; player = null
+        future = null
+        PlayerHub.remote = null
         super.onStop()
     }
 
     override fun onDestroy() {
         unregisterReceiver(battRx)
         clicker.release()
+        pod.scope.coroutineContext[kotlinx.coroutines.Job]?.cancel()
         super.onDestroy()
     }
 
     // ---------- keys ----------
 
+    private fun isModifier(code: Int) = code in setOf(
+        KeyEvent.KEYCODE_SHIFT_LEFT, KeyEvent.KEYCODE_SHIFT_RIGHT, KeyEvent.KEYCODE_ALT_LEFT, KeyEvent.KEYCODE_ALT_RIGHT,
+        KeyEvent.KEYCODE_CTRL_LEFT, KeyEvent.KEYCODE_CTRL_RIGHT, KeyEvent.KEYCODE_SYM, KeyEvent.KEYCODE_FUNCTION,
+        KeyEvent.KEYCODE_CAPS_LOCK, KeyEvent.KEYCODE_META_LEFT, KeyEvent.KEYCODE_META_RIGHT,
+    )
+
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
-        if (pod.top is KeyTest) {
-            pod.log("key ${KeyEvent.keyCodeToString(code)} ($code) scan=${e.scanCode} src=0x%x -> ${keyAct(code) ?: "-"}".format(e.source))
-            if (keyAct(code) == Act.BACK) pod.back()
+        val top = pod.top
+        if (top is KeyTest) {
+            pod.log("key ${KeyEvent.keyCodeToString(code)} ($code) scan=${e.scanCode} meta=0x%x dev=${e.device?.name} -> ${controls.act(code) ?: "-"}".format(e.metaState))
+            if (controls.act(code) == Act.BACK) pod.back()
             return true
         }
-        val a = keyAct(code)
+        if (top is LearnKeys) {
+            if (isModifier(code)) return super.onKeyDown(code, e)
+            if (e.repeatCount == 1) { skipping = true; pod.learn(null) }
+            return true
+        }
+        if (isModifier(code)) return super.onKeyDown(code, e)
+        if (top is SearchScreen) {
+            if (code == KeyEvent.KEYCODE_DEL && pod.erase()) return true
+            val ch = e.unicodeChar
+            if (ch != 0 && !Character.isISOControl(ch) && code !in setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {
+                pod.letter(ch.toChar()); return true
+            }
+        }
+        val a = controls.act(code)
         if (a == Act.SELECT) {
             if (e.repeatCount == 0) e.startTracking()
-            return true // short press fires on key up, long press adds to On-The-Go
+            return true // short press fires on key up, a long press opens the song menu
         }
         if (a != null) { pod.act(a); return true }
         val ch = e.unicodeChar.toChar()
-        if (ch.isLetter()) { pod.jump(ch); return true }
+        if (ch.isLetterOrDigit() && pod.letter(ch)) return true
         return super.onKeyDown(code, e)
     }
 
     override fun onKeyLongPress(code: Int, e: KeyEvent): Boolean {
-        if (keyAct(code) == Act.SELECT) { pod.longSelect(); return true }
+        if (controls.act(code) == Act.SELECT) { pod.longSelect(); return true }
         return super.onKeyLongPress(code, e)
     }
 
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean {
-        if (pod.top !is KeyTest && keyAct(code) == Act.SELECT) {
+        val top = pod.top
+        if (top is LearnKeys) {
+            if (isModifier(code)) return super.onKeyUp(code, e)
+            if (skipping) skipping = false else pod.learn(code)
+            return true
+        }
+        if (top !is KeyTest && controls.act(code) == Act.SELECT) {
             if (e.isTracking && !e.isCanceled) pod.act(Act.SELECT)
             return true
         }
         return super.onKeyUp(code, e)
     }
 
-    fun tick() { if (prefs.getBoolean("clicker", true)) clicker.click() }
-
-    // ---------- playback ----------
-
-    fun playPause() { val p = player ?: return; if (p.isPlaying) p.pause() else p.play() }
-
-    private fun play(songs: List<Song>, index: Int, shuffle: Boolean? = null) {
-        val p = player ?: return pod.flash("Player is starting…")
-        if (songs.isEmpty()) return
-        p.setMediaItems(songs.map(Song::item), index, 0L)
-        shuffle?.let { p.shuffleModeEnabled = it }
-        p.prepare(); p.play()
-        pod.push(NowPlaying())
-    }
-
-    // ---------- menus ----------
-
-    private fun mainMenu() = ListScreen("KeyPod") {
-        listOfNotNull(
-            Item("Music") { pod.push(musicMenu()) },
-            Item("Shuffle Songs", arrow = false) {
-                val all = Library.songs
-                if (all.isEmpty()) pod.flash("No music found") else play(all, all.indices.random(), shuffle = true)
-            },
-            Item("Settings") { pod.push(settingsMenu()) },
-            if ((player?.mediaItemCount ?: 0) > 0) Item("Now Playing") { pod.push(NowPlaying()) } else null,
-        )
-    }
-
-    private fun musicMenu() = ListScreen("Music") {
-        listOf(
-            Item("Playlists") { pod.push(playlistsMenu()) },
-            Item("Artists") { pod.push(artistsMenu()) },
-            Item("Albums") { pod.push(albumsMenu("Albums", Library.songs)) },
-            Item("Songs") { pod.push(songList("Songs", Library.songs)) },
-            Item("Genres") { pod.push(genresMenu()) },
-        )
-    }
-
-    private fun songList(title: String, songs: List<Song>, extra: List<Item> = emptyList()) = ListScreen(title) {
-        songs.mapIndexed { i, s -> Item(s.title, arrow = false, onLong = { addOtg(s) }) { play(songs, i) } } + extra
-    }
-
-    private fun artistsMenu() = ListScreen("Artists") {
-        Library.artists().map { a ->
-            Item(a) {
-                val songs = Library.songs.filter { it.artist == a }
-                pod.push(albumsMenu(a, songs))
-            }
-        }
-    }
-
-    private fun albumsMenu(title: String, songs: List<Song>) = ListScreen(title) {
-        val albums = Library.albums(songs)
-        val all = if (title != "Albums" && albums.size > 1) listOf(Item("All Songs") { pod.push(songList(title, songs)) }) else emptyList()
-        all + albums.map { a -> Item(a[0].album) { pod.push(songList(a[0].album, a)) } }
-    }
-
-    private fun genresMenu() = ListScreen("Genres") {
-        Library.genres.map { (g, songs) -> Item(g) { pod.push(albumsMenu(g, songs)) } }
-    }
-
-    private fun playlistsMenu() = ListScreen("Playlists") {
-        listOf(Item("On-The-Go") {
-            pod.push(songList("On-The-Go", otg(), listOf(Item("Clear Playlist", arrow = false) {
-                prefs.edit().remove("otg").apply(); pod.flash("Playlist cleared"); pod.back()
-            })))
-        })
-    }
-
-    private fun otg() = prefs.getString("otg", "").orEmpty().split(',').mapNotNull { it.toLongOrNull()?.let(Library.byId::get) }
-
-    private fun addOtg(s: Song) {
-        val ids = prefs.getString("otg", "").orEmpty()
-        prefs.edit().putString("otg", if (ids.isEmpty()) "${s.id}" else "$ids,${s.id}").apply()
-        pod.flash("Added to On-The-Go")
-    }
-
-    private fun settingsMenu() = ListScreen("Settings") {
-        val p = player
-        listOf(
-            Item("Shuffle: " + if (p?.shuffleModeEnabled == true) "Songs" else "Off", arrow = false) {
-                p?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled }; refreshTop()
-            },
-            Item("Repeat: " + when (p?.repeatMode) { Player.REPEAT_MODE_ALL -> "All"; Player.REPEAT_MODE_ONE -> "One"; else -> "Off" }, arrow = false) {
-                p?.let { it.repeatMode = (it.repeatMode + 2) % 3 } // Off -> All -> One -> Off
-                refreshTop()
-            },
-            Item("Clicker: " + if (prefs.getBoolean("clicker", true)) "On" else "Off", arrow = false) {
-                prefs.edit().putBoolean("clicker", !prefs.getBoolean("clicker", true)).apply(); refreshTop()
-            },
-            Item("Key Test") { pod.push(KeyTest()) },
-            Item("About") { pod.push(aboutMenu()) },
-        )
-    }
-
-    private fun aboutMenu() = ListScreen("About") {
-        listOf("KeyPod ${packageManager.getPackageInfo(packageName, 0).versionName}", "Songs: ${Library.songs.size}",
-            "Android ${Build.VERSION.RELEASE}", "GPL-3.0").map { Item(it, arrow = false) {} }
-    }
-
-    private fun refreshTop() { (pod.top as? ListScreen)?.refresh(); pod.invalidate() }
+    fun tick() { if (controls.clicker) clicker.click() }
 }

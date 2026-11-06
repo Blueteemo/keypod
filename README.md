@@ -9,7 +9,15 @@ Unihertz Titan phones (with Scroll Assist), Android flip phones and keypad "dumb
 
 ### [⬇ Download the latest APK](https://github.com/twixxiye/keypod/releases/latest)
 
-Android 5.0 or newer · under 1 MB · no account, no ads, no tracking
+Android 8.0 or newer · no account, no ads, no tracking
+
+Pick the build for your phone (they all recognise the keys by themselves, the build only sets the fallback):
+
+| Build | For |
+|---|---|
+| `KeyPod-x.y.z-titan.apk` | Unihertz Titan phones: keyboard + Scroll Assist (Titan 2, Titan 2 Elite, Pocket, Slim) |
+| `KeyPod-x.y.z-keyboard.apk` | Other phones with a QWERTY keyboard, no Scroll Assist |
+| `KeyPod-x.y.z-keypad.apk` | Flip and keypad phones with number keys only |
 
 <p>
   <img src="docs/main.png" width="32%" alt="Main menu">
@@ -25,35 +33,42 @@ Android 5.0 or newer · under 1 MB · no account, no ads, no tracking
 
 - **iPod classic interface** drawn at real iPod resolution and scaled to any screen. Wide and
   square screens get the classic split main menu; tall keypad screens get a full-width list.
-- **Your music library**: Artists, Albums, Songs, Genres and Playlists, sorted the iPod way
-  ("The Cure" sits under C).
-- **Shuffle Songs** and an **On-The-Go playlist**: hold select on any song to add it.
-- **Now Playing** with album art, track count and progress. The wheel sets the volume; press
-  select to scrub through the song instead.
+- **Your music library**: Artists, Albums, Songs, Playlists, Liked Songs, Recently Played and
+  Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
+- **Streaming and search**: search songs and albums from YouTube Music while you type, open
+  artists and albums, play anything straight away.
+- **Discover**: the Home feed, Charts and Moods & Genres playlists.
+- **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
+- **Radio**: thousands of live stations by genre or country, favourites, and a list of the songs
+  you heard on air (find any of them online with one press).
+- **Song menu**: hold select on any song for Play Next, Add to Queue, On-The-Go, Add to Playlist,
+  Like, Download, Start Radio and Go to Artist.
+- **Now Playing** with album art, track count and progress. Press select to switch the wheel
+  between volume, scrubbing and synced lyrics, like on the iPod.
 - **Background playback** with lock screen and notification controls; unplugging headphones pauses.
 - **Clicker**: the wheel tick sound, switchable in Settings.
-- **Light on old phones**: runs in about 25 MB of RAM on a 512 MB Android 5 phone.
-
-Coming next: streaming search, artist pages and Discover (charts, moods, new releases),
-downloads with tags and lyrics, and live radio.
+- **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
+  Settings → Controls → Learn Keys lets you press each button once to teach it any layout.
 
 ## Controls
 
-| Action | Keys |
-|---|---|
-| Scroll (the wheel) | D-pad up/down, `2` / `8`, Scroll Assist, swipe, mouse wheel |
-| Select | D-pad centre, Enter, `5` (hold: add to On-The-Go) |
-| Menu / back | Back, `*`, D-pad left |
-| Play / pause | `#`, Space, headset button |
-| Previous / next | `4` / `6`, D-pad left/right on Now Playing |
-| Jump to letter | Any letter key on QWERTY phones |
+| Action | Titan (Scroll Assist) | Keyboard | Keypad |
+|---|---|---|---|
+| Scroll (the wheel) | Scroll Assist, swipe, D-pad | `W` / `S`, D-pad | `2` / `8`, D-pad |
+| Select (hold: song menu) | Enter, D-pad centre | Enter | `5`, D-pad centre, Call |
+| Menu / back | Backspace, Back | Backspace, Back | `*`, Back, left soft key |
+| Play / pause | Space | Space | `#`, right soft key |
+| Previous / next | D-pad left / right | `A` / `D` | `4` / `6` |
+| Type / jump to letter | letter keys | letter keys (search) | – |
 
-Phone behaves oddly? **Settings → Key Test** shows exactly what KeyPod receives from every key,
+Scroll Assist too fast or backwards? Settings → Controls → Scroll Speed / Invert Scroll.
+
+Phone behaves oddly? **Settings → Controls → Key Test** shows exactly what KeyPod receives from every key,
 swipe and scroll, so you can report it in an issue.
 
 ## Install
 
-1. Download `KeyPod-x.y.z.apk` from [Releases](https://github.com/twixxiye/keypod/releases/latest).
+1. Download the APK for your phone from [Releases](https://github.com/twixxiye/keypod/releases/latest).
 2. Open it on your phone and allow installing from this source when Android asks.
 3. Start KeyPod and allow access to your music.
 
@@ -65,10 +80,12 @@ JDK 17 and the Android SDK, then:
 ./gradlew assembleRelease
 ```
 
-The APK lands in `app/build/outputs/apk/release/`.
+The APKs land in `app/build/outputs/apk/<titan|keyboard|keypad>/release/`.
 
 ## Licence
 
-GPL-3.0. Parts are adapted from [ctify](https://github.com/vladbiber/citfy-android) and
-[Levyra](https://github.com/LUC4N3X/Levyra-deepsound), both GPL-3.0; see [NOTICE](NOTICE).
+GPL-3.0. The playback, streaming, download, lyrics and radio engine is
+[ctify](https://github.com/vladbiber/citfy-android)'s, and the YouTube extractor is
+[Levyra](https://github.com/LUC4N3X/Levyra-deepsound)'s, both GPL-3.0; see [NOTICE](NOTICE).
+Streaming and downloading from YouTube Music is against YouTube's terms; use it at your own risk.
 KeyPod is not affiliated with Apple. iPod is a trademark of Apple Inc.

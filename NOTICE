@@ -1,7 +1,10 @@
 KeyPod - an iPod classic style music player for Android phones with physical keys.
 Copyright (C) 2026 twixxiye. Licensed under the GNU GPL v3 (see LICENSE).
 
-Parts are adapted from GPL-3.0 projects:
-  ctify (https://github.com/vladbiber/citfy-android)
-  Levyra (https://github.com/LUC4N3X/Levyra-deepsound)
+Parts come from GPL-3.0 projects:
+  ctify (https://github.com/vladbiber/citfy-android): the playback, library, YouTube Music,
+    download, lyrics and radio engine under app/src/main/java/com/ctify/player, copied with its
+    original package name so it can be kept in sync; only the Compose UI was left out.
+  Levyra (https://github.com/LUC4N3X/Levyra-deepsound): LevyraExtractor in third_party/,
+    the YouTube stream extractor ctify vendors.
 Not affiliated with Apple. iPod is a trademark of Apple Inc.

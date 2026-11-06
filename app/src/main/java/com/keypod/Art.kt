@@ -3,64 +3,55 @@ package com.keypod
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.drawable.BitmapDrawable
 import android.media.MediaMetadataRetriever
-import android.os.Build
-import android.os.Handler
-import android.os.Looper
+import android.net.Uri
 import android.util.LruCache
-import android.util.Size
-import java.util.concurrent.Executors
+import coil.ImageLoader
+import coil.request.ImageRequest
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
-/** Album art, decoded small on one background thread so low-RAM phones stay responsive. */
+/** Album art and thumbnails through Coil, small and software bitmaps so the custom view can draw them. */
 object Art {
     private const val PX = 300
-    private val cache = LruCache<Long, Bitmap>(12)
-    private val none = HashSet<Long>()
-    private val pending = HashSet<Long>()
-    private val exec = Executors.newSingleThreadExecutor()
-    private val main = Handler(Looper.getMainLooper())
+    private val cache = LruCache<String, Bitmap>(16)
+    private val failed = HashSet<String>()
+    private val pending = HashSet<String>()
+    private var loader: ImageLoader? = null
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
-    fun get(ctx: Context, song: Song, ready: () -> Unit): Bitmap? {
-        cache.get(song.albumId)?.let { return it }
-        if (song.albumId in none || !pending.add(song.albumId)) return null
+    /** [cover] is the track's cover (content:, file:, http:), [audio] its audio uri for the embedded picture fallback. */
+    fun get(ctx: Context, cover: String?, audio: String?, ready: () -> Unit): Bitmap? {
+        val key = cover ?: audio ?: return null
+        cache.get(key)?.let { return it }
+        if (key in failed || !pending.add(key)) return null
         val app = ctx.applicationContext
-        exec.execute {
-            val b = runCatching { load(app, song) }.getOrNull() ?: runCatching { embedded(app, song) }.getOrNull()
-            main.post {
-                pending.remove(song.albumId)
-                if (b != null) cache.put(song.albumId, b) else none.add(song.albumId)
-                ready()
-            }
+        val l = loader ?: ImageLoader(app).also { loader = it }
+        scope.launch {
+            val req = ImageRequest.Builder(app).data(cover).size(PX).allowHardware(false).build()
+            val b = (cover?.let { (l.execute(req).drawable as? BitmapDrawable)?.bitmap })
+                ?: audio?.takeIf { it.startsWith("content:") || it.startsWith("file:") }?.let { withContext(Dispatchers.IO) { embedded(app, it) } }
+            pending.remove(key)
+            if (b != null) cache.put(key, b) else failed.add(key)
+            ready()
         }
         return null
     }
 
-    /** Fallback when MediaStore has no album art: decode the picture embedded in the file. */
-    private fun embedded(ctx: Context, song: Song): Bitmap? {
+    private fun embedded(ctx: Context, uri: String): Bitmap? = runCatching {
         val r = MediaMetadataRetriever()
         try {
-            r.setDataSource(ctx, song.uri)
+            r.setDataSource(ctx, Uri.parse(uri))
             val bytes = r.embeddedPicture ?: return null
             val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
             BitmapFactory.decodeByteArray(bytes, 0, bytes.size, o)
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply {
-                inSampleSize = sampleFor(o); inPreferredConfig = Bitmap.Config.RGB_565
-            })
+            var sample = 1
+            while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= PX) sample *= 2
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
         } finally { r.release() }
-    }
-
-    private fun sampleFor(o: BitmapFactory.Options): Int {
-        var sample = 1
-        while (maxOf(o.outWidth, o.outHeight) / (sample * 2) >= PX) sample *= 2
-        return sample
-    }
-
-    private fun load(ctx: Context, song: Song): Bitmap? {
-        val cr = ctx.contentResolver
-        if (Build.VERSION.SDK_INT >= 29) return cr.loadThumbnail(song.uri, Size(PX, PX), null)
-        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        cr.openInputStream(song.artUri)?.use { BitmapFactory.decodeStream(it, null, o) } ?: return null
-        val opts = BitmapFactory.Options().apply { inSampleSize = sampleFor(o); inPreferredConfig = Bitmap.Config.RGB_565 }
-        return cr.openInputStream(song.artUri)?.use { BitmapFactory.decodeStream(it, null, opts) }
-    }
+    }.getOrNull()
 }

@@ -1,7 +1,8 @@
 import java.util.Properties
 
 plugins {
-    id("com.android.application")
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.ksp)
 }
 
 android {
@@ -10,11 +11,21 @@ android {
 
     defaultConfig {
         applicationId = "com.keypod"
-        minSdk = 21
+        minSdk = 26
         // shortcut: 34 keeps KEYCODE_BACK delivery (36 forces predictive back), raise with an OnBackInvokedCallback
         targetSdk = 34
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
+        // ctify's Last.fm features stay off without a key
+        buildConfigField("String", "LASTFM_API_KEY", "\"\"")
+    }
+
+    // three builds, one code base: each only changes the layout used when the phone can't be recognised
+    flavorDimensions += "input"
+    productFlavors {
+        create("titan") { dimension = "input"; buildConfigField("String", "DEFAULT_PROFILE", "\"SCROLL_ASSIST\"") }
+        create("keyboard") { dimension = "input"; buildConfigField("String", "DEFAULT_PROFILE", "\"QWERTY\"") }
+        create("keypad") { dimension = "input"; buildConfigField("String", "DEFAULT_PROFILE", "\"KEYPAD\"") }
     }
 
     // release key lives outside the repo; without it release builds fall back to the debug key
@@ -34,9 +45,8 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // as in ctify: R8 strips reflection the YouTube extractor and Rhino need
+            isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
         }
     }
@@ -44,14 +54,42 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+
+    buildFeatures { buildConfig = true }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+            excludes += "/META-INF/versions/**"
+            excludes += "/META-INF/DEPENDENCIES"
+            excludes += "/META-INF/LICENSE*"
+            excludes += "/META-INF/NOTICE*"
+        }
     }
 }
 
 kotlin { jvmToolchain(17) }
 
+ksp { arg("room.schemaLocation", "$projectDir/schemas") }
+
 dependencies {
-    // 1.8.0 is the last Media3 release with minSdk 21
-    implementation("androidx.media3:media3-exoplayer:1.8.0")
-    implementation("androidx.media3:media3-session:1.8.0")
-    testImplementation("junit:junit:4.13.2")
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.session)
+    implementation(libs.media3.okhttp)
+    implementation(libs.media3.hls)
+    implementation(libs.room.runtime)
+    implementation(libs.room.ktx)
+    ksp(libs.room.compiler)
+    implementation(libs.okhttp)
+    implementation(libs.levyra.extractor)
+    implementation(libs.work.runtime.ktx)
+    implementation(libs.documentfile)
+    implementation(libs.core.ktx)
+    implementation(libs.coil)
+    coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
+
+    testImplementation(libs.junit)
+    testImplementation(libs.org.json)
 }
