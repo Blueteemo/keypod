@@ -61,8 +61,8 @@ class Menus(private val a: MainActivity) {
     }
 
     /** Albums for Cover Flow, in the same order as the Albums menu. */
-    private fun coverFlow() = CoverFlow(repo.tracks.value.groupBy { it.album }.toSortedMap(compareBy(::sortKey)).values.map { a -> a.sortedBy { it.title } }) { album ->
-        pod.push(songs(album[0].album, album))
+    private fun coverFlow() = CoverFlow(repo.tracks.value.groupBy { it.album }.toSortedMap(compareBy(::sortKey)).values.map { a -> a.sortedBy { it.title } }) { album, i ->
+        play(album, i)
     }
 
     private fun music(): ListScreen = menu("Music") {

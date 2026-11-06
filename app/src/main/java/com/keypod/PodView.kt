@@ -78,7 +78,24 @@ class PodView(val app: MainActivity) : View(app) {
 
     private val now: NowState? get() = PlayerHub.playback.value
 
+    /** A menu change in progress: the old screen slides out while the new one slides in. */
+    private class Slide(val from: Screen, val push: Boolean, val start: Long)
+    private var slide: Slide? = null
+    /** set while drawing whenever something is mid-animation, so the next frame is scheduled */
+    private var busy = false
+    private var paneKind: Preview? = null
+    private var panePrev: Preview? = null
+    private var paneAt = 0L
+    private var flashAt = 0L
+
+    private fun progress(start: Long, ms: Long): Float {
+        val p = ((uptime() - start) / ms.toFloat()).coerceIn(0f, 1f)
+        if (p < 1f) busy = true
+        return ease(p)
+    }
+
     fun push(scr: Screen) {
+        if (stack.isNotEmpty()) slide = Slide(top, true, uptime())
         stack += scr
         if (scr is ListScreen && scr !is SearchScreen) load(scr)
         invalidate()
@@ -107,13 +124,13 @@ class PodView(val app: MainActivity) : View(app) {
 
     fun back() {
         if (stack.size > 1) {
-            stack.removeAt(stack.size - 1)
+            slide = Slide(stack.removeAt(stack.size - 1), false, uptime())
             (top as? ListScreen)?.let { if (it !is SearchScreen) load(it) }
             invalidate()
         } else app.moveTaskToBack(true)
     }
 
-    fun flash(msg: String) { flashMsg = msg; flashUntil = uptime() + 1600; invalidate(); postInvalidateDelayed(1700) }
+    fun flash(msg: String) { flashMsg = msg; flashAt = uptime(); flashUntil = flashAt + 1600; invalidate(); postInvalidateDelayed(1700) }
 
     private fun uptime() = android.os.SystemClock.uptimeMillis()
 
@@ -347,29 +364,45 @@ class PodView(val app: MainActivity) : View(app) {
     override fun onDraw(c: Canvas) {
         c.save()
         c.scale(s, s)
-        fill.shader = null; fill.color = 0xFFFFFFFF.toInt()
-        c.drawRect(0f, 0f, lw, lh, fill)
-        when (val t = top) {
-            is ListScreen -> {
-                val split = stack.size == 1 && isSplit(lw, lh)
-                drawList(c, t, if (split) listW() else lw)
-                if (split) drawPane(c, listW())
+        busy = false
+        val sl = slide
+        if (sl != null) {
+            // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
+            val p = progress(sl.start, 300)
+            if (p >= 1f) { slide = null; drawScreen(c, top) } else {
+                val dir = if (sl.push) -1f else 1f
+                c.save(); c.clipRect(0f, TB, lw, lh)
+                c.save(); c.translate(dir * lw * p, 0f); drawScreen(c, sl.from); c.restore()
+                c.save(); c.translate(-dir * lw * (1f - p), 0f); drawScreen(c, top); c.restore()
+                c.restore()
             }
-            is NowPlaying -> drawNow(c, t)
-            is KeyTest -> drawKeys(c, t)
-            is LearnKeys -> drawLearn(c, t)
-            is Custom -> { c.save(); c.clipRect(0f, TB, lw, lh); t.draw(c, this, k, lw, TB, lh); c.restore() }
-        }
+        } else drawScreen(c, top)
         drawTitle(c)
         if (hintH > 0) drawHints(c)
         flashMsg?.let { if (uptime() < flashUntil) drawFlash(c, it) else flashMsg = null }
         c.restore()
         val t = top
         when {
-            t is Custom && t.animating -> postInvalidateOnAnimation()
+            busy || t is Custom && t.animating -> postInvalidateOnAnimation()
             t is NowPlaying && now?.isPlaying == true -> postInvalidateDelayed(400)
             // the main menu's Ken Burns slideshow pans slowly
             t is ListScreen && stack.size == 1 && isSplit(lw, lh) -> postInvalidateDelayed(66)
+        }
+    }
+
+    private fun drawScreen(c: Canvas, scr: Screen) {
+        fill.shader = null; fill.color = 0xFFFFFFFF.toInt()
+        c.drawRect(0f, TB, lw, lh, fill)
+        when (scr) {
+            is ListScreen -> {
+                val split = scr === stack.first() && isSplit(lw, lh)
+                drawList(c, scr, if (split) listW() else lw)
+                if (split) drawPane(c, listW())
+            }
+            is NowPlaying -> drawNow(c, scr)
+            is KeyTest -> drawKeys(c, scr)
+            is LearnKeys -> drawLearn(c, scr)
+            is Custom -> { c.save(); c.clipRect(0f, TB, lw, lh); scr.draw(c, this, k, lw, TB, lh); c.restore(); if (scr.animating) busy = true }
         }
     }
 
@@ -472,7 +505,22 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawPane(c: Canvas, x: Float) {
         val root = stack.first() as ListScreen
         val preview = root.items.getOrNull(root.sel)?.preview ?: Preview.ART
+        if (preview != paneKind) { panePrev = paneKind; paneKind = preview; paneAt = uptime() }
         c.save(); c.clipRect(x, TB, lw, lh)
+        val p = progress(paneAt, 350)
+        val old = panePrev
+        if (p < 1f && old != null) {
+            // the new preview slides in from the right over the old one
+            drawPreview(c, x, old)
+            c.translate((lw - x) * (1f - p), 0f)
+        }
+        drawPreview(c, x, preview)
+        c.restore()
+        fill.shader = LinearGradient(x, 0f, x + 8f, 0f, 0x66000000, 0, Shader.TileMode.CLAMP)
+        c.drawRect(x, TB, x + 8f, lh, fill); fill.shader = null
+    }
+
+    private fun drawPreview(c: Canvas, x: Float, preview: Preview) {
         when (preview) {
             Preview.ART -> kenBurns(c, x)
             Preview.NOW -> if (now?.track == null && now?.station == null) kenBurns(c, x) else {
@@ -505,9 +553,6 @@ class PodView(val app: MainActivity) : View(app) {
                 text.textSize = old
             }
         }
-        c.restore()
-        fill.shader = LinearGradient(x, 0f, x + 8f, 0f, 0x66000000, 0, Shader.TileMode.CLAMP)
-        c.drawRect(x, TB, x + 8f, lh, fill); fill.shader = null
     }
 
     /** Album covers cross-fading every 5 s while drifting sideways, like the iPod's main menu. */
@@ -541,6 +586,9 @@ class PodView(val app: MainActivity) : View(app) {
         c.drawText(count, 8f, TB + 14f, small)
         if (t.mode == NowMode.LYRICS) return drawLyrics(c, t, st)
         val art = art()
+        if (t.shownAt == 0L) t.shownAt = uptime()
+        // the cover swings into its tilt and the text slides in, as the iPod opens Now Playing
+        val e = progress(t.shownAt, 550)
         val ui2 = PlayerHub.ui.value
         val status = (if (ui2.shuffle) "\u21C4 " else "") + when (ui2.repeatMode) { 1 -> "\u21BA1"; 2 -> "\u21BA"; else -> "" }
         if (status.isNotBlank()) { small.color = 0xFF555555.toInt(); c.drawText(status, lw - 8f - small.measureText(status), TB + 14f, small) }
@@ -548,8 +596,8 @@ class PodView(val app: MainActivity) : View(app) {
             // art turned 35° towards the text with its reflection, as on the iPod classic
             val a = minOf(lh * 0.48f, lw * 0.4f)
             val ay = TB + 24f
-            k.rotateY(c, 25f, 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, 0xFFFFFFFF.toInt()) }
-            val tx = 22f + a; val tw = lw - tx - 8f
+            k.rotateY(c, 25f * e - 60f * (1f - e), 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, 0xFFFFFFFF.toInt(), (255 * (0.3f + 0.7f * e)).toInt()) }
+            val tx = 22f + a + 24f * (1f - e); val tw = lw - 22f - a - 8f
             lines.forEachIndexed { i, s ->
                 val p = if (i == 0) text else k.thin
                 p.color = if (i == 0) 0xFF000000.toInt() else 0xFF636567.toInt()
@@ -558,7 +606,7 @@ class PodView(val app: MainActivity) : View(app) {
         } else {
             val a = minOf(lw - 60f, (lh - TB) * 0.46f)
             val ay = TB + 22f
-            k.reflected(c, art, (lw - a) / 2, ay, a, 0xFFFFFFFF.toInt())
+            k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, 0xFFFFFFFF.toInt()) }
             lines.forEachIndexed { i, s ->
                 val p = if (i == 0) text else k.thin
                 p.color = if (i == 0) 0xFF000000.toInt() else 0xFF636567.toInt()
@@ -641,7 +689,8 @@ class PodView(val app: MainActivity) : View(app) {
 
     /** The iPod's letter strip: dark glass panel, highlighted key in the middle (after ipod-classic-js). */
     private fun drawKeyboard(c: Canvas, t: SearchScreen, w: Float) {
-        val h = 34f; val y = lh - h - 6f; val l = 6f; val r = w - 6f
+        val h = 34f; val l = 6f; val r = w - 6f
+        val y = lh - h - 6f + (h + 12f) * (1f - progress(t.shownAt, 300))
         dst.set(l, y, r, y + h)
         fill.shader = LinearGradient(0f, y, 0f, y + h, intArrayOf(0xFFFFFFFF.toInt(), 0xFFA9A9A9.toInt(), 0xFF232323.toInt(), 0xFF181D1B.toInt()),
             floatArrayOf(0f, 0.1f, 0.5f, 0.9f), Shader.TileMode.CLAMP)
@@ -718,11 +767,12 @@ class PodView(val app: MainActivity) : View(app) {
 
     private fun drawFlash(c: Canvas, msg: String) {
         val w = minOf(lw - 20f, text.measureText(msg) + 24f)
-        val l = (lw - w) / 2; val y = lh / 2 - 16f
+        val e = progress(flashAt, 220)
+        val l = (lw - w) / 2; val y = lh / 2 - 16f + 14f * (1f - e)
         dst.set(l, y, l + w, y + 32f)
-        fill.color = 0xE0303438.toInt(); c.drawRoundRect(dst, 6f, 6f, fill)
-        text.color = 0xFFFFFFFF.toInt()
-        val e = TextUtils.ellipsize(msg, text, w - 16f, TextUtils.TruncateAt.END).toString()
-        c.drawText(e, (lw - text.measureText(e)) / 2, y + 20.5f, text)
+        fill.color = 0xE0303438.toInt(); fill.alpha = (0xE0 * e).toInt(); c.drawRoundRect(dst, 6f, 6f, fill); fill.alpha = 255
+        text.color = 0xFFFFFFFF.toInt(); text.alpha = (255 * e).toInt()
+        val m = TextUtils.ellipsize(msg, text, w - 16f, TextUtils.TruncateAt.END).toString()
+        c.drawText(m, (lw - text.measureText(m)) / 2, y + 20.5f, text)
     }
 }

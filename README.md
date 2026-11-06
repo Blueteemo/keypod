@@ -29,6 +29,7 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   <img src="docs/radio.png" width="32%" alt="Live radio">
   <img src="docs/brick.png" width="32%" alt="Brick">
 </p>
+<p><img src="docs/animations.gif" width="32%" alt="Menus sliding, previews changing, Now Playing opening"></p>
 <sub>Screenshots at the Titan 2 Elite's 1080 × 1200 screen.</sub>
 
 ## Features
@@ -38,6 +39,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **The real iPod classic feel**: the main menu's right half previews what you highlight (a
   slowly drifting album-art slideshow, Now Playing, Settings), two-line rows with artwork, the
   tilted Now Playing cover with its reflection, and **Cover Flow** (Music → Cover Flow).
+- **iPod animations**: menus slide in and out, the preview pane slides to the new preview, the
+  Now Playing cover swings into its tilt, Cover Flow albums turn round to their track list, the
+  letter wheel and messages slide up.
 - **Extras → Games → Brick**, the iPod game: turn the wheel to move the paddle.
 - **Your music library**: Artists, Albums, Songs, Playlists, Liked Songs, Recently Played and
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).

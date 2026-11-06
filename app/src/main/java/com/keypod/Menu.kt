@@ -44,6 +44,9 @@ class SearchScreen(val run: suspend (String) -> List<Item>) : ListScreen("Search
     var ran = ""
     /** the iPod's on-screen letter wheel, for phones without letter keys */
     var keyboard = false
+        set(v) { if (v && !field) shownAt = android.os.SystemClock.uptimeMillis(); field = v }
+    /** when the letter wheel last appeared, for its slide-up */
+    var shownAt = 0L
     var key = 3
     init { loading = false; empty = "Type to search" }
 
@@ -53,10 +56,18 @@ class SearchScreen(val run: suspend (String) -> List<Item>) : ListScreen("Search
     }
 }
 
+/** iPod-style ease-out (fast start, soft landing) for 0..1 progress. */
+fun ease(p: Float): Float { val q = 1f - p.coerceIn(0f, 1f); return 1f - q * q * q }
+
 /** What the wheel does on Now Playing; select cycles them like the iPod. */
 enum class NowMode { VOLUME, SCRUB, LYRICS }
 
-class NowPlaying : Screen("Now Playing") { var mode = NowMode.VOLUME; var lyricTop = 0 }
+class NowPlaying : Screen("Now Playing") {
+    var mode = NowMode.VOLUME
+    var lyricTop = 0
+    /** first drawn, for the cover swinging into place */
+    var shownAt = 0L
+}
 
 class KeyTest : Screen("Key Test") { val log = ArrayList<String>() }
 
