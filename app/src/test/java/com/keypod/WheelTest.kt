@@ -16,6 +16,28 @@ class WheelTest {
         assertEquals(3, t.feed(30f))
     }
 
+    @Test fun circleTurnsTheWheel() {
+        fun ticks(points: List<Pair<Float, Float>>): Int {
+            val w = CircleWheel((2 * Math.PI / 24).toFloat(), 5f)
+            w.reset(points[0].first, points[0].second)
+            return points.drop(1).sumOf { w.feed(it.first, it.second) }
+        }
+        val cw = (0..720 step 5).map { d -> val t = Math.toRadians(d.toDouble()); (100 + 80 * Math.cos(t)).toFloat() to (100 + 80 * Math.sin(t)).toFloat() }
+        val n = ticks(cw)
+        assertTrue("two clockwise turns ~ 48 clicks, got $n", n in 44..48)
+        assertTrue(ticks(cw.reversed()) in -48..-44)                        // anticlockwise scrolls up
+        assertEquals(0, ticks((0..60).map { 50f to it * 5f }))              // a straight swipe does nothing
+        val small = (0..360 step 10).map { d -> val t = Math.toRadians(d.toDouble()); (10 + 12 * Math.cos(t)).toFloat() to (10 + 12 * Math.sin(t)).toFloat() }
+        assertTrue(ticks(small) in 20..24)                                  // circle size doesn't matter
+    }
+
+    @Test fun hintsShowTheLayoutsKeys() {
+        assertEquals("\u232B", keyFor(Act.BACK, Profile.SCROLL_ASSIST, emptyMap())?.let(::keyCap))
+        assertEquals("Space", keyFor(Act.PLAY, Profile.QWERTY, emptyMap())?.let(::keyCap))
+        assertEquals("*", keyFor(Act.BACK, Profile.KEYPAD, emptyMap())?.let(::keyCap))
+        assertEquals("F", keyFor(Act.PLAY, Profile.KEYPAD, mapOf(KeyEvent.KEYCODE_F to Act.PLAY))?.let(::keyCap)) // learned wins
+    }
+
     @Test fun profilesMapTheirOwnKeys() {
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.KEYPAD, emptyMap()))
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.SCROLL_ASSIST, emptyMap())) // digit nav works on every layout

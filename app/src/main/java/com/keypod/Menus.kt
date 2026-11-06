@@ -322,7 +322,9 @@ class Menus(private val a: MainActivity) {
             Item("Scroll Speed: " + when { c.speed > 1.2f -> "Slow"; c.speed < 0.8f -> "Fast"; else -> "Normal" }, arrow = false) {
                 c.speed = when { c.speed > 1.2f -> 1f; c.speed < 0.8f -> 1.5f; else -> 0.6f }; refresh()
             },
+            Item("Wheel: " + if (c.circular) "Circular" else "Straight", arrow = false) { c.circular = !c.circular; refresh() },
             Item("Invert Scroll: " + if (c.invert) "On" else "Off", arrow = false) { c.invert = !c.invert; refresh() },
+            Item("Button Hints: " + if (c.hints) "On" else "Off", arrow = false) { c.hints = !c.hints; pod.relayout(); refresh() },
             Item("Key Test") { pod.push(KeyTest()) },
         )
     }

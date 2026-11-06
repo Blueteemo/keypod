@@ -49,7 +49,10 @@ class PodView(private val app: MainActivity) : View(app) {
     private var lw = 320f
     private var lh = 240f
     private val ticker = Ticker(20f)
+    private val circle = CircleWheel(1f, 1f)
+    private var hintH = 0f
     private val slop = ViewConfiguration.get(app).scaledTouchSlop
+    private var downX = 0f
     private var downY = 0f
     private var lastY = 0f
     private var moved = false
@@ -113,8 +116,15 @@ class PodView(private val app: MainActivity) : View(app) {
 
     private fun uptime() = android.os.SystemClock.uptimeMillis()
 
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        s = podScale(w, h); lw = w / s; lh = h / s
+    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) = relayout()
+
+    /** The hint strip takes the bottom of the screen; everything else draws above it. */
+    fun relayout() {
+        if (width == 0) return
+        s = podScale(width, height); lw = width / s
+        hintH = if (app.controls.hints) 30f else 0f
+        lh = height / s - hintH
+        invalidate()
     }
 
     // ---------- input ----------
@@ -259,13 +269,19 @@ class PodView(private val app: MainActivity) : View(app) {
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                downY = e.y; lastY = e.y; moved = false; ticker.reset(); ticker.step = rowH() * s * app.controls.speed
+                downX = e.x; downY = e.y; lastY = e.y; moved = false
+                ticker.reset(); ticker.step = rowH() * s * app.controls.speed
+                // 24 clicks per turn like the iPod wheel; segments of ~a third of a row filter finger jitter
+                circle.step = (2 * Math.PI / 24).toFloat() * app.controls.speed
+                circle.minSeg = rowH() * s / 3
+                circle.reset(e.x, e.y)
                 if (top is KeyTest) log("touch down %.0f,%.0f dev=%s".format(e.x, e.y, e.device?.name))
             }
             MotionEvent.ACTION_MOVE -> {
-                if (abs(e.y - downY) > slop) moved = true
+                if (kotlin.math.hypot(e.x - downX, e.y - downY) > slop) moved = true
                 if (moved) {
-                    if (top is KeyTest) log("drag dy=%.0f".format(e.y - lastY))
+                    if (top is KeyTest) log("drag %.0f,%.0f".format(e.x, e.y))
+                    else if (app.controls.circular) wheel(circle.feed(e.x, e.y))
                     else wheel(ticker.feed(lastY - e.y))
                     lastY = e.y
                 }
@@ -277,6 +293,11 @@ class PodView(private val app: MainActivity) : View(app) {
 
     private fun tap(x: Float, y: Float) {
         if (y < TB) return act(Act.BACK)
+        // the hint strip doubles as touch buttons: wheel cell, MENU, prev, select, next, play
+        if (hintH > 0 && y >= lh) {
+            val a = listOf(null, Act.BACK, Act.PREV, Act.SELECT, Act.NEXT, Act.PLAY)[(x / (lw / 6)).toInt().coerceIn(0, 5)]
+            return a?.let { act(it) } ?: Unit
+        }
         when (val t = top) {
             is ListScreen -> {
                 if (stack.size == 1 && isSplit(lw, lh) && x > listW()) return
@@ -312,6 +333,7 @@ class PodView(private val app: MainActivity) : View(app) {
             is LearnKeys -> drawLearn(c, t)
         }
         drawTitle(c)
+        if (hintH > 0) drawHints(c)
         flashMsg?.let { if (uptime() < flashUntil) drawFlash(c, it) else flashMsg = null }
         c.restore()
         if (top is NowPlaying && now?.isPlaying == true) postInvalidateDelayed(400)
@@ -560,6 +582,57 @@ class PodView(private val app: MainActivity) : View(app) {
         small.color = 0xFF8A8A8A.toInt()
         val h = "Hold any key to skip this one"
         c.drawText(h, (lw - small.measureText(h)) / 2, lh - 14f, small)
+    }
+
+    /** The click wheel's buttons in a row, each with the key on this phone that presses it. */
+    private fun drawHints(c: Canvas) {
+        val y0 = lh
+        fill.shader = grad(y0, y0 + hintH, 0xFFE9ECF0, 0xFFC9CFD7); c.drawRect(0f, y0, lw, y0 + hintH, fill); fill.shader = null
+        line.color = 0xFF9AA2AD.toInt(); c.drawLine(0f, y0 + 0.5f, lw, y0 + 0.5f, line)
+        val ctl = app.controls
+        val wheelKey = when {
+            ctl.profile == Profile.SCROLL_ASSIST -> if (ctl.circular) "\u21BB keys" else "\u2195 keys"
+            else -> listOfNotNull(keyFor(Act.UP, ctl.profile, ctl.learned), keyFor(Act.DOWN, ctl.profile, ctl.learned)).joinToString("/") { keyCap(it) }
+        }
+        val cells = listOf(
+            "wheel" to wheelKey,
+            "menu" to keyFor(Act.BACK, ctl.profile, ctl.learned)?.let(::keyCap),
+            "prev" to keyFor(Act.PREV, ctl.profile, ctl.learned)?.let(::keyCap),
+            "select" to keyFor(Act.SELECT, ctl.profile, ctl.learned)?.let(::keyCap),
+            "next" to keyFor(Act.NEXT, ctl.profile, ctl.learned)?.let(::keyCap),
+            "play" to keyFor(Act.PLAY, ctl.profile, ctl.learned)?.let(::keyCap),
+        )
+        val cw = lw / cells.size
+        cells.forEachIndexed { i, (icon, key) ->
+            val cx = cw * i + cw / 2
+            drawButton(c, icon, cx, y0 + 10f)
+            val label = key ?: "\u2013"
+            small.color = 0xFF30363D.toInt()
+            val tw = small.measureText(label)
+            dst.set(cx - tw / 2 - 3f, y0 + 17.5f, cx + tw / 2 + 3f, y0 + 28f)
+            fill.color = 0xFFFFFFFF.toInt(); c.drawRoundRect(dst, 2.5f, 2.5f, fill)
+            line.color = 0xFF9AA2AD.toInt(); c.drawRoundRect(dst, 2.5f, 2.5f, line)
+            c.drawText(label, cx - tw / 2, y0 + 26f, small)
+        }
+    }
+
+    /** iPod wheel glyphs, drawn so they look the same on every phone font. */
+    private fun drawButton(c: Canvas, icon: String, cx: Float, cy: Float) {
+        fill.color = 0xFF5A626C.toInt()
+        fun tri(x: Float, dir: Float, h: Float = 3.5f) {
+            path.reset(); path.moveTo(x, cy - h); path.lineTo(x + dir * h * 1.3f, cy); path.lineTo(x, cy + h); path.close(); c.drawPath(path, fill)
+        }
+        when (icon) {
+            "menu" -> { val old = small.textSize; small.textSize = 8f; small.color = 0xFF5A626C.toInt(); c.drawText("MENU", cx - small.measureText("MENU") / 2, cy + 3f, small); small.textSize = old }
+            "prev" -> { tri(cx, -1f); tri(cx + 4.5f, -1f); c.drawRect(cx - 6.5f, cy - 3.5f, cx - 5.2f, cy + 3.5f, fill) }
+            "next" -> { tri(cx, 1f); tri(cx - 4.5f, 1f); c.drawRect(cx + 5.2f, cy - 3.5f, cx + 6.5f, cy + 3.5f, fill) }
+            "play" -> { tri(cx - 5f, 1f); c.drawRect(cx + 1.5f, cy - 3.5f, cx + 2.8f, cy + 3.5f, fill); c.drawRect(cx + 4.2f, cy - 3.5f, cx + 5.5f, cy + 3.5f, fill) }
+            "select" -> { line.color = 0xFF5A626C.toInt(); c.drawCircle(cx, cy, 4.5f, line); c.drawCircle(cx, cy, 2f, fill) }
+            "wheel" -> {
+                line.color = 0xFF5A626C.toInt(); line.strokeWidth = 1.6f
+                c.drawCircle(cx, cy, 5.5f, line); c.drawCircle(cx, cy, 2f, line); line.strokeWidth = 1f
+            }
+        }
     }
 
     private fun drawFlash(c: Canvas, msg: String) {

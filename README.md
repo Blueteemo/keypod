@@ -63,7 +63,13 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 | Previous / next | D-pad left / right | `A` / `D` | `4` / `6` |
 | Type / jump to letter | letter keys | letter keys (search) | – |
 
-Scroll Assist too fast or backwards? Settings → Controls → Scroll Speed / Invert Scroll.
+Turn the wheel by drawing circles with Scroll Assist (or a finger on the screen): clockwise scrolls
+down, like the iPod's click wheel, 24 clicks per turn. Too fast or backwards? Settings → Controls →
+Scroll Speed / Invert Scroll; Wheel: Straight goes back to plain up/down swipes.
+
+The strip at the bottom shows the iPod's buttons (MENU, ⏮, select, ⏭, ⏯) with your phone's key
+under each, and follows Learn Keys. Tap a button there to press it; Settings → Controls → Button
+Hints hides it.
 
 Phone behaves oddly? **Settings → Controls → Key Test** shows exactly what KeyPod receives from every key,
 swipe and scroll, so you can report it in an issue.

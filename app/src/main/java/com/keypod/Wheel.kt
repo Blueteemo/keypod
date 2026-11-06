@@ -14,6 +14,37 @@ class Ticker(var step: Float) {
     }
 }
 
+/**
+ * Click-wheel turning from any drag path: sums the change of direction between path segments,
+ * so a circle of any size or position counts and a straight swipe counts nothing.
+ * Positive = clockwise on screen (y grows downwards) = scroll down, as on the iPod.
+ */
+class CircleWheel(var step: Float, var minSeg: Float) {
+    private var ax = 0f
+    private var ay = 0f
+    private var heading = Float.NaN
+    private var acc = 0f
+
+    fun reset(x: Float, y: Float) { ax = x; ay = y; heading = Float.NaN; acc = 0f }
+
+    fun feed(x: Float, y: Float): Int {
+        val dx = x - ax; val dy = y - ay
+        if (dx * dx + dy * dy < minSeg * minSeg) return 0
+        val h = kotlin.math.atan2(dy, dx)
+        ax = x; ay = y
+        if (!heading.isNaN()) {
+            var d = h - heading
+            if (d > Math.PI) d -= (2 * Math.PI).toFloat()
+            if (d < -Math.PI) d += (2 * Math.PI).toFloat()
+            acc += d
+        }
+        heading = h
+        val n = (acc / step).toInt()
+        acc -= n * step
+        return n
+    }
+}
+
 /** Logical canvas: the short side is always 240 iPod pixels, the long side grows with the screen. */
 fun podScale(w: Int, h: Int) = minOf(w, h) / 240f
 
