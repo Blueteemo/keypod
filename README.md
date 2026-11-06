@@ -25,9 +25,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   <img src="docs/now.png" width="32%" alt="Now Playing">
 </p>
 <p>
-  <img src="docs/charts.png" width="32%" alt="Discover: charts">
+  <img src="docs/coverflow.png" width="32%" alt="Cover Flow">
   <img src="docs/radio.png" width="32%" alt="Live radio">
-  <img src="docs/menu.png" width="32%" alt="Song menu">
+  <img src="docs/brick.png" width="32%" alt="Brick">
 </p>
 <sub>Screenshots at the Titan 2 Elite's 1080 × 1200 screen.</sub>
 
@@ -35,6 +35,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 
 - **iPod classic interface** drawn at real iPod resolution and scaled to any screen. Wide and
   square screens get the classic split main menu; tall keypad screens get a full-width list.
+- **The real iPod classic feel**: the main menu's right half previews what you highlight (a
+  slowly drifting album-art slideshow, Now Playing, Settings), two-line rows with artwork, the
+  tilted Now Playing cover with its reflection, and **Cover Flow** (Music → Cover Flow).
+- **Extras → Games → Brick**, the iPod game: turn the wheel to move the paddle.
 - **Your music library**: Artists, Albums, Songs, Playlists, Liked Songs, Recently Played and
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
 - **Streaming and search**: search songs and albums from YouTube Music while you type, open
@@ -61,7 +65,7 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 | Menu / back | Backspace, Back | Backspace, Back | `*`, Back, left soft key |
 | Play / pause | Space | Space | `#`, right soft key |
 | Previous / next | D-pad left / right | `A` / `D` | `4` / `6` |
-| Type / jump to letter | letter keys | letter keys (search) | – |
+| Type / jump to letter | letter keys | letter keys (search) | letter wheel in Search |
 
 Turn the wheel by drawing circles with Scroll Assist (or a finger on the screen): clockwise scrolls
 down, like the iPod's click wheel, 24 clicks per turn. Too fast or backwards? Settings → Controls →
@@ -73,6 +77,9 @@ Hints hides it.
 
 Phone behaves oddly? **Settings → Controls → Key Test** shows exactly what KeyPod receives from every key,
 swipe and scroll, so you can report it in an issue.
+
+Keypad phones type in Search with the iPod's letter wheel: turn to a letter, select to add it, ✓ to
+see the results.
 
 ## Install
 
@@ -91,6 +98,8 @@ JDK 17 and the Android SDK, then:
 The APKs land in `app/build/outputs/apk/<titan|keyboard|keypad>/release/`.
 
 ## Licence
+
+The look is redrawn after [ipod-classic-js](https://github.com/tvillarete/ipod-classic-js) (MIT).
 
 GPL-3.0. The playback, streaming, download, lyrics and radio engine is
 [ctify](https://github.com/vladbiber/citfy-android)'s, and the YouTube extractor is

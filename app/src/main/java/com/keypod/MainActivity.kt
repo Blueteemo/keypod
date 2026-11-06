@@ -141,7 +141,8 @@ class MainActivity : Activity() {
             return true
         }
         if (isModifier(code)) return super.onKeyDown(code, e)
-        if (top is SearchScreen) {
+        // keypads drive the on-screen letter wheel with their digits instead of typing them
+        if (top is SearchScreen && !top.keyboard && controls.profile != Profile.KEYPAD) {
             if (code == KeyEvent.KEYCODE_DEL && pod.erase()) return true
             val ch = e.unicodeChar
             if (ch != 0 && !Character.isISOControl(ch) && code !in setOf(KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER)) {

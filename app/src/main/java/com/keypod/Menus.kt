@@ -39,11 +39,12 @@ class Menus(private val a: MainActivity) {
         listOfNotNull(
             Item("Music") { pod.push(music()) },
             Item("Discover") { pod.push(discover()) },
-            Item("Search") { pod.push(search()) },
-            Item("Radio") { pod.push(radioMenu()) },
+            Item("Search", preview = Preview.SEARCH) { pod.push(search()) },
+            Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) },
+            Item("Extras", preview = Preview.GAMES) { pod.push(extras()) },
+            Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
-            Item("Settings") { pod.push(settings()) },
-            if (st?.track != null || st?.station != null) Item("Now Playing") { pod.push(NowPlaying()) } else null,
+            if (st?.track != null || st?.station != null) Item("Now Playing", preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
         )
     }
 
@@ -55,8 +56,18 @@ class Menus(private val a: MainActivity) {
 
     // ---------- library ----------
 
+    private fun extras(): ListScreen = menu("Extras") {
+        listOf(Item("Games") { pod.push(menu("Games") { listOf(Item("Brick") { pod.push(Brick()) }) }) })
+    }
+
+    /** Albums for Cover Flow, in the same order as the Albums menu. */
+    private fun coverFlow() = CoverFlow(repo.tracks.value.groupBy { it.album }.toSortedMap(compareBy(::sortKey)).values.map { a -> a.sortedBy { it.title } }) { album ->
+        pod.push(songs(album[0].album, album))
+    }
+
     private fun music(): ListScreen = menu("Music") {
         listOf(
+            Item("Cover Flow") { pod.push(coverFlow()) },
             Item("Playlists") { pod.push(playlists()) },
             Item("Artists") { pod.push(artists()) },
             Item("Albums") { pod.push(albums("Albums", repo.tracks.value)) },
@@ -87,7 +98,7 @@ class Menus(private val a: MainActivity) {
     private fun albums(title: String, tracks: List<Track>): ListScreen = menu(title, "No music found") {
         val groups = tracks.groupBy { it.album }.toSortedMap(compareBy(::sortKey))
         val all = if (title != "Albums" && groups.size > 1) listOf(Item("All Songs") { pod.push(songs(title, tracks.sortedBy { sortKey(it.title) })) }) else emptyList()
-        all + groups.map { (album, t) -> Item(album) { pod.push(songs(album, t)) } }
+        all + groups.map { (album, t) -> Item(album, sub = t[0].artist, cover = t[0].coverUri, audio = t[0].uri) { pod.push(songs(album, t)) } }
     }
 
     private fun songs(title: String, tracks: List<Track>, artist: Boolean = false, clear: Boolean = false): ListScreen = menu(title, "No songs") {
@@ -97,7 +108,8 @@ class Menus(private val a: MainActivity) {
     }
 
     private fun trackRows(tracks: List<Track>, artist: Boolean): List<Item> = tracks.mapIndexed { i, t ->
-        Item(if (artist) "${t.title} \u2013 ${t.artist}" else t.title, arrow = false, onLong = { pod.push(songActions(t)) }) { play(tracks, i) }
+        if (artist) Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, sub = t.artist, cover = t.coverUri, audio = t.uri, trackId = t.id) { play(tracks, i) }
+        else Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, trackId = t.id) { play(tracks, i) }
     }
 
     private fun downloads(): ListScreen = menu("Downloads", "Nothing downloaded yet") {
@@ -199,7 +211,7 @@ class Menus(private val a: MainActivity) {
     }
 
     private fun shelf(title: String, get: suspend () -> List<YtPlaylistRef>) = menu(title, "Nothing here") {
-        get().map { p -> Item(p.title) { pod.push(ytPlaylist(p)) } }
+        get().map { p -> Item(p.title, sub = p.subtitle.takeIf { it.isNotBlank() }, cover = p.thumbnail) { pod.push(ytPlaylist(p)) } }
     }
 
     private fun ytPlaylist(p: YtPlaylistRef): ListScreen = menu(p.title, "No songs") {
@@ -215,7 +227,7 @@ class Menus(private val a: MainActivity) {
             val songs = async { runCatching { YouTubeSource.search(name) }.getOrDefault(emptyList()).filter { it.artist.contains(name, true) } }
             val albums = async { runCatching { YouTubeSource.searchAlbums(name) }.getOrDefault(emptyList()).filter { it.subtitle.contains(name, true) } }
             (if (local.isNotEmpty()) listOf(Item("On This Phone") { pod.push(albums(name, local)) }) else emptyList()) +
-                albums.await().map { r -> Item("Album: ${r.title}") { openAlbum(r) } } +
+                albums.await().map { r -> Item(r.title, sub = "Album \u00b7 ${r.subtitle}", cover = r.thumbnail) { openAlbum(r) } } +
                 ytRows(songs.await())
         }
     }
@@ -227,14 +239,16 @@ class Menus(private val a: MainActivity) {
         })
     })
 
-    fun search(): SearchScreen = SearchScreen { q ->
+    fun search(): SearchScreen = SearchScreen(::searchRows).also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+    private suspend fun searchRows(q: String): List<Item> {
         val local = repo.tracks.value.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.take(25)
-        coroutineScope {
+        return coroutineScope {
             val songs = async { runCatching { YouTubeSource.search(q) } }
             val albums = async { runCatching { YouTubeSource.searchAlbums(q) } }
             val s = songs.await(); val al = albums.await()
             trackRows(local, artist = true) +
-                al.getOrDefault(emptyList()).take(8).map { r -> Item("Album: ${r.title} \u2013 ${r.subtitle}") { openAlbum(r) } } +
+                al.getOrDefault(emptyList()).take(8).map { r -> Item(r.title, sub = "Album \u00b7 ${r.subtitle}", cover = r.thumbnail) { openAlbum(r) } } +
                 ytRows(s.getOrDefault(emptyList())) +
                 if (s.isFailure && al.isFailure) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
         }
@@ -269,7 +283,7 @@ class Menus(private val a: MainActivity) {
         val list = get()
         val favs = radio.favoriteIds.first()
         list.mapIndexed { i, st ->
-            Item(st.name, arrow = false, onLong = {
+            Item(st.name, arrow = false, sub = st.tagList.take(3).joinToString(", ").ifBlank { null }, cover = st.favicon, onLong = {
                 val fav = st.uuid in favs
                 radio.toggleFavorite(st, !fav)
                 pod.flash(if (fav) "Removed from Favorites" else "Added to Favorites")
