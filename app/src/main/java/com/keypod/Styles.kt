@@ -46,15 +46,27 @@ class Styles(private val ctx: Context) {
     fun fit(id: String): String = prefs.getString("fitmode:$id", null)?.let { if (it == FILL_REPEAT) FILL else it } ?: if (prefs.getBoolean("fit:$id", false)) LAYOUT else ADAPTIVE
     fun setFit(id: String, v: String) = prefs.edit().putString("fitmode:$id", v).apply()
 
-    /** Fill Screen: how the top, middle and bottom thirds grow; the old Repeat mode becomes Repeat everywhere */
-    fun fillModes(id: String): Array<String> = Array(3) { i ->
-        prefs.getString("fill$i:$id", null) ?: if (prefs.getString("fitmode:$id", null) == FILL_REPEAT) REPEAT else STRETCH
-    }
-    fun setFillMode(id: String, section: Int, v: String) = prefs.edit().putString("fill$section:$id", v).apply()
+    /** Now Playing's own fit: SAME (follow the menus, the default) or any of the menus' modes */
+    fun playerFit(id: String): String = prefs.getString("pfitmode:$id", null) ?: SAME
+    fun setPlayerFit(id: String, v: String) = prefs.edit().putString("pfitmode:$id", v).apply()
 
-    /** Adaptive's background picture: MIRROR (default) or STRETCH */
-    fun background(id: String): String = prefs.getString("back:$id", null) ?: MIRROR
-    fun setBackground(id: String, v: String) = prefs.edit().putString("back:$id", v).apply()
+    /** Fill Screen: how the top, middle and bottom thirds grow; [k] = "" for the menus, "p" for Now Playing */
+    fun fillModes(id: String, k: String = ""): List<String> = List(3) { i ->
+        prefs.getString("${k}fill$i:$id", null) ?: if (k == "" && prefs.getString("fitmode:$id", null) == FILL_REPEAT) REPEAT else STRETCH
+    }
+    fun setFillMode(id: String, k: String, section: Int, v: String) = prefs.edit().putString("${k}fill$section:$id", v).apply()
+
+    /** Adaptive's background picture: MIRROR (default) or STRETCH; [k] as for [fillModes] */
+    fun background(id: String, k: String = ""): String = prefs.getString("${k}back:$id", null) ?: MIRROR
+    fun setBackground(id: String, k: String, v: String) = prefs.edit().putString("${k}back:$id", v).apply()
+
+    /** One screen's fit: its mode, Fill Screen's thirds and Adaptive's background */
+    class Fit(val mode: String, val fill: List<String> = listOf(STRETCH, STRETCH, STRETCH), val mirror: Boolean = true)
+    fun fitOf(id: String, player: Boolean): Fit {
+        if (player && playerFit(id) == SAME) return fitOf(id, false)
+        val k = if (player) "p" else ""
+        return Fit(if (player) playerFit(id) else fit(id), fillModes(id, k), background(id, k) == MIRROR)
+    }
 
     fun find(id: String?) = id?.let { i -> installed().firstOrNull { it.id == i } }
 
@@ -161,6 +173,7 @@ class Styles(private val ctx: Context) {
 
     companion object {
         const val ORIGINAL = "Original"
+        const val SAME = "Same as Menus"
         const val ADAPTIVE = "Adaptive"
         const val MIRROR = "Mirror"
         const val FILL = "Fill Screen"

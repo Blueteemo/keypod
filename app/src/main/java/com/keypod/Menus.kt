@@ -492,36 +492,44 @@ class Menus(private val a: MainActivity) {
     }
 
     private fun styleActions(s: Style): ListScreen = menu(s.name) {
-        listOf(
-            Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
-            Item("Fit: " + a.styles.fit(s.id), arrow = false) {
-                val modes = listOf(Styles.ORIGINAL, Styles.ADAPTIVE, Styles.FILL, Styles.LAYOUT)
-                a.styles.setFit(s.id, modes[(modes.indexOf(a.styles.fit(s.id)) + 1) % modes.size])
-                if (a.styles.current == s.id) a.applyStyle(s.id)
-                refresh()
-            },
-        ) + (if (a.styles.fit(s.id) != Styles.ADAPTIVE) emptyList() else listOf(
-            Item("Background: " + a.styles.background(s.id), arrow = false, child = true) {
-                a.styles.setBackground(s.id, if (a.styles.background(s.id) == Styles.MIRROR) Styles.STRETCH else Styles.MIRROR)
-                if (a.styles.current == s.id) a.applyStyle(s.id)
-                refresh()
-            },
-        )) + if (a.styles.fit(s.id) != Styles.FILL) emptyList() else Styles.SECTIONS.mapIndexed { i, name ->
-            // where Fill Screen adds room, and how: each third of the theme cycles its own way
-            Item("$name: " + a.styles.fillModes(s.id)[i], arrow = false, child = true) {
-                val ways = listOf(Styles.STRETCH, Styles.REPEAT, Styles.COLOUR, Styles.OFF)
-                a.styles.setFillMode(s.id, i, ways[(ways.indexOf(a.styles.fillModes(s.id)[i]) + 1) % ways.size])
-                if (a.styles.current == s.id) a.applyStyle(s.id)
-                refresh()
-            }
-        } + listOf(
+        listOf(Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() }) +
+            fitItems(s, player = false) + fitItems(s, player = true) +
             Item("Delete", arrow = false) {
                 val wasCurrent = a.styles.current == s.id
                 a.styles.delete(s)
                 if (wasCurrent) a.applyStyle(null)
                 pod.back(); refresh(); pod.flash("Deleted ${s.name}")
-            },
-        )
+            }
+    }
+
+    /** Menus Fit / Player Fit and the settings of the chosen mode, each row cycling its choices. */
+    private fun fitItems(s: Style, player: Boolean): List<Item> {
+        val st = a.styles
+        val k = if (player) "p" else ""
+        val mode = if (player) st.playerFit(s.id) else st.fit(s.id)
+        val modes = (if (player) listOf(Styles.SAME) else emptyList()) + listOf(Styles.ADAPTIVE, Styles.FILL, Styles.LAYOUT, Styles.ORIGINAL)
+        fun changed() { if (st.current == s.id) a.applyStyle(s.id); refresh() }
+        val head = Item((if (player) "Player Fit: " else "Menus Fit: ") + mode, arrow = false) {
+            val next = modes[(modes.indexOf(mode) + 1) % modes.size]
+            if (player) st.setPlayerFit(s.id, next) else st.setFit(s.id, next)
+            changed()
+        }
+        val more = when (mode) {
+            Styles.ADAPTIVE -> listOf(Item("Background: " + st.background(s.id, k), arrow = false, child = true) {
+                st.setBackground(s.id, k, if (st.background(s.id, k) == Styles.MIRROR) Styles.STRETCH else Styles.MIRROR)
+                changed()
+            })
+            // where Fill Screen adds room, and how: each third of the theme cycles its own way
+            Styles.FILL -> Styles.SECTIONS.mapIndexed { i, name ->
+                Item("$name: " + st.fillModes(s.id, k)[i], arrow = false, child = true) {
+                    val ways = listOf(Styles.STRETCH, Styles.REPEAT, Styles.COLOUR, Styles.OFF)
+                    st.setFillMode(s.id, k, i, ways[(ways.indexOf(st.fillModes(s.id, k)[i]) + 1) % ways.size])
+                    changed()
+                }
+            }
+            else -> emptyList()
+        }
+        return listOf(head) + more
     }
 
     /** Most Popular, then one list per year with that year's 30 most downloaded themes. */

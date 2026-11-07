@@ -67,7 +67,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   status bar, menu and Now Playing skins, pictures and bitmap fonts, and keeps its own
   animations. Get Styles lists about 620 iPod Video themes from
   [themes.rockbox.org](https://themes.rockbox.org), most popular first or by year (each year's
-  top 30), with previews; pick one to install it. Hold select on a style for **Fit**:
+  top 30), with previews; pick one to install it. Hold select on a style for **Menus Fit** and **Player Fit** (Now Playing follows the menus
+  unless you give it its own, with all the same choices and settings):
   - **Adaptive** (the default) places the theme's own parts for your screen's shape, tall or
     wide: parts at the top stay at the top, parts at the bottom go to the bottom, the ones between
     keep their relative place, and the menu area grows. Icons and text keep their pixel size; each

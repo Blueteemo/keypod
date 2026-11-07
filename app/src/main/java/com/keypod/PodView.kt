@@ -106,12 +106,17 @@ class PodView(val app: MainActivity) : View(app) {
     private var nextQueueFor = -2
     private var uiFont: SkinFont? = null
 
+    /** how the menus and Now Playing meet the screen; each can have its own (Settings → Styles) */
+    var menuFit = Styles.Fit(Styles.ORIGINAL)
+        set(v) { field = v; invalidate() }
+    var playerFit = Styles.Fit(Styles.ORIGINAL)
+        set(v) { field = v; invalidate() }
+    /** the fit of the screen being shown (the one being opened while screens slide) */
+    private fun fitNow() = if (top is NowPlaying) playerFit else menuFit
     /** Fit: Adaptive — the theme's parts placed for this screen's shape (com.keypod.rockbox.Adapt) */
-    var adaptive = false
-        set(v) { field = v; invalidate() }
+    private var adaptive = false
     /** Adaptive's background picture: mirrored past its edges, or stretched */
-    var mirrorBack = true
-        set(v) { field = v; invalidate() }
+    private var mirrorBack = true
     private var adapt: com.keypod.rockbox.Adapt? = null
     /** the themed canvas in theme pixels: the theme's own size, taller for Fill Screen, any shape for Adaptive */
     private var cw = 320f
@@ -121,11 +126,9 @@ class PodView(val app: MainActivity) : View(app) {
     private var fh = 240
 
     /** Fit: Fill Screen — the theme's own frames, made taller at a quiet row in each chosen third */
-    var fillScreen = false
-        set(v) { field = v; splitAt.clear(); invalidate() }
+    private var fillScreen = false
     /** how the extra room is made in the theme's top, middle and bottom thirds (Styles.STRETCH, REPEAT, COLOUR, OFF) */
-    var fillModes = arrayOf(Styles.STRETCH, Styles.STRETCH, Styles.STRETCH)
-        set(v) { field = v; splitAt.clear(); invalidate() }
+    private var fillModes = listOf(Styles.STRETCH, Styles.STRETCH, Styles.STRETCH)
     /** theme pixels added to the theme's height to fill a taller screen */
     private var gap = 0
     /** of [gap], what goes above the theme's top row so its status bar reaches up around the camera */
@@ -162,7 +165,7 @@ class PodView(val app: MainActivity) : View(app) {
         val fc = Canvas(b)
         fc.scale(ts, ts)
         val range = draw(fc)
-        val sp = splitAt.getOrPut(key to range) { pickRows(b, t, skin, range) }
+        val sp = splitAt.getOrPut(Triple(key, range, fillModes)) { pickRows(b, t, skin, range) }
         lastSplit = sp.rows
         val w = t.lcdW.toFloat()
         var srcY = 0; var dstY = 0f
@@ -532,7 +535,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun tap(x: Float, y: Float) {
-        if (theme != null && look == null) return tapThemed(x * s, y * s)
+        if (theme != null && (look == null || fitNow().mode != Styles.LAYOUT)) return tapThemed(x * s, y * s)
         if (y < tb) return act(Act.BACK)
         when (val t = top) {
             is ListScreen -> {
@@ -561,7 +564,7 @@ class PodView(val app: MainActivity) : View(app) {
     private fun listW() = if (lw >= lh * 1.2f) lw / 2 else lw * 0.55f
 
     override fun onDraw(c: Canvas) {
-        if (look == null) theme?.let { return drawThemed(c, it) }
+        theme?.let { if (look == null || fitNow().mode != Styles.LAYOUT) return drawThemed(c, it) }
         c.save()
         c.scale(s, s)
         busy = false
@@ -1032,6 +1035,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun drawThemed(c: Canvas, t: Theme) {
+        fitNow().let { f -> adaptive = f.mode == Styles.ADAPTIVE; fillScreen = f.mode == Styles.FILL; fillModes = f.fill; mirrorBack = f.mirror }
         busy = false
         val clock = uptime()
         // fit the theme's screen into ours below any camera cutout, keeping its shape

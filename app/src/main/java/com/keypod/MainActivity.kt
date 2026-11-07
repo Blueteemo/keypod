@@ -191,16 +191,13 @@ class MainActivity : Activity() {
     fun applyStyle(id: String?) {
         styles.current = id
         val s = styles.find(id)
-        if (s == null) { pod.look = null; pod.fillScreen = false; pod.adaptive = false; pod.theme = null; return }
+        if (s == null) { pod.look = null; pod.theme = null; return }
         pod.scope.launch {
             val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { styles.load(s) } }
             t.onSuccess { if (styles.current == id) {
-                val fit = styles.fit(s.id)
-                pod.look = if (fit == Styles.LAYOUT) com.keypod.rockbox.Look(it) else null
-                pod.fillModes = styles.fillModes(s.id)
-                pod.fillScreen = fit == Styles.FILL
-                pod.mirrorBack = styles.background(s.id) == Styles.MIRROR
-                pod.adaptive = fit == Styles.ADAPTIVE
+                pod.menuFit = styles.fitOf(s.id, false)
+                pod.playerFit = styles.fitOf(s.id, true)
+                pod.look = if (pod.menuFit.mode == Styles.LAYOUT || pod.playerFit.mode == Styles.LAYOUT) com.keypod.rockbox.Look(it) else null
                 pod.theme = it
             } }
             t.onFailure {
