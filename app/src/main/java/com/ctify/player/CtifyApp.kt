@@ -33,6 +33,7 @@ class CtifyApp : Application() {
         MusicWatcher.init(this, database.library(), repository)
         com.keypod.Podcasts.init(this)
         com.keypod.Movies.init(this)
+        com.ctify.player.youtube.YtClients.audioItag = com.keypod.Videos.audioItag(this)
         com.ctify.player.youtube.Chapters.start()
     }
 }

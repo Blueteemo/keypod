@@ -71,6 +71,8 @@ object StreamResolver {
         cache[key]?.takeIf { it.expiresAt > System.currentTimeMillis() } ?: run { cache.remove(key); null }
     }
 
+    fun clear() = synchronized(cache) { cache.clear() }
+
     fun invalidate(videoId: String) = synchronized(cache) { cache.remove(key(videoId, false)); cache.remove(key(videoId, true)) }
 
     private fun key(videoId: String, forDownload: Boolean) = if (forDownload) "d:$videoId" else videoId

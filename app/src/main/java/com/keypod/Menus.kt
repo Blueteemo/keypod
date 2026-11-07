@@ -824,6 +824,12 @@ class Menus(private val a: MainActivity) {
                 pod.flash(if (NetworkGate.offline.value) "Offline: only music on your phone" else "Online")
                 refresh()
             },
+            Item("Audio Quality: " + Videos.AUDIO_QUALITIES.first { it.first == Videos.audioItag(a) }.second, sub = "Streaming and song downloads, when YouTube has it", arrow = false) {
+                val q = Videos.AUDIO_QUALITIES; Videos.setAudioItag(a, q[(q.indexOfFirst { it.first == Videos.audioItag(a) } + 1) % q.size].first); refresh()
+            },
+            Item("Video Downloads: " + Videos.VIDEO_QUALITIES.first { it.first == Videos.videoMax(a) }.second, sub = "Above 1080p saves as WebM (VP9)", arrow = false) {
+                val q = Videos.VIDEO_QUALITIES; Videos.setVideoMax(a, q[(q.indexOfFirst { it.first == Videos.videoMax(a) } + 1) % q.size].first); refresh()
+            },
             Item("Download Liked Songs: " + if (autoLiked) "On (Wi-Fi)" else "Off", arrow = false) {
                 autoLiked = !autoLiked
                 if (autoLiked) { autoSave(repo.favoriteTracks()); if (NetworkGate.isMetered()) pod.flash("Starts on Wi-Fi") }

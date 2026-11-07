@@ -58,18 +58,61 @@ object Videos {
      * YouTube serves picture and sound as separate files; both come from the same client so one
      * set of headers works for both. Up to 720p H.264, which every phone decodes.
      */
-    suspend fun streams(videoId: String): Pair<YtStream, YtStream> = withContext(Dispatchers.IO) {
+    suspend fun streams(videoId: String, maxHeight: Int = 720, download: Boolean = false): Pair<YtStream, YtStream> = withContext(Dispatchers.IO) {
         YtRuntime.ensure()
         var last: Throwable? = null
-        for (p in YtClients.ORDER.filter { it.poToken != PoTokenUse.REQUIRED }) {
+        // H.264 up to 1080p from the player clients; above that YouTube only has VP9/AV1, which NewPipe finds
+        if (maxHeight <= 1080) for (p in YtClients.ORDER.filter { it.poToken != PoTokenUse.REQUIRED }) {
             try {
-                val v = YtClients.resolve(videoId, p, video = true)
-                if (servesWholeFile(v)) return@withContext v to StreamResolver.resolve(videoId)
+                val v = YtClients.resolve(videoId, p, video = true, maxHeight = maxHeight)
+                if (servesWholeFile(v)) return@withContext (v to StreamResolver.resolve(videoId))
                 last = IllegalStateException("${p.clientName} video refused")
             } catch (e: Throwable) { last = e }
         }
+        try {
+            val pair = viaExtractor(videoId, maxHeight, vp9 = download)
+            if (servesWholeFile(pair.first) && servesWholeFile(pair.second)) return@withContext pair
+            last = IllegalStateException("extractor video refused")
+        } catch (e: Throwable) { android.util.Log.w("KeyPodVideo", "extractor failed", e); last = e }
         throw IllegalStateException("No playable video for this song", last)
     }
+
+    /** NewPipe's own client: picture-only and sound-only streams. VP9 (WebM) only for downloads above 1080p. */
+    private fun viaExtractor(videoId: String, maxHeight: Int, vp9: Boolean): Pair<YtStream, YtStream> {
+        val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
+        val webm = org.schabi.newpipe.extractor.MediaFormat.WEBM
+        val mp4 = org.schabi.newpipe.extractor.MediaFormat.MPEG_4
+        // shortcut: YouTube now mostly answers with SABR streams (no plain URL), which KeyPod can't read; those are skipped
+        val video = info.videoOnlyStreams.filter { it.isUrl && it.content.isNotBlank() && it.height <= maxHeight }
+            .filter { s -> (s.format == mp4 && s.codec.orEmpty().startsWith("avc")) || (vp9 && s.format == webm && s.codec.orEmpty().startsWith("vp9")) }
+            .sortedWith(compareByDescending<org.schabi.newpipe.extractor.stream.VideoStream> { it.height }.thenBy { it.format != mp4 }.thenByDescending { it.fps })
+            .firstOrNull() ?: error("no video stream")
+        val wantWebm = video.format == webm
+        val audio = info.audioStreams.filter { it.isUrl && it.content.isNotBlank() && (it.format == webm || it.format == org.schabi.newpipe.extractor.MediaFormat.WEBMA) == wantWebm }
+            .maxByOrNull { it.averageBitrate } ?: error("no matching audio stream")
+        fun s(url: String, mime: String, itag: Int, kbps: Int) = YtStream(videoId = videoId, url = url, mimeType = mime, itag = itag, bitrate = kbps * 1000,
+            contentLength = -1L, durationMs = info.duration * 1000L, expiresAt = YtClients.expiresAt(url), via = "extractor", identity = null, title = info.name, author = info.uploaderName)
+        return s(video.content, if (wantWebm) "video/webm" else "video/mp4", video.itag, video.bitrate / 1000) to
+            s(audio.content, if (wantWebm) "audio/webm" else "audio/mp4", audio.itag, audio.averageBitrate)
+    }
+
+    // ---------- quality settings ----------
+
+    val AUDIO_QUALITIES = listOf<Pair<Int?, String>>(null to "Best (up to 256k AAC)", 140 to "High (128k AAC)", 139 to "Data Saver (48k)")
+
+    fun audioItag(ctx: Context) = ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE).getInt("audio_itag", 0).takeIf { it != 0 }
+    fun setAudioItag(ctx: Context, itag: Int?) {
+        ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE).edit().putInt("audio_itag", itag ?: 0).apply()
+        YtClients.audioItag = itag
+        // streams found before keep their old quality otherwise
+        StreamResolver.clear()
+    }
+
+    val VIDEO_QUALITIES = listOf(2160 to "Best (up to 4K)", 1440 to "1440p", 1080 to "1080p", 720 to "720p", 480 to "480p", 360 to "360p")
+
+    /** the highest video download quality to fetch (YouTube gives the best it has up to this) */
+    fun videoMax(ctx: Context) = ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE).getInt("video_max", 2160)
+    fun setVideoMax(ctx: Context, h: Int) = ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE).edit().putInt("video_max", h).apply()
 
     /** Some clients get only the first part of a file and 403 further in (no PO token): read a bit from the middle. */
     private fun servesWholeFile(s: YtStream): Boolean {
@@ -82,14 +125,17 @@ object Videos {
 
     /** Saves the music video to Movies/KeyPod (app folder before Android 10) and returns where. */
     suspend fun download(ctx: Context, song: YtSong): Uri = withContext(Dispatchers.IO) {
-        val (v, a) = streams(song.videoId)
-        val name = "${song.artist} - ${song.title}".replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120) + ".mp4"
+        val (v, a) = streams(song.videoId, videoMax(ctx), download = true)
+        // VP9 (above 1080p) goes in a WebM file with Opus sound, H.264 in MP4
+        val webm = v.mimeType.contains("webm")
+        val ext = if (webm) "webm" else "mp4"
+        val name = "${song.artist} - ${song.title}".replace(Regex("[\\\\/:*?\"<>|]"), "_").take(120) + ".$ext"
         val tmp = File(ctx.cacheDir, "video-${song.videoId}").apply { mkdirs() }
-        val vf = File(tmp, "v.mp4"); val af = File(tmp, "a.m4a"); val out = File(tmp, "out.mp4")
+        val vf = File(tmp, "v.$ext"); val af = File(tmp, "a.$ext"); val out = File(tmp, "out.$ext")
         try {
             fetch(v, vf); fetch(a, af)
-            mux(vf, af, out)
-            save(ctx, out, name)
+            mux(vf, af, out, webm)
+            save(ctx, out, name, if (webm) "video/webm" else "video/mp4")
         } finally {
             tmp.deleteRecursively()
         }
@@ -115,13 +161,13 @@ object Videos {
     }
 
     /** Puts the picture and sound tracks into one plain MP4. */
-    private fun mux(video: File, audio: File, out: File) {
-        val m = MediaMuxer(out.path, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    private fun mux(video: File, audio: File, out: File, webm: Boolean = false) {
+        val m = MediaMuxer(out.path, if (webm) MediaMuxer.OutputFormat.MUXER_OUTPUT_WEBM else MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
         val sources = listOf(video, audio).map { f ->
             MediaExtractor().apply { setDataSource(f.path); selectTrack(0) }.let { ex -> ex to m.addTrack(ex.getTrackFormat(0)) }
         }
         m.start()
-        val buf = ByteBuffer.allocate(4 * 1024 * 1024)
+        val buf = ByteBuffer.allocate(16 * 1024 * 1024)
         val info = MediaCodec.BufferInfo()
         for ((ex, track) in sources) {
             while (true) {
@@ -138,12 +184,12 @@ object Videos {
         m.stop(); m.release()
     }
 
-    private fun save(ctx: Context, file: File, name: String): Uri {
+    private fun save(ctx: Context, file: File, name: String, mime: String = "video/mp4"): Uri {
         if (Build.VERSION.SDK_INT < 29) return Uri.fromFile(File(folder(ctx), name).also { file.copyTo(it, overwrite = true) })
         val cr = ctx.contentResolver
         val v = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, name)
-            put(MediaStore.Video.Media.MIME_TYPE, "video/mp4")
+            put(MediaStore.Video.Media.MIME_TYPE, mime)
             put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/KeyPod")
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }

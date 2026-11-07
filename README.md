@@ -66,6 +66,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Quality** (Settings): Audio Quality (Best up to 256k AAC when YouTube offers it, High 128k,
+  Data Saver 48k) for streaming and song downloads; Video Downloads up to 4K for music videos
+  (above 1080p saved as WebM/VP9). Movies & TV lists every file of a film, best first.
 - **Movies & TV** (main menu): search films and series; Free Movies & TV from the Internet
   Archive (feature films, classic TV, cartoons, silent and short films, by genre and decade);
   Stremio add-ons (Cinemeta catalogs and OpenSubtitles come installed, add any other by its
