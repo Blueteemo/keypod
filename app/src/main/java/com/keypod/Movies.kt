@@ -234,16 +234,14 @@ object Movies {
         val ext = s.url.substringBefore('?').substringAfterLast('.', "mp4").take(4).lowercase().let { if (it in setOf("mp4", "mkv", "webm", "avi", "m4v")) it else "mp4" }
         val file = name.replace(Regex("[\\\\/:*?\"<>|]"), "_").take(100) + ".$ext"
         val dm = ctx.getSystemService(DownloadManager::class.java)
-        val req = DownloadManager.Request(Uri.parse(s.url))
-            .setTitle(name).setDescription("KeyPod")
-            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        NetworkGate.blockReason(Feature.MOVIES)?.let { error(it) }
+        val req = Downloading.request(s.url, name, "KeyPod")
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "KeyPod/$file")
-            .setAllowedOverMetered(!NetworkGate.wifiOnlyDownloads.value)
             .addRequestHeader("User-Agent", Podcasts.AGENT)
         // the first subtitle goes along as a .srt next to the film, so players pick it up
         s.subtitles.firstOrNull()?.let { sub ->
             runCatching {
-                dm.enqueue(DownloadManager.Request(Uri.parse(sub.url)).setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "KeyPod/" + file.substringBeforeLast('.') + ".srt"))
+                dm.enqueue(Downloading.request(sub.url, file.substringBeforeLast('.') + ".srt", "KeyPod").setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE).setDestinationInExternalPublicDir(Environment.DIRECTORY_MOVIES, "KeyPod/" + file.substringBeforeLast('.') + ".srt"))
             }
         }
         return dm.enqueue(req)

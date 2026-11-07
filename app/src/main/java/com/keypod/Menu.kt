@@ -33,6 +33,9 @@ sealed class Screen(val title: String) {
     var welcome = false
     /** when it was opened (uptime ms), for those fades */
     var openedAt = 0L
+    /** opened by holding select: it came in on the back of this cover, and flips back when closed */
+    var flips = false
+    var card: android.graphics.Bitmap? = null
 }
 
 /** A screen that draws and handles the wheel itself: Cover Flow, games. */
@@ -74,10 +77,11 @@ class SearchScreen(title: String = "Search", val run: suspend (String) -> List<I
 fun ease(p: Float): Float { val q = 1f - p.coerceIn(0f, 1f); return 1f - q * q * q }
 
 /** What the wheel does on Now Playing; select cycles them like the iPod. */
-enum class NowMode { VOLUME, SCRUB, LYRICS }
+/** The phone's volume buttons do volume, so the wheel moves through the song (or the lyrics). */
+enum class NowMode { SCRUB, LYRICS }
 
 open class NowPlaying : Screen("Now Playing") {
-    var mode = NowMode.VOLUME
+    var mode = NowMode.SCRUB
     var lyricTop = 0
     /** first drawn, for the cover swinging into place */
     var shownAt = 0L

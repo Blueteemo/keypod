@@ -144,6 +144,7 @@ class MainActivity : Activity() {
     )
 
     override fun onKeyDown(code: Int, e: KeyEvent): Boolean {
+        if (code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN) { pod.volumeKey(); return super.onKeyDown(code, e) }
         val top = pod.top
         if (top is KeyTest) {
             pod.log("key ${KeyEvent.keyCodeToString(code)} ($code) scan=${e.scanCode} meta=0x%x dev=${e.device?.name} -> ${controls.act(code) ?: "-"}".format(e.metaState))

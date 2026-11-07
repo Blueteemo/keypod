@@ -253,7 +253,7 @@ object Podcasts {
 
     fun track(e: Episode, cover: String? = null): Track {
         known[e.id] = e
-        val local = downloads().optJSONObject(e.id)?.optString("uri")
+        val local = downloads().optJSONObject(e.id)?.let { fileOf(e.id, it) }
         return Track(e.id, e.title, e.show, dateLabel(e.date), local ?: e.url, e.image ?: cover, e.durationMs, isDemo = false)
     }
 
@@ -324,57 +324,61 @@ object Podcasts {
 
     fun isDownloaded(e: Episode) = downloads().has(e.id)
 
-    /** Downloaded episodes, newest download first. */
+    private val dm get() = ctx.getSystemService(android.app.DownloadManager::class.java)
+
+    /** The file once Android's downloader has finished it, else null (still waiting or downloading). */
+    private fun fileOf(id: String, o: JSONObject): String? {
+        o.optString("uri").takeIf { it.isNotBlank() }?.let { return it }
+        val dmId = o.optLong("dm", -1L).takeIf { it >= 0 } ?: return null
+        if (Downloading.status(ctx, dmId)?.first != android.app.DownloadManager.STATUS_SUCCESSFUL) return null
+        val uri = dm.getUriForDownloadedFile(dmId)?.toString() ?: return null
+        val d = downloads(); d.optJSONObject(id)?.put("uri", uri); prefs.edit().putString("pod_downloads", d.toString()).apply()
+        return uri
+    }
+
+    /** "Waiting for Wi-Fi", "40%", or null when it's saved. */
+    fun downloadState(id: String): String? {
+        val o = downloads().optJSONObject(id) ?: return null
+        if (fileOf(id, o) != null) return null
+        return Downloading.label(ctx, o.optLong("dm", -1L))
+    }
+
+    /** Downloaded episodes (and ones on their way), newest first. */
     fun downloaded(): List<Track> {
         val d = downloads()
-        return d.keys().asSequence().map { d.getJSONObject(it).put("id", it) }.sortedByDescending { it.optLong("at") }.map { o ->
-            Track(o.getString("id"), o.optString("title"), o.optString("show"), dateLabel(o.optLong("date")), o.getString("uri"), o.optString("image").ifBlank { null }, o.optLong("durationMs"), isDemo = false)
+        return d.keys().asSequence().map { k -> k to d.getJSONObject(k) }.sortedByDescending { it.second.optLong("at") }.map { (id, o) ->
+            Track(id, o.optString("title"), o.optString("show"), dateLabel(o.optLong("date")), fileOf(id, o) ?: o.optString("url"), o.optString("image").ifBlank { null }, o.optLong("durationMs"), isDemo = false)
                 .also { t -> episodeOf(t.id)?.let { known[t.id] = it } }
         }.toList()
     }
 
-    /** Saves an episode as a file in Podcasts/KeyPod; returns where it went. */
-    suspend fun download(e: Episode): Uri = withContext(Dispatchers.IO) {
-        val req = NetworkGate.request(e.url, Feature.PODCASTS, Traffic.DOWNLOAD).header("User-Agent", AGENT).build()
-        val ext = e.url.substringBefore('?').substringAfterLast('.', "mp3").take(4).lowercase().ifBlank { "mp3" }
+    /**
+     * Hands the episode to Android's downloader, into Podcasts/KeyPod: it waits for Wi-Fi when
+     * downloads are Wi-Fi only, pauses if the phone drops to mobile data, and carries on after KeyPod closes.
+     */
+    fun download(e: Episode) {
+        NetworkGate.blockReason(Feature.PODCASTS)?.let { error(it) }
+        val ext = e.url.substringBefore('?').substringAfterLast('.', "mp3").take(4).lowercase().let { if (it.all(Char::isLetterOrDigit) && it.isNotBlank()) it else "mp3" }
         val name = (e.show.take(40) + " - " + e.title.take(80)).replace(Regex("[\\\\/:*?\"<>|]"), "_") + ".$ext"
-        val uri: Uri
-        NetworkGate.client.newCall(req).execute().use { r ->
-            if (!r.isSuccessful) error("Download failed (HTTP ${r.code})")
-            if (Build.VERSION.SDK_INT >= 29) {
-                val cr = ctx.contentResolver
-                val v = ContentValues().apply {
-                    put(MediaStore.MediaColumns.DISPLAY_NAME, name)
-                    put(MediaStore.MediaColumns.MIME_TYPE, r.body.contentType()?.toString()?.substringBefore(';') ?: "audio/mpeg")
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Podcasts/KeyPod/")
-                    put(MediaStore.Audio.Media.IS_PODCAST, 1)
-                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                }
-                uri = cr.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v) ?: error("Couldn't save the episode")
-                try {
-                    cr.openOutputStream(uri)!!.use { o -> r.body.byteStream().copyTo(o) }
-                } catch (t: Throwable) { cr.delete(uri, null, null); throw t }
-                cr.update(uri, ContentValues().apply { put(MediaStore.MediaColumns.IS_PENDING, 0) }, null, null)
-            } else {
-                // shortcut: Android 8-9 keep episodes in KeyPod's own folder (writing to Podcasts/ needs the storage permission)
-                val f = File(ctx.getExternalFilesDir("Podcasts"), name)
-                f.outputStream().use { o -> r.body.byteStream().copyTo(o) }
-                uri = Uri.fromFile(f)
-            }
-        }
+        val req = Downloading.request(e.url, e.title, e.show).addRequestHeader("User-Agent", AGENT)
+        // shortcut: Android 8-9 keep episodes in KeyPod's own folder (Podcasts/ needs the storage permission there)
+        if (Build.VERSION.SDK_INT >= 29) req.setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_PODCASTS, "KeyPod/$name")
+        else req.setDestinationInExternalFilesDir(ctx, android.os.Environment.DIRECTORY_PODCASTS, name)
+        val id = dm.enqueue(req)
         val d = downloads()
-        d.put(e.id, JSONObject().put("uri", uri.toString()).put("title", e.title).put("show", e.show).put("url", e.url)
+        d.put(e.id, JSONObject().put("dm", id).put("title", e.title).put("show", e.show).put("url", e.url)
             .put("date", e.date).put("durationMs", e.durationMs).put("image", e.image.orEmpty()).put("chapters", e.chaptersUrl.orEmpty())
             .put("transcript", e.transcriptUrl.orEmpty()).put("ttype", e.transcriptType.orEmpty()).put("at", System.currentTimeMillis()))
         prefs.edit().putString("pod_downloads", d.toString()).apply()
-        uri
     }
 
     fun delete(id: String) {
         val d = downloads()
         val o = d.optJSONObject(id) ?: return
-        val uri = Uri.parse(o.optString("uri"))
-        runCatching { if (uri.scheme == "file") File(uri.path!!).delete() else ctx.contentResolver.delete(uri, null, null) }
+        val dmId = o.optLong("dm", -1L)
+        // the downloader removes its own file; older downloads were saved by KeyPod itself
+        if (dmId >= 0) runCatching { dm.remove(dmId) }
+        else runCatching { Uri.parse(o.optString("uri")).let { u -> if (u.scheme == "file") File(u.path!!).delete() else ctx.contentResolver.delete(u, null, null) } }
         d.remove(id)
         prefs.edit().putString("pod_downloads", d.toString()).apply()
     }

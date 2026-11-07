@@ -52,6 +52,17 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
   Music Videos.
 - **Songs** has Search Songs… at the top; **Extras** (games) moved to Settings, near the bottom.
+- **One menu for everything**: hold select on any row (song, album, artist, playlist, episode,
+  show, station, film) and its cover flips over to show the menu on its back, always in the same
+  order: Play, Shuffle, Play Next, Add to Queue, Add to Playlist, Download, Like, Go to Artist /
+  Album, then Rename, Delete or Remove. Every song list starts with Play, Shuffle, Download.
+- **Playlists**: New Playlist… at the top; Add to Playlist works for songs, albums, artists and
+  playlists, newest-used first. In your playlists, hold select on a song for Remove, Move Up and
+  Move Down; on a playlist for Rename and Delete (Undo is at the top of Playlists and in Options).
+- **Downloads** (Settings → Downloads): Wi-Fi Only is on by default, and then mobile data is
+  never used. Songs, albums, discographies, liked songs, episodes, films and music videos wait
+  for Wi-Fi, start by themselves, and stop if the phone falls back to mobile data. The same
+  screen lists what is waiting, downloading and saved.
 - **Search / Discover** (one menu): search, filters, then the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
   and Moods.
 - **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
@@ -65,8 +76,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   you heard on air (find any of them online with one press).
 - **Song menu**: hold select on any song for Play Next, Add to Queue, On-The-Go, Add to Playlist,
   Like, Download, Start Radio and Go to Artist.
-- **Now Playing** with album art, track count and progress. Press select to switch the wheel
-  between volume, scrubbing and synced lyrics, like on the iPod.
+- **Now Playing** with album art, track count and progress. The wheel moves through the song
+  (the phone's volume buttons do volume, with KeyPod's own volume bar); select switches to
+  synced lyrics and back.
 - **Quality** (Settings): Audio Quality (Best up to 256k AAC when YouTube offers it, High 128k,
   Data Saver 48k) for streaming and song downloads; Video Downloads up to 4K for music videos
   (above 1080p saved as WebM/VP9). Movies & TV lists every file of a film, best first.

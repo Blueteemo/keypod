@@ -66,6 +66,9 @@ class PodView(val app: MainActivity) : View(app) {
     private var flashMsg: String? = null
     private var flashUntil = 0L
     private var volumeUntil = 0L
+
+    /** The phone's volume buttons: Android changes the volume, KeyPod shows its own bar for it. */
+    fun volumeKey() { volumeUntil = uptime() + 1500; invalidate(); postInvalidateDelayed(1600) }
     private var searchJob: Job? = null
     private var lyricsFor: String? = null
     private var lyrics: Lyrics? = null
@@ -254,7 +257,15 @@ class PodView(val app: MainActivity) : View(app) {
     private val now: NowState? get() = PlayerHub.playback.value
 
     /** A menu change in progress: the old screen slides out while the new one slides in. */
-    private class Slide(val from: Screen, val push: Boolean, val start: Long, val fade: Boolean = false)
+    private class Slide(val from: Screen, val push: Boolean, val start: Long, val fade: Boolean = false, val flip: Boolean = false)
+
+    /** the cover that flips over to show a hold-select menu on its back, while that menu is being opened */
+    private var flipCard: Bitmap? = null
+    private var flipAsked = 0L
+    private var flipNone = false
+    private val cam = android.graphics.Camera()
+    private val camM = android.graphics.Matrix()
+    private val flipPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private var slide: Slide? = null
     /** set while drawing whenever something is mid-animation, so the next frame is scheduled */
     private var busy = false
@@ -271,7 +282,10 @@ class PodView(val app: MainActivity) : View(app) {
 
     fun push(scr: Screen) {
         scr.openedAt = uptime()
-        if (stack.isNotEmpty()) slide = Slide(top, true, uptime(), fade = scr.welcome || top.welcome)
+        // a menu opened by holding select comes in on the back of the flipping cover
+        val flip = uptime() - flipAsked < 200 && look == null
+        if (flip) { scr.card = flipCard; scr.flips = true; flipAsked = 0 }
+        if (stack.isNotEmpty()) slide = Slide(top, true, uptime(), fade = scr.welcome || top.welcome, flip = flip)
         stack += scr
         if (scr is ListScreen && scr !is SearchScreen) load(scr)
         invalidate()
@@ -325,7 +339,7 @@ class PodView(val app: MainActivity) : View(app) {
     fun back() {
         if (stack.size > 1) {
             val gone = stack.removeAt(stack.size - 1)
-            slide = Slide(gone, false, uptime(), fade = gone.welcome || top.welcome)
+            slide = Slide(gone, false, uptime(), fade = gone.welcome || top.welcome, flip = gone.flips && look == null)
             (top as? ListScreen)?.let { if (it !is SearchScreen) load(it) }
             invalidate()
         } else app.moveTaskToBack(true)
@@ -401,7 +415,7 @@ class PodView(val app: MainActivity) : View(app) {
             is NowPlaying -> when (a) {
                 Act.UP, Act.DOWN -> wheelNow(t, if (a == Act.DOWN) 1 else -1)
                 Act.SELECT -> { t.mode = NowMode.entries[(t.mode.ordinal + 1) % NowMode.entries.size]; t.lyricTop = 0; app.tick() }
-                Act.BACK -> if (t.mode != NowMode.VOLUME) t.mode = NowMode.VOLUME else if (t is PlayerOptions) back() else backFromNow()
+                Act.BACK -> if (t.mode != NowMode.SCRUB) t.mode = NowMode.SCRUB else if (t is PlayerOptions) back() else backFromNow()
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT, Act.RIGHT -> PlayerHub.next()
                 Act.PREV, Act.LEFT -> PlayerHub.previous()
@@ -439,6 +453,12 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     fun longSelect() {
+        flipAsked = uptime()
+        flipCard = when (val t = top) {
+            is ListScreen -> t.items.getOrNull(t.sel)?.let { if (it.cover != null || it.audio != null) Art.get(app, it.cover, it.audio, 300) { invalidate() } ?: Art.get(app, it.cover, it.audio, 96) { invalidate() } else null }
+            is NowPlaying -> art()
+            else -> null
+        }
         when (val t = top) {
             is ListScreen -> t.items.getOrNull(t.sel)?.onLong?.invoke()
             is NowPlaying -> app.menus.nowActions()
@@ -523,11 +543,6 @@ class PodView(val app: MainActivity) : View(app) {
                 PlayerHub.seek((st.progressMs + d * 5000).coerceIn(0, maxOf(0, st.durationMs.toInt())))
             }
             NowMode.LYRICS -> t.lyricTop = maxOf(0, t.lyricTop + d)
-            NowMode.VOLUME -> {
-                audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, if (d > 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER, 0)
-                volumeUntil = uptime() + 1500
-                postInvalidateDelayed(1600)
-            }
         }
     }
 
@@ -622,8 +637,10 @@ class PodView(val app: MainActivity) : View(app) {
         val sl = slide
         if (sl != null) {
             // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
-            val p = progress(sl.start, if (sl.fade) 500 else 300)
-            if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.fade) {
+            val p = progress(sl.start, if (sl.flip) 620 else if (sl.fade) 500 else 300)
+            if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.flip) {
+                if (sl.push) drawFlip(c, sl.from, top, top.card, p) else drawFlip(c, top, sl.from, sl.from.card, 1f - p)
+            } else if (sl.fade) {
                 // Welcome: the old step fades out as the new one fades in
                 c.saveLayerAlpha(0f, tb, lw, lh, (255 * (1f - p)).toInt()); drawScreen(c, sl.from); c.restore()
                 c.saveLayerAlpha(0f, tb, lw, lh, (255 * p).toInt()); drawScreen(c, top); c.restore()
@@ -645,6 +662,50 @@ class PodView(val app: MainActivity) : View(app) {
             t is NowPlaying && now?.isPlaying == true -> postInvalidateDelayed(400)
             // the main menu's Ken Burns slideshow pans slowly
             t is ListScreen && stack.size == 1 && isSplit(lw, lh) -> postInvalidateDelayed(66)
+        }
+    }
+
+    /**
+     * The hold-select flip: at [p] 0 only [under] shows; the cover grows into a card in the middle
+     * and turns over (0..0.5), and its back, the [menu], turns the rest of the way while growing to
+     * fill the screen (0.5..1). Run backwards when the menu closes.
+     */
+    private fun drawFlip(c: Canvas, under: Screen, menu: Screen, card: Bitmap?, p: Float) {
+        drawScreen(c, under)
+        fill.shader = null; fill.color = Color.argb((110 * minOf(1f, p * 2f)).toInt(), 0, 0, 0)
+        c.drawRect(0f, tb, lw, lh, fill)
+        val cx = lw / 2; val cy = tb + (lh - tb) / 2
+        val side = minOf(lw, lh - tb) * 0.62f
+        fun turned(deg: Float, draw: () -> Unit) {
+            cam.save(); cam.rotateY(deg); cam.getMatrix(camM); cam.restore()
+            camM.preTranslate(-cx, -cy); camM.postTranslate(cx, cy)
+            c.save(); c.concat(camM); draw(); c.restore()
+        }
+        if (p < 0.5f) {
+            val q = p / 0.5f
+            val s = side * (0.55f + 0.45f * minOf(1f, q * 1.6f))
+            val r = RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2)
+            turned(90f * q) {
+                fill.color = 0x55000000; c.drawRoundRect(RectF(r.left + 2f, r.top + 3f, r.right + 2f, r.bottom + 3f), 6f, 6f, fill)
+                if (card != null) { c.save(); c.clipRect(r); c.drawBitmap(card, null, r, flipPaint); c.restore() }
+                else {
+                    fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, 0xFF8FA6C8.toInt(), 0xFF3C5A8A.toInt(), Shader.TileMode.CLAMP)
+                    c.drawRoundRect(r, 6f, 6f, fill); fill.shader = null
+                    text.color = Color.WHITE; val old = text.textSize; text.textSize = s * 0.45f
+                    c.drawText("\u266B", cx - text.measureText("\u266B") / 2, cy + s * 0.16f, text); text.textSize = old
+                }
+            }
+        } else {
+            val q = (p - 0.5f) / 0.5f
+            // the back starts the size of the card and opens out to the whole screen
+            val w = side + (lw - side) * q; val h = side + (lh - tb - side) * q
+            turned(-90f * (1f - q)) {
+                c.save()
+                c.clipRect(cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2)
+                c.translate(cx, cy); c.scale(w / lw, h / (lh - tb)); c.translate(-cx, -cy)
+                drawScreen(c, menu)
+                c.restore()
+            }
         }
     }
 

@@ -125,6 +125,9 @@ object Videos {
 
     /** Saves the music video to Movies/KeyPod (app folder before Android 10) and returns where. */
     suspend fun download(ctx: Context, song: YtSong): Uri = withContext(Dispatchers.IO) {
+        val title = "${song.artist} - ${song.title}"
+        // shortcut: a video waiting for Wi-Fi is forgotten if Android closes KeyPod; songs, episodes and films survive that
+        awaitWifi(title)
         val (v, a) = streams(song.videoId, videoMax(ctx), download = true)
         // VP9 (above 1080p) goes in a WebM file with Opus sound, H.264 in MP4
         val webm = v.mimeType.contains("webm")
@@ -133,19 +136,37 @@ object Videos {
         val tmp = File(ctx.cacheDir, "video-${song.videoId}").apply { mkdirs() }
         val vf = File(tmp, "v.$ext"); val af = File(tmp, "a.$ext"); val out = File(tmp, "out.$ext")
         try {
-            fetch(v, vf); fetch(a, af)
+            fetch(v, vf, title, 0); fetch(a, af, title, 1)
             mux(vf, af, out, webm)
             save(ctx, out, name, if (webm) "video/webm" else "video/mp4")
         } finally {
             tmp.deleteRecursively()
+            active.remove(title)
+        }
+    }
+
+    /** music video downloads in progress: title to "Waiting for Wi-Fi" / "Downloading 40%" */
+    val active = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /**
+     * Blocks while downloads may not use this network (Wi-Fi only on mobile data), checked before
+     * every 4 MB piece, so a phone that drops to mobile data stops after at most one piece.
+     */
+    private fun awaitWifi(title: String) {
+        while (NetworkGate.wifiOnlyDownloads.value && NetworkGate.isMetered()) {
+            NetworkGate.blockReason(Feature.YOUTUBE)?.let { error(it) }
+            active[title] = "Waiting for Wi-Fi"
+            Thread.sleep(10_000)
         }
     }
 
     /** Range requests in chunks: googlevideo cuts off a single long read. */
-    private fun fetch(s: YtStream, f: File) = f.outputStream().use { o ->
+    private fun fetch(s: YtStream, f: File, title: String = "", part: Int = 0) = f.outputStream().use { o ->
         var pos = 0L
         var total = s.contentLength
         while (total < 0 || pos < total) {
+            awaitWifi(title)
+            if (total > 0) active[title] = "Downloading " + ((part * 100 + pos * 100 / total) / 2) + "%"
             val req = NetworkGate.request(s.url, Feature.YOUTUBE, Traffic.DOWNLOAD)
                 .header("Range", "bytes=$pos-${pos + CHUNK - 1}")
                 .apply { s.headers().forEach { (k, v) -> header(k, v) } }.build()
