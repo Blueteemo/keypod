@@ -85,7 +85,8 @@ object YtClients {
     private val JSON = "application/json".toMediaType()
 
     /** One player request with [p]; throws on any refusal so the chain moves on. */
-    suspend fun resolve(videoId: String, p: ClientProfile): YtStream {
+    /** [video]: a picture-only H.264 track of at most 720p instead of the audio (KeyPod music videos). */
+    suspend fun resolve(videoId: String, p: ClientProfile, video: Boolean = false): YtStream {
         val session = YtSession.current()
         val tokens = when (p.poToken) {
             PoTokenUse.NONE -> null
@@ -115,7 +116,7 @@ object YtClients {
             r.body.string()
         }
         val root = try { JSONObject(text) } catch (e: JSONException) { throw YtParseException("${p.key}: player response is not JSON", e) }
-        return streamFrom(root, videoId, p.key + if (tokens != null) "+token" else "", tokens?.streaming, p.isWeb, StreamIdentity(p.clientName, p.headerName, p.userAgent, videoId))
+        return streamFrom(root, videoId, p.key + if (tokens != null) "+token" else "", tokens?.streaming, p.isWeb, StreamIdentity(p.clientName, p.headerName, p.userAgent, videoId), video = video)
     }
 
     /** Picks the best audio format of a player response and builds its URL. */
@@ -127,6 +128,7 @@ object YtClients {
         decodeThrottling: Boolean,
         identity: StreamIdentity,
         cpn: String? = null,
+        video: Boolean = false,
     ): YtStream {
         root.optJSONObject("responseContext")?.optString("visitorData")?.takeIf { it.isNotBlank() }?.let(YtSession::observeVisitorData)
         val play = root.optJSONObject("playabilityStatus")
@@ -139,8 +141,8 @@ object YtClients {
         val streaming = root.optJSONObject("streamingData") ?: throw YtParseException("$via: no streamingData")
         val formats = streaming.optJSONArray("adaptiveFormats") ?: throw YtParseException("$via: no adaptiveFormats")
         val audio = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
-            .filter { it.optString("mimeType").startsWith("audio/") }
-            .sortedByDescending(::score)
+            .filter { if (video) it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") && it.optInt("height") <= 720 else it.optString("mimeType").startsWith("audio/") }
+            .sortedByDescending { if (video) it.optInt("height") else score(it) }
         if (audio.isEmpty()) throw YtParseException("$via: no audio formats")
         val duration = details?.optString("lengthSeconds")?.toLongOrNull()?.times(1000L) ?: 0L
         var decodeError: String? = null

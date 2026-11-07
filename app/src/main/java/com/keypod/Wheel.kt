@@ -36,7 +36,8 @@ class CircleWheel(var step: Float, var minSeg: Float) {
             var d = h - heading
             if (d > Math.PI) d -= (2 * Math.PI).toFloat()
             if (d < -Math.PI) d += (2 * Math.PI).toFloat()
-            acc += d
+            // a turn of more than 90° between two segments is a wobble or a reversal, not wheel motion
+            if (kotlin.math.abs(d) < Math.PI / 2) acc += d else acc = 0f
         }
         heading = h
         val n = (acc / step).toInt()

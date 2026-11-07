@@ -77,18 +77,20 @@ class Skin {
     }
 
     /** Title bar: light steel gradient with a blue-grey rule (iPod classic 6G). */
-    fun header(c: Canvas, w: Float, h: Float, title: String, playing: Boolean?, battery: Int, charging: Boolean) {
+    /** Title bar: light steel gradient with a blue-grey rule; content stays between [l] and [r] (camera cutout). */
+    fun header(c: Canvas, w: Float, h: Float, title: String, playing: Boolean?, battery: Int, charging: Boolean, l: Float = 0f, r: Float = w) {
         fill.shader = grad(0f, h, 0xFFFEFFFF, 0xFFB1B6B9); c.drawRect(0f, 0f, w, h, fill); fill.shader = null
         line.color = 0xFF7995A3.toInt(); c.drawLine(0f, h - 0.5f, w, h - 0.5f, line)
-        text.color = 0xFF000000.toInt()
-        c.drawText(ellipsize(title, text, w - 62f), 6f, h * 0.72f, text)
-        val bx = w - 27f
-        battery(c, bx, h / 2 - 5f, battery, charging)
+        val cy = h / 2
+        val bx = r - 27f
+        battery(c, bx, cy - 5f, battery, charging)
         when (playing) {
-            true -> play(c, bx - 13f, h / 2, 9f)
-            false -> pause(c, bx - 13f, h / 2, 9f)
+            true -> play(c, bx - 13f, cy, 9f)
+            false -> pause(c, bx - 13f, cy, 9f)
             null -> {}
         }
+        text.color = 0xFF000000.toInt()
+        c.drawText(ellipsize(title, text, bx - 18f - (l + 6f)), l + 6f, cy + 4.5f, text)
     }
 
     private fun blueIcon(top: Float, bottom: Float) =

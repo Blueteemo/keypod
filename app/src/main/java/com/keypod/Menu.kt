@@ -39,7 +39,7 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
 }
 
 /** Search: typed text on top, live results under it. */
-class SearchScreen(val run: suspend (String) -> List<Item>) : ListScreen("Search", { emptyList() }) {
+class SearchScreen(title: String = "Search", val run: suspend (String) -> List<Item>) : ListScreen(title, { emptyList() }) {
     val query = StringBuilder()
     var ran = ""
     /** the iPod's on-screen letter wheel, for phones without letter keys */

@@ -39,7 +39,7 @@ class Menus(private val a: MainActivity) {
         listOfNotNull(
             Item("Music") { pod.push(music()) },
             Item("Discover") { pod.push(discover()) },
-            Item("Search", preview = Preview.SEARCH) { pod.push(search()) },
+            Item("Search", preview = Preview.SEARCH) { pod.push(searchMenu()) },
             Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) },
             Item("Extras", preview = Preview.GAMES) { pod.push(extras()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
@@ -73,6 +73,7 @@ class Menus(private val a: MainActivity) {
             Item("Albums") { pod.push(albums("Albums", repo.tracks.value)) },
             Item("Songs") { pod.push(songs("Songs", repo.tracks.value.sortedBy { sortKey(it.title) })) },
             Item("Downloads") { pod.push(downloads()) },
+            Item("Music Videos") { pod.push(savedVideos()) },
         )
     }
 
@@ -167,6 +168,8 @@ class Menus(private val a: MainActivity) {
                 pod.scope.launch { Downloads.enqueue(listOf(t.toYtSong())); done("Downloading") }
             } else null,
             Item("Start Radio", arrow = false) { startRadio(t) },
+            if (yt != null) Item("Watch Music Video", arrow = false) { pod.back(); playVideo(t.toYtSong()) } else null,
+            if (yt != null) Item("Download Music Video", arrow = false) { pod.back(); downloadVideo(t.toYtSong()) } else null,
             Item("Go to Artist") { pod.push(artistOnline(t.artist)) },
         )
     }
@@ -202,7 +205,24 @@ class Menus(private val a: MainActivity) {
         listOf(
             Item("Home") { pod.push(shelf("Home") { YtBrowse.playlists(YtBrowse.browse("FEmusic_home")) }) },
             Item("Charts") { pod.push(shelf("Charts") { YouTubeSource.charts() }) },
-            Item("Moods & Genres") {
+            Item("Genres") {
+                pod.push(menu("Genres") {
+                    GENRES.map { g ->
+                        Item(g) {
+                            pod.push(menu(g) {
+                                Kind.entries.map { k -> Item("Top ${k.label}") { pod.push(results(Filters(genre = g, kind = k))) } } +
+                                    DECADES.reversed().map { d -> Item("${shortDecade(d)} $g") { pod.push(results(Filters(genre = g, decade = d))) } }
+                            })
+                        }
+                    }
+                })
+            },
+            Item("Decades") {
+                pod.push(menu("Decades") {
+                    DECADES.reversed().map { d -> Item("Hits of the ${shortDecade(d)}") { pod.push(results(Filters(decade = d))) } }
+                })
+            },
+            Item("Moods") {
                 pod.push(menu("Moods & Genres") {
                     YouTubeSource.moodsAndGenres().map { c -> Item(c.title) { pod.push(shelf(c.title) { YouTubeSource.categoryPlaylists(c) }) } }
                 })
@@ -239,7 +259,87 @@ class Menus(private val a: MainActivity) {
         })
     })
 
-    fun search(): SearchScreen = SearchScreen(::searchRows).also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+    fun search(): SearchScreen = SearchScreen(run = ::searchRows).also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+    // ---------- search by filters ----------
+
+    /** Kept for the whole session so a search can be refined step by step. */
+    private var filters = Filters()
+
+    /** Search: type, or combine genre + decade + artist + popularity into one list (e.g. top 90s rock hits). */
+    private fun searchMenu(): ListScreen = menu("Search") {
+        val f = filters
+        listOf(
+            Item("Search\u2026", preview = Preview.SEARCH) { pod.push(search()) },
+            Item("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
+            Item("Decade: " + (f.decade ?: "Any")) { pod.push(pick("Decade", DECADES.reversed()) { filters = filters.copy(decade = it) }) },
+            Item("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
+            Item("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
+            Item("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
+            Item("Show Results", sub = f.label) { pod.push(results(filters)) },
+        ) + if (!f.empty) listOf(Item("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
+    }
+
+    /** A choice list with "Any" on top; picking returns to the filter menu. */
+    private fun pick(title: String, options: List<String>, set: (String?) -> Unit): ListScreen = menu(title) {
+        (listOf<String?>(null) + options).map { o -> Item(o ?: "Any", arrow = false) { set(o); pod.back() } }
+    }
+
+    /** Type an artist; your own artists that match are offered first. */
+    private fun artistPrompt() = SearchScreen("Artist") { q ->
+        val mine = repo.tracks.value.map { it.artist }.distinct().filter { it.contains(q, true) }.sortedBy(::sortKey).take(20)
+        listOf(Item("Use \u201C$q\u201D", arrow = false) { filters = filters.copy(artist = q); pod.back() }) +
+            mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back() } }
+    }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+    private fun results(f: Filters): ListScreen = menu(f.label.replaceFirstChar { it.uppercase() }, "Nothing found") {
+        val q = mixQuery(f)
+        when (f.kind) {
+            Kind.SONGS -> ytRows(YouTubeSource.search(q))
+            Kind.ALBUMS -> YouTubeSource.searchAlbums(q).map { r -> Item(r.title, sub = r.subtitle, cover = r.thumbnail) { openAlbum(r) } }
+            Kind.PLAYLISTS -> Videos.playlists(q).map { p -> Item(p.title, sub = p.subtitle.ifBlank { null }, cover = p.thumbnail) { pod.push(ytPlaylist(p)) } }
+            Kind.VIDEOS -> videoRows(Videos.musicVideos(q))
+        }
+    }
+
+    // ---------- music videos ----------
+
+    private fun videoRows(list: List<YtSong>): List<Item> = list.map { v ->
+        Item(v.title, arrow = false, sub = v.artist, cover = v.thumbnail, onLong = { pod.push(videoActions(v)) }) { playVideo(v) }
+    }
+
+    private fun playVideo(v: YtSong) = a.startActivity(android.content.Intent(a, VideoActivity::class.java)
+        .putExtra(VideoActivity.EXTRA_ID, v.videoId).putExtra(VideoActivity.EXTRA_TITLE, "${v.artist} \u2013 ${v.title}"))
+
+    private fun videoActions(v: YtSong): ListScreen = menu(v.title) {
+        listOf(
+            Item("Play Video", arrow = false) { pod.back(); playVideo(v) },
+            Item("Download Video", arrow = false) { pod.back(); downloadVideo(v) },
+            Item("Play Song", arrow = false) { pod.back(); play(listOf(v.toTrack()), 0) },
+            Item("Download Song", arrow = false) { pod.scope.launch { Downloads.enqueue(listOf(v)); done("Downloading song") } },
+        )
+    }
+
+    private fun downloadVideo(v: YtSong) {
+        pod.flash("Downloading video\u2026")
+        // app-wide scope: leaving the menu must not cancel the download
+        videoScope.launch {
+            val r = runCatching { Videos.download(a.applicationContext, v) }
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
+                pod.flash(if (r.isSuccess) "Saved to Music Videos" else r.exceptionOrNull()?.message ?: "Download failed")
+            }
+        }
+    }
+
+    private val videoScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
+
+    private fun savedVideos(): ListScreen = menu("Music Videos", "No saved videos \u2013 hold select on a video to download it") {
+        Videos.saved(a).map { (name, uri) ->
+            Item(name, arrow = false) {
+                a.startActivity(android.content.Intent(a, VideoActivity::class.java).setData(uri).putExtra(VideoActivity.EXTRA_TITLE, name))
+            }
+        }
+    }
 
     private suspend fun searchRows(q: String): List<Item> {
         val local = repo.tracks.value.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.take(25)
@@ -250,6 +350,7 @@ class Menus(private val a: MainActivity) {
             trackRows(local, artist = true) +
                 al.getOrDefault(emptyList()).take(8).map { r -> Item(r.title, sub = "Album \u00b7 ${r.subtitle}", cover = r.thumbnail) { openAlbum(r) } } +
                 ytRows(s.getOrDefault(emptyList())) +
+                listOf(Item("Music Videos for \u201C$q\u201D") { pod.push(menu("Music Videos", "No videos found") { videoRows(Videos.musicVideos(q)) }) }) +
                 if (s.isFailure && al.isFailure) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
         }
     }
@@ -263,9 +364,16 @@ class Menus(private val a: MainActivity) {
             Item("Popular") { pod.push(stations("Popular") { radio.search(StationQuery(sort = StationSort.VOTES, limit = 80)).getOrThrow() }) },
             Item("Genres") {
                 pod.push(menu("Genres") {
-                    radio.tagIndex().getOrThrow().take(60).map { t ->
-                        Item(t.name.replaceFirstChar { it.uppercase() }) { pod.push(stations(t.name) { radio.search(StationQuery(tags = listOf(t.name), limit = 80)).getOrThrow() }) }
-                    }
+                    GENRES.map { g -> Item(g) { pod.push(stations(g) { radio.search(StationQuery(tags = listOf(g.lowercase()), limit = 100)).getOrThrow() }) } } +
+                        Item("All Station Tags") {
+                            pod.push(menu("All Station Tags") {
+                                radio.tagIndex().getOrThrow().filter { it.count >= 10 }.sortedBy { it.name.lowercase() }.map { t ->
+                                    Item(t.name.replaceFirstChar { it.uppercase() }, sub = "${t.count} stations") {
+                                        pod.push(stations(t.name) { radio.search(StationQuery(tags = listOf(t.name), limit = 100)).getOrThrow() })
+                                    }
+                                }
+                            })
+                        }
                 })
             },
             Item("Countries") {
@@ -338,7 +446,6 @@ class Menus(private val a: MainActivity) {
             },
             Item("Wheel: " + if (c.circular) "Circular" else "Straight", arrow = false) { c.circular = !c.circular; refresh() },
             Item("Invert Scroll: " + if (c.invert) "On" else "Off", arrow = false) { c.invert = !c.invert; refresh() },
-            Item("Button Hints: " + if (c.hints) "On" else "Off", arrow = false) { c.hints = !c.hints; pod.relayout(); refresh() },
             Item("Key Test") { pod.push(KeyTest()) },
         )
     }

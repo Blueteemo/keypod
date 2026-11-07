@@ -31,11 +31,21 @@ class WheelTest {
         assertTrue(ticks(small) in 20..24)                                  // circle size doesn't matter
     }
 
-    @Test fun hintsShowTheLayoutsKeys() {
-        assertEquals("\u232B", keyFor(Act.BACK, Profile.SCROLL_ASSIST, emptyMap())?.let(::keyCap))
-        assertEquals("Space", keyFor(Act.PLAY, Profile.QWERTY, emptyMap())?.let(::keyCap))
-        assertEquals("*", keyFor(Act.BACK, Profile.KEYPAD, emptyMap())?.let(::keyCap))
-        assertEquals("F", keyFor(Act.PLAY, Profile.KEYPAD, mapOf(KeyEvent.KEYCODE_F to Act.PLAY))?.let(::keyCap)) // learned wins
+    @Test fun jitterDoesNotTurnTheWheel() {
+        val w = CircleWheel((2 * Math.PI / 12).toFloat(), 5f)
+        w.reset(0f, 0f)
+        // a shaky straight swipe: zig-zags left and right while moving down
+        val n = (1..60).sumOf { i -> w.feed(if (i % 2 == 0) 6f else -6f, i * 8f) }
+        assertEquals(0, n)
+    }
+
+    @Test fun filtersBecomeOneSearch() {
+        assertEquals("best 90s rock hits", mixQuery(Filters(genre = "Rock", decade = "1990s")))
+        assertEquals("best 2000s hits", mixQuery(Filters(decade = "2000s")))
+        assertEquals("daft punk", mixQuery(Filters(artist = "daft punk", popular = false)))
+        assertEquals("daft punk music video", mixQuery(Filters(artist = "daft punk", kind = Kind.VIDEOS)))
+        assertEquals("top hits", mixQuery(Filters()))
+        assertEquals("90s Rock, most popular songs", Filters(genre = "Rock", decade = "1990s").label)
     }
 
     @Test fun profilesMapTheirOwnKeys() {

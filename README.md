@@ -47,7 +47,11 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
 - **Streaming and search**: search songs and albums from YouTube Music while you type, open
   artists and albums, play anything straight away.
-- **Discover**: the Home feed, Charts and Moods & Genres playlists.
+- **Search by filters**: combine Genre, Decade, Artist and Most Popular into one list, e.g.
+  90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
+  Music Videos.
+- **Discover**: the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
+  and Moods.
 - **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
 - **Radio**: thousands of live stations by genre or country, favourites, and a list of the songs
   you heard on air (find any of them online with one press).
@@ -72,12 +76,11 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 | Type / jump to letter | letter keys | letter keys (search) | letter wheel in Search |
 
 Turn the wheel by drawing circles with Scroll Assist (or a finger on the screen): clockwise scrolls
-down, like the iPod's click wheel, 24 clicks per turn. Too fast or backwards? Settings → Controls →
+down, like the iPod's click wheel, 12 clicks per turn; small wobbles are ignored. Too fast or backwards? Settings → Controls →
 Scroll Speed / Invert Scroll; Wheel: Straight goes back to plain up/down swipes.
 
-The strip at the bottom shows the iPod's buttons (MENU, ⏮, select, ⏭, ⏯) with your phone's key
-under each, and follows Learn Keys. Tap a button there to press it; Settings → Controls → Button
-Hints hides it.
+The title bar makes room for the camera: on phones with a notch or a hole in the corner it grows
+and moves the title and the battery out of the way.
 
 Phone behaves oddly? **Settings → Controls → Key Test** shows exactly what KeyPod receives from every key,
 swipe and scroll, so you can report it in an issue.
