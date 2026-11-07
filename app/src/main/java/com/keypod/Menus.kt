@@ -103,6 +103,7 @@ class Menus(private val a: MainActivity) {
             if (online) Item("Discover") { pod.push(discover()) } else null,
             if (online) Item("Search", preview = Preview.SEARCH) { pod.push(searchMenu()) } else null,
             if (online) Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) } else null,
+            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
             Item("Extras", preview = Preview.GAMES) { pod.push(extras()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
@@ -215,7 +216,7 @@ class Menus(private val a: MainActivity) {
         pod.push(songActions(t))
     }
 
-    private fun songActions(t: Track): ListScreen = menu(t.title) {
+    private fun songActions(t: Track): ListScreen = if (Podcasts.isEpisode(t.id)) episodeNowActions(t) else menu(t.title) {
         val streamed = t.isStreamed()
         val yt = t.ytVideoId()
         listOfNotNull(
@@ -232,7 +233,25 @@ class Menus(private val a: MainActivity) {
             Item("Start Radio", arrow = false) { startRadio(t) },
             if (yt != null) Item("Watch Music Video", arrow = false) { pod.back(); playVideo(t.toYtSong()) } else null,
             if (yt != null) Item("Download Music Video", arrow = false) { pod.back(); downloadVideo(t.toYtSong()) } else null,
+            if (com.ctify.player.youtube.Chapters.current.value.isNotEmpty()) Item("Chapters") { pod.push(chaptersMenu()) } else null,
             Item("Go to Artist") { pod.push(artistOnline(t.artist)) },
+        )
+    }
+
+    /** Hold select on Now Playing during an episode. */
+    private fun episodeNowActions(t: Track): ListScreen = menu(t.title) {
+        val pos = PlayerHub.ui.value.positionMs
+        listOfNotNull(
+            if (com.ctify.player.youtube.Chapters.current.value.isNotEmpty()) Item("Chapters") { pod.push(chaptersMenu()) } else null,
+            Item("Back 15 Seconds", arrow = false) { PlayerHub.seek((pos - 15_000).coerceAtLeast(0).toInt()); done("\u2212 15 s") },
+            Item("Ahead 30 Seconds", arrow = false) { PlayerHub.seek((pos + 30_000).toInt()); done("+ 30 s") },
+            Item("Speed: " + speedLabel(Podcasts.speed.value), arrow = false) {
+                Podcasts.setSpeed(speeds[(speeds.indexOf(Podcasts.speed.value) + 1) % speeds.size]); refresh()
+            },
+            Podcasts.episodeOf(t.id)?.let { e ->
+                if (Podcasts.isDownloaded(e)) null else Item("Download", arrow = false) { pod.back(); downloadEpisode(e) }
+            },
+            Item("Transcript", sub = "Also: select twice on Now Playing", arrow = false) { pod.back(); (pod.top as? NowPlaying)?.let { it.mode = NowMode.LYRICS; pod.invalidate() } },
         )
     }
 
@@ -441,6 +460,104 @@ class Menus(private val a: MainActivity) {
     }
 
     // ---------- radio ----------
+
+    // ---------- podcasts ----------
+
+    private val speeds = listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 0.8f)
+    private fun speedLabel(s: Float) = (if (s % 1f == 0f) "${s.toInt()}" else "$s".trimEnd('0')) + "\u00D7"
+
+    private fun podcastsMenu(): ListScreen = menu("Podcasts") {
+        val online = !NetworkGate.offline.value
+        val lang = Podcasts.lang
+        listOfNotNull(
+            if (online) Item("Search\u2026", preview = Preview.SEARCH) { pod.push(podSearch()) } else null,
+            if (online) Item("Top Shows", sub = lang.label) { pod.push(topShows()) } else null,
+            if (online) Item("New Episodes", sub = "From your subscriptions") {
+                pod.push(menu("New Episodes", "Subscribe to shows to see their new episodes here") { episodeRows(Podcasts.newEpisodes()) })
+            } else null,
+            Item("Subscriptions") { pod.push(menu("Subscriptions", "No subscriptions \u2013 open a show and select Subscribe") { showRows(Podcasts.subscriptions()) }) },
+            Item("Downloaded Episodes") { pod.push(downloadedEpisodes()) },
+            Item("Language: " + lang.label, sub = "For search and Top Shows") {
+                pod.push(menu("Language") {
+                    Podcasts.LANGS.map { l -> Item((if (l == Podcasts.lang) "\u2713 " else "") + l.label, arrow = false) { Podcasts.lang = l; pod.back(); refresh() } }
+                })
+            },
+            Item("Speed: " + speedLabel(Podcasts.speed.value), sub = "Episodes only, the voice keeps its pitch", arrow = false) {
+                Podcasts.setSpeed(speeds[(speeds.indexOf(Podcasts.speed.value) + 1) % speeds.size]); refresh()
+            },
+        )
+    }
+
+    private fun podSearch() = SearchScreen("Search Podcasts") { q -> showRows(Podcasts.search(q)).ifEmpty { listOf(Item("No shows found", arrow = false) {}) } }
+
+    private fun topShows(): ListScreen = menu("Top Shows") {
+        listOf(Item("All Categories") { pod.push(menu("Top Shows", "No shows") { showRows(Podcasts.top(null)) }) }) +
+            Podcasts.GENRES.map { g -> Item(g.first) { pod.push(menu(g.first, "No shows") { showRows(Podcasts.top(g)) }) } }
+    }
+
+    private fun showRows(shows: List<Podcasts.Show>) = shows.map { s ->
+        Item(s.title, sub = s.author, cover = s.image) { pod.push(showMenu(s)) }
+    }
+
+    private fun showMenu(s: Podcasts.Show): ListScreen = menu(s.title, "No episodes") {
+        val f = Podcasts.feed(s.feedUrl)
+        listOf(Item(if (Podcasts.isSubscribed(s.feedUrl)) "\u2713 Subscribed" else "Subscribe", sub = f.language?.let { "Language: $it" }, arrow = false) {
+            pod.flash(if (Podcasts.toggleSubscription(s)) "Subscribed" else "Unsubscribed"); refresh()
+        }) + episodeRows(f.episodes.map { it to (f.image ?: s.image) })
+    }
+
+    private fun minutes(ms: Long) = if (ms <= 0) "" else if (ms >= 3_600_000) "${ms / 3_600_000} h ${ms / 60_000 % 60} min" else "${ms / 60_000} min"
+
+    private fun episodeRows(eps: List<Pair<Podcasts.Episode, String?>>) = eps.map { (e, cover) ->
+        val bits = listOfNotNull(
+            Podcasts.dateLabel(e.date).ifEmpty { null }, minutes(e.durationMs).ifEmpty { null },
+            Podcasts.played(e.id, e.durationMs)?.let { "${(it * 100).toInt()}% played" },
+            if (Podcasts.isDownloaded(e)) "\u2193" else null, if (e.chaptersUrl != null) "Chapters" else null, if (e.transcriptUrl != null) "Transcript" else null,
+        )
+        Item(e.title, arrow = false, sub = bits.joinToString(" \u00b7 "), cover = e.image ?: cover, trackId = e.id,
+            onLong = { pod.push(episodeActions(e, cover)) }) { playEpisode(e, cover) }
+    }
+
+    private fun playEpisode(e: Podcasts.Episode, cover: String?) = play(listOf(Podcasts.track(e, cover)), 0)
+
+    private fun episodeActions(e: Podcasts.Episode, cover: String?): ListScreen = menu(e.title) {
+        listOfNotNull(
+            Item("Play", arrow = false) { pod.back(); playEpisode(e, cover) },
+            Item("Play Next", arrow = false) { val t = Podcasts.track(e, cover); repo.remember(listOf(t)); PlayerHub.playNext(t.id); done("Plays next") },
+            if (Podcasts.isDownloaded(e)) Item("Delete Download", arrow = false) { Podcasts.delete(e.id); done("Download deleted") }
+            else Item("Download", arrow = false) { pod.back(); downloadEpisode(e) },
+            if (Podcasts.resumeAt(e.id) > 0) Item("Mark as Unplayed", arrow = false) { Podcasts.markUnplayed(e.id); done("Starts from the beginning") } else null,
+        )
+    }
+
+    private fun downloadEpisode(e: Podcasts.Episode) {
+        pod.flash("Downloading episode\u2026")
+        // app-wide scope: leaving the menu must not stop it
+        Podcasts.scope.launch {
+            val r = runCatching { Podcasts.download(e) }
+            pod.flash(if (r.isSuccess) "Saved to Podcasts/KeyPod" else r.exceptionOrNull()?.message ?: "Download failed")
+        }
+    }
+
+    private fun downloadedEpisodes(): ListScreen = menu("Downloaded Episodes", "No downloads \u2013 hold select on an episode to download it") {
+        val all = Podcasts.downloaded()
+        all.mapIndexed { i, t ->
+            Item(t.title, arrow = false, sub = listOf(t.artist, t.album).filter { it.isNotBlank() }.joinToString(" \u00b7 "), cover = t.coverUri, trackId = t.id,
+                onLong = { pod.push(menu(t.title) { listOf(Item("Delete Download", arrow = false) { Podcasts.delete(t.id); pod.back(); refresh() }) }) }) { play(all, i) }
+        }
+    }
+
+    /** Chapters of what's playing (podcast or YouTube); select one to jump there. */
+    private fun chaptersMenu(): ListScreen = menu("Chapters", "No chapters") {
+        val list = com.ctify.player.youtube.Chapters.current.value
+        val now = com.ctify.player.youtube.Chapters.indexAt(list, PlayerHub.ui.value.positionMs)
+        list.mapIndexed { i, ch ->
+            val at = ch.startMs / 1000
+            Item((if (i == now) "\u25B6 " else "") + ch.title, sub = if (at >= 3600) "%d:%02d:%02d".format(at / 3600, at / 60 % 60, at % 60) else "%d:%02d".format(at / 60, at % 60), arrow = false) {
+                PlayerHub.seek(ch.startMs.toInt()); pod.back(); pod.back()
+            }
+        }
+    }
 
     private fun radioMenu(): ListScreen = menu("Radio") {
         listOf(

@@ -26,7 +26,7 @@ class Item(
 )
 
 /** Main-menu preview panes, as on the iPod classic (after ipod-classic-js). */
-enum class Preview { ART, NOW, SETTINGS, RADIO, GAMES, SEARCH }
+enum class Preview { ART, NOW, SETTINGS, RADIO, GAMES, SEARCH, PODCASTS }
 
 sealed class Screen(val title: String) {
     /** part of the Welcome steps: fades instead of sliding, rows fade in one after another */

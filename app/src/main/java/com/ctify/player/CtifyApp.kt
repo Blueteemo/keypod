@@ -31,6 +31,7 @@ class CtifyApp : Application() {
         com.ctify.player.listenbrainz.ListenBrainz.init(this)
         com.ctify.player.musicbrainz.MusicBrainz.init(this)
         MusicWatcher.init(this, database.library(), repository)
+        com.keypod.Podcasts.init(this)
         com.ctify.player.youtube.Chapters.start()
     }
 }

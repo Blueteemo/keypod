@@ -103,7 +103,12 @@ class PlaybackController(
             sync()
         }
         // speed and pitch move together, like slowva's resampler
-        scope.launch { PlayerHub.rate.collect { player.playbackParameters = PlaybackParameters(it, it) } }
+        // podcasts have their own speed, which keeps the voice's pitch
+        scope.launch {
+            kotlinx.coroutines.flow.combine(PlayerHub.rate, com.keypod.Podcasts.speed, PlayerHub.nowPlaying) { r: Float, s: Float, np: Pair<String?, Boolean> -> val id = np.first
+                if (com.keypod.Podcasts.isEpisode(id)) PlaybackParameters(s, 1f) else PlaybackParameters(r, r)
+            }.collect { player.playbackParameters = it }
+        }
         scope.launch {
             while (true) {
                 if (player.isPlaying) {
@@ -280,7 +285,9 @@ class PlaybackController(
             scope.launch { launchReverse(tracks[reverseIndex], 0L) }
             return
         }
-        player.setMediaItems(tracks.map { it.toMediaItem() }, startIndex.coerceIn(0, tracks.lastIndex), 0L)
+        val first = startIndex.coerceIn(0, tracks.lastIndex)
+        // episodes carry on where you stopped
+        player.setMediaItems(tracks.map { it.toMediaItem() }, first, com.keypod.Podcasts.resumeAt(tracks[first].id))
         player.prepare()
         player.play()
     }

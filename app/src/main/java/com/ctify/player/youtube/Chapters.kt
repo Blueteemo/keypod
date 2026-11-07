@@ -28,7 +28,13 @@ object Chapters {
         if (started) return
         started = true
         scope.launch {
-            PlayerHub.playback.map { it?.track?.ytVideoId() }.distinctUntilChanged().collectLatest { load(it) }
+            PlayerHub.playback.map { it?.track }.distinctUntilChanged { a, b -> a?.id == b?.id }.collectLatest { t ->
+                // podcast episodes bring their own chapters (Podcasting 2.0)
+                if (t != null && com.keypod.Podcasts.isEpisode(t.id)) {
+                    current.value = com.keypod.Podcasts.cachedChapters(t.id) ?: emptyList()
+                    if (NetworkGate.blockReason(Feature.PODCASTS) == null) current.value = com.keypod.Podcasts.chapters(t.id)
+                } else load(t?.ytVideoId())
+            }
         }
     }
 

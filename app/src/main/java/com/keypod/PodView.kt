@@ -861,6 +861,7 @@ class PodView(val app: MainActivity) : View(app) {
                 val (glyph, label) = when (preview) {
                     Preview.SETTINGS -> "\u2699" to "Settings"
                     Preview.RADIO -> "\u25C9" to "Live Radio"
+                    Preview.PODCASTS -> "\uD83C\uDF99" to "Podcasts"
                     Preview.GAMES -> "\u25A6" to "Games"
                     else -> "\u2315" to "Search"
                 }
@@ -899,7 +900,7 @@ class PodView(val app: MainActivity) : View(app) {
         if (st == null || st.track == null && st.station == null) { center(c, "Nothing playing", lw, lh / 2); return }
         val radio = st.station
         val lines = if (radio != null) listOf(radio.name, st.track?.title ?: st.radioStatus.orEmpty(), st.track?.artist.orEmpty())
-        else listOf(st.track!!.title, st.track.artist, st.track.album)
+        else listOf(st.track!!.title, st.track.artist, chapterNow(st) ?: st.track.album)
         val ui = PlayerHub.ui.value
         val count = if (radio != null) "Live radio" else if (ui.queueIds.isNotEmpty()) "${ui.currentIndex + 1} of ${ui.queueIds.size}" else ""
         say(c, count, 8f, tb + 14f, small, ink(0xFF333333))
@@ -964,13 +965,24 @@ class PodView(val app: MainActivity) : View(app) {
     private var lyricCur = -1
     private var lyricPrev = -1
 
+    /** Lyrics for songs, the transcript for podcast episodes. */
+    private fun cachedWords(t: com.ctify.player.data.Track) = if (Podcasts.isEpisode(t.id)) Podcasts.cachedTranscript(t.id) else LyricsRepository.cached(t)
+    private suspend fun words(t: com.ctify.player.data.Track) = if (Podcasts.isEpisode(t.id)) Podcasts.transcript(t.id) else LyricsRepository.get(t)
+
+    /** The chapter playing now (podcast or YouTube chapters), shown in place of the album. */
+    private fun chapterNow(st: NowState): String? {
+        val list = com.ctify.player.youtube.Chapters.current.value
+        if (list.isEmpty() || st.station != null) return null
+        return list.getOrNull(com.ctify.player.youtube.Chapters.indexAt(list, st.progressMs.toLong()))?.title
+    }
+
     private fun drawLyrics(c: Canvas, t: NowPlaying, st: NowState) {
         val track = st.track ?: return center(c, "No lyrics for radio", lw, lh / 2)
         if (lyricsFor != track.id) {
             lyricsFor = track.id
-            lyrics = LyricsRepository.cached(track)
+            lyrics = cachedWords(track)
             if (lyrics == null) scope.launch {
-                val l = runCatching { LyricsRepository.get(track) }.getOrDefault(Lyrics.NONE)
+                val l = runCatching { words(track) }.getOrDefault(Lyrics.NONE)
                 if (lyricsFor == track.id) { lyrics = l; invalidate() }
             }
         }
@@ -1117,7 +1129,7 @@ class PodView(val app: MainActivity) : View(app) {
         val tr = st?.track
         k.title = tr?.title ?: st?.station?.name.orEmpty()
         k.artist = tr?.artist ?: if (st?.station != null) "Live radio" else ""
-        k.album = tr?.album ?: st?.radioStatus.orEmpty()
+        k.album = st?.let { chapterNow(it) } ?: tr?.album ?: st?.radioStatus.orEmpty()
         k.fileName = k.title
         k.path = tr?.uri.orEmpty()
         k.codec = when {
@@ -1432,7 +1444,7 @@ class PodView(val app: MainActivity) : View(app) {
         val rh = font.height.toFloat()
         if (n.mode == NowMode.LYRICS) {
             val track = st.track
-            val l = track?.let { tr -> if (lyricsFor == tr.id) lyrics else { lyricsFor = tr.id; lyrics = LyricsRepository.cached(tr); if (lyrics == null) scope.launch { val x = runCatching { LyricsRepository.get(tr) }.getOrDefault(Lyrics.NONE); if (lyricsFor == tr.id) { lyrics = x; invalidate() } }; lyrics } }
+            val l = track?.let { tr -> if (lyricsFor == tr.id) lyrics else { lyricsFor = tr.id; lyrics = cachedWords(tr); if (lyrics == null) scope.launch { val x = runCatching { words(tr) }.getOrDefault(Lyrics.NONE); if (lyricsFor == tr.id) { lyrics = x; invalidate() } }; lyrics } }
             val rows = when {
                 track == null -> listOf("No lyrics for radio")
                 l == null -> listOf("Loading lyrics\u2026")

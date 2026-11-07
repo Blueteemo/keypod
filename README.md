@@ -66,6 +66,12 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Podcasts** (main menu): search any show, Top Shows per language/country and category,
+  subscribe (New Episodes gathers the latest from all of them), stream or download episodes
+  (saved in Podcasts/KeyPod), carry on where you stopped, speed 0.8–2× without chipmunk voices,
+  back 15 s / ahead 30 s, chapters (select one to jump; the current one shows on Now Playing)
+  and transcripts that follow along like lyrics, for shows that publish them. Shows come from
+  Apple's podcast directory and each show's own feed.
 - **Lyrics** (select twice on Now Playing): long lines wrap so every word shows; synced lyrics
   glide to the current line, which grows a little and turns blue while sung lines fade to grey.
   Taller screens put the cover on the left and the lyrics beside it. With a Rockbox style the
