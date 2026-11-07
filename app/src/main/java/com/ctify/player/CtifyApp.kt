@@ -34,6 +34,7 @@ class CtifyApp : Application() {
         com.keypod.Podcasts.init(this)
         com.keypod.Movies.init(this)
         com.keypod.Books.init(this)
+        com.keypod.Widget.start(this)
         com.ctify.player.lyrics.LyricsRepository.dir = java.io.File(filesDir, "lyrics")
         com.ctify.player.youtube.YtClients.audioItag = com.keypod.Videos.audioItag(this)
         com.ctify.player.youtube.Chapters.start()

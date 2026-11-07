@@ -27,7 +27,6 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 <p>
   <img src="docs/coverflow.png" width="32%" alt="Cover Flow">
   <img src="docs/radio.png" width="32%" alt="Live radio">
-  <img src="docs/brick.png" width="32%" alt="Brick">
 </p>
 <p><img src="docs/animations.gif" width="32%" alt="Menus sliding, previews changing, Now Playing opening"></p>
 <sub>Screenshots at the Titan 2 Elite's 1080 × 1200 screen.</sub>
@@ -42,7 +41,6 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **iPod animations**: menus slide in and out, the preview pane slides to the new preview, the
   Now Playing cover swings into its tilt, Cover Flow albums turn round to their track list, the
   letter wheel and messages slide up.
-- **Extras → Games → Brick**, the iPod game: turn the wheel to move the paddle.
 - **Your music library**: Artists, Albums, Songs, Playlists, Liked Songs, Recently Played and
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
 - **Streaming and search**: search songs and albums from YouTube Music while you type, open
@@ -51,9 +49,42 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Artist and Most Popular into one list, e.g.
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
   Music Videos.
-- **Songs** has Search Songs… at the top; **Extras** (games) moved to Settings, near the bottom.
+- **Songs** has Search Songs… at the top.
+- **The rest of the iPod library**: Genres, Composers, Compilations, Recently Added (30 days) and
+  Smart Playlists (Never Played, Liked Not Played Lately, Most Played, and a list per decade),
+  read from your songs' tags.
+- **Up Next**: hold select on Now Playing (or the main menu's Up Next) to see the queue, play a
+  song from it, move songs up and down, remove them or clear the rest. On tall screens Now Playing
+  shows the line being sung and the next songs under the cover.
+- **Audiobooks** (Music → Audiobooks): books on your phone (an Audiobooks folder, .m4b files)
+  and LibriVox's 20,000 free audiobooks (search, most listened, genres, 12 languages; stream or
+  Download Book). Chapters, Continue where you stopped, and the podcast speed.
+- **Free ebooks**: Project Gutenberg built in, plus any OPDS catalog you add by its address
+  (Free Ebooks → Add Library…). Books open in an iPod-style reader: the wheel scrolls, select turns
+  the page, and your page is kept.
+- **Search everywhere**: song searches end with rows for podcasts, radio stations, audiobooks and
+  films matching the same words.
+- **Sound** (Settings → Sound), laid out like Rockbox: Bass, Treble, Balance, Channels (stereo,
+  mono, swapped), Equalizer on/off, Equalizer Presets (Rock, Jazz, Classical and 16 more, or follow
+  each song's genre), a 10-band Graphic Equalizer you set with the wheel, ReplayGain, and Effects
+  (speed, reverb, 8D, stereo width, rain, vinyl).
+- **Sleep Timer** (Settings): 15 minutes to 2 hours, or the end of the song, episode or chapter.
+- **ListenBrainz** (Settings): enter your token and what you play is shared to your profile.
+- **Backup & Restore** (Settings): one zip in Download/KeyPod/Backup with playlists, likes, play
+  history, podcast subscriptions, keys, styles and sound; restoring it restarts KeyPod.
+- **Home-screen widget**: a whole iPod classic showing the cover, song and progress; MENU opens
+  KeyPod, the centre or the screen opens Now Playing, and ⏮ ⏯ ⏭ work even when KeyPod is closed
+  (⏯ picks up the last song). Android widgets can't follow a finger round a wheel, so it doesn't
+  spin, and it redraws when the song or play/pause changes.
+- **Android Auto**: KeyPod shows up in the car with its library and radio.
+- **Download arrow**: while anything downloads, ↓ and a percentage (or a count) sit in the title bar.
+- **Movies & TV downloads**: hold select on a film → Download picks the best stream by itself,
+  with subtitles; series episodes have Download on hold select too. More sources go in Movies & TV
+  → Add-ons (any Stremio add-on address).
+- **Lyrics offline**: lyrics are kept on the phone once found, so they show in Offline Mode too.
 - **One menu for everything**: hold select on any row (song, album, artist, playlist, episode,
-  show, station, film) and its cover flips over to show the menu on its back, always in the same
+  show, station, film) and its cover lifts from where it is (the row or Now Playing's art) and
+  flips over to show the menu on its back (with a style, the menu just fades in), always in the same
   order: Play, Shuffle, Play Next, Add to Queue, Add to Playlist, Download, Like, Go to Artist /
   Album, then Rename, Delete or Remove. Every song list starts with Play, Shuffle, Download.
 - **Playlists**: New Playlist… at the top; Add to Playlist works for songs, albums, artists and

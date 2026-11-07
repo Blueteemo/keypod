@@ -751,7 +751,8 @@ class PodView(val app: MainActivity) : View(app) {
         val liked = st?.track?.let { app.app.repository.isFavorite(it.id) } == true
         val L = look ?: run {
             k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
-            downloading?.let { d -> small.color = 0xFF2A69D3.toInt(); c.drawText(d, barL + 4f, tb / 2 + 4f, small) }
+            // left of the play/pause icon, where the iPod showed its sync arrow
+            downloading?.let { d -> small.color = 0xFF2A69D3.toInt(); c.drawText(d, barR - 27f - 13f - 6f - small.measureText(d), tb / 2 + 4f, small) }
             if (liked) { small.color = 0xFFE0245E.toInt(); c.drawText("\u2665", barR - 27f - (if (playing != null) 13f else 0f) - 13f, tb / 2 + 4f, small) }
             return
         }

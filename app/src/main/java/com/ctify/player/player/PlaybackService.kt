@@ -37,6 +37,7 @@ import com.google.common.util.concurrent.SettableFuture
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.first
 
 /** ExoPlayer + MediaLibrarySession; media3 provides the notification and lock-screen controls, Android Auto browses [AutoLibrary]. */
 @OptIn(UnstableApi::class)
@@ -154,6 +155,23 @@ class PlaybackService : MediaLibraryService() {
             val ok = (controller.packageName == packageName || action in Cmd.PUBLIC) &&
                 playback?.handle(action, args) == true
             return Futures.immediateFuture(SessionResult(if (ok) SessionResult.RESULT_SUCCESS else SessionError.ERROR_NOT_SUPPORTED))
+        }
+
+        /** a play button pressed while nothing is loaded (widget, headset, car): the last song, where it stopped */
+        override fun onPlaybackResumption(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val f = SettableFuture.create<MediaSession.MediaItemsWithStartPosition>()
+            scope.launch {
+                val app = application as CtifyApp
+                val snap = runCatching { app.repository.loadPlayback() }.getOrNull()
+                // a fresh process has only read the app's own songs, not the phone's
+                val t = snap?.let { app.repository.trackById(it.trackId) ?: runCatching { app.repository.load(includeDevice = true); app.repository.trackById(it.trackId) }.getOrNull() }
+                if (t == null) f.setException(UnsupportedOperationException("nothing to resume"))
+                else f.set(MediaSession.MediaItemsWithStartPosition(listOf(t.toMediaItem()), 0, snap.positionMs))
+            }
+            return f
         }
 
         override fun onGetLibraryRoot(

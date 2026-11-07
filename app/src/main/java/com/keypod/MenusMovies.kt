@@ -69,7 +69,8 @@ internal fun Menus.titleRows(list: List<Movies.Title>, free: Boolean = false) = 
         pod.push(menu(t.name) {
             listOf(
                 Item("Play") { pod.back(); pod.push(if (t.type == "series") seriesMenu(t) else streamsMenu(t, t.id, t.name)) },
-                Item("Download") { pod.back(); pod.push(if (t.type == "series") seriesMenu(t) else streamsMenu(t, t.id, t.name)); pod.flash("Hold select on a stream to download it") },
+                if (t.type == "series") Item("Download Episodes", sub = "Hold select on an episode") { pod.back(); pod.push(seriesMenu(t)) }
+                else Item("Download", arrow = false) { pod.back(); downloadBest(t, t.id, t.name) },
             )
         })
     }) {
@@ -81,12 +82,29 @@ internal fun Menus.seriesMenu(t: Movies.Title): ListScreen = menu(t.name, "No ep
     Movies.episodes(t).groupBy { it.season }.map { (season, eps) ->
         Item(if (season == 0) "Specials" else "Season $season", sub = "${eps.size} episodes") {
             pod.push(menu(if (season == 0) "Specials" else "Season $season") {
-                eps.map { e -> Item("${e.number}. ${e.name}".trim()) { pod.push(streamsMenu(t, e.id, "${t.name} S${season}E${e.number}")) } }
+                eps.map { e ->
+                    val name = "${t.name} S${season}E${e.number}"
+                    Item("${e.number}. ${e.name}".trim(), onLong = { pod.push(menu(name) { listOf(Item("Download", arrow = false) { pod.back(); downloadBest(t, e.id, name) }) }) }) { pod.push(streamsMenu(t, e.id, name)) }
+                }
             })
         }
     }
 }
 
+
+/** Download without choosing: the first web stream (the add-on's or the Archive's best), subtitles in the language last picked. */
+internal fun Menus.downloadBest(t: Movies.Title, videoId: String, name: String) {
+    pod.flash("Finding a stream\u2026")
+    pod.scope.launch {
+        val r = runCatching {
+            val (streams, torrents) = Movies.streams(t, videoId)
+            val s = streams.firstOrNull() ?: error(if (torrents > 0) "Only torrent streams \u2013 KeyPod skips those" else "No stream to download \u2013 add a source in Movies & TV \u2192 Add-ons")
+            val subs = Movies.pickSubs(streams.flatMap { it.subtitles }).let { all -> all.filter { it.lang == subLang }.ifEmpty { all.take(1) } }
+            Movies.download(name, Movies.Stream(s.label, s.url, subs))
+        }
+        pod.flash(r.exceptionOrNull()?.message ?: if (wifiWait()) "Waits for Wi-Fi" else "Downloading to Movies/KeyPod")
+    }
+}
 
 /** The ways to watch a title: select plays, hold select downloads to Movies/KeyPod. */
 internal fun Menus.streamsMenu(t: Movies.Title, videoId: String, name: String): ListScreen = menu(name, "No streams") {

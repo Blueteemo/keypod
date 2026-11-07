@@ -263,6 +263,8 @@ class PlaybackController(
     }
 
     private fun persistSnapshot() {
+        // an empty player (a fresh start that couldn't find the song yet) must not wipe the last song
+        if (player.currentMediaItem == null) return
         repository.savePlayback(
             PlaybackState(
                 trackId = player.currentMediaItem?.mediaId,

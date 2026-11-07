@@ -60,6 +60,7 @@ class MainActivity : Activity() {
         handleZipIntent(intent)
         pod.requestFocus()
         pod.push(menus.main())
+        openNowFromWidget(intent)
         registerReceiver(battRx, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         pod.scope.launch { Snack.messages.collect { pod.flash(it.text) } }
         pod.scope.launch { PlayerHub.playback.collect { pod.invalidate() } }
@@ -251,6 +252,14 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleZipIntent(intent)
+        openNowFromWidget(intent)
+    }
+
+    /** the widget's screen and centre button open Now Playing (once something plays) */
+    private fun openNowFromWidget(i: Intent?) {
+        if (i?.getBooleanExtra(EXTRA_NOW_PLAYING, false) != true) return
+        i.removeExtra(EXTRA_NOW_PLAYING)
+        if (PlayerHub.playback.value?.let { it.track != null || it.station != null } == true && pod.top !is NowPlaying) pod.push(NowPlaying())
     }
 
     fun importStyle() {
@@ -303,5 +312,6 @@ class MainActivity : Activity() {
     companion object {
         private const val IMPORT = 7
         private const val RESTORE = 8
+        const val EXTRA_NOW_PLAYING = "now_playing"
     }
 }
