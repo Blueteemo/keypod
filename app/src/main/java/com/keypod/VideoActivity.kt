@@ -40,13 +40,28 @@ class VideoActivity : Activity() {
             setTextColor(Color.WHITE); setShadowLayer(4f, 0f, 1f, Color.BLACK); textSize = 16f; setPadding(24, 24, 24, 24)
             text = intent.getStringExtra(EXTRA_TITLE).orEmpty()
         }
+        val cues = TextView(this).apply {
+            setTextColor(Color.WHITE); setShadowLayer(6f, 0f, 2f, Color.BLACK); textSize = 18f; gravity = Gravity.CENTER; setPadding(32, 0, 32, 48)
+        }
         setContentView(FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
             addView(surface, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER))
+            addView(cues, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
             addView(label, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         })
         player = ExoPlayer.Builder(this).build().also { it.setVideoSurfaceView(surface) }
         player.addListener(object : Player.Listener {
+            override fun onCues(c: androidx.media3.common.text.CueGroup) { cues.text = c.cues.joinToString("\n") { it.text ?: "" } }
+            override fun onIsPlayingChanged(playing: Boolean) { if (playing) label.postDelayed({ if (player.isPlaying) label.alpha = 0f }, 3000) }
+            // keep the film's shape: fit it inside the screen instead of stretching
+            override fun onVideoSizeChanged(v: androidx.media3.common.VideoSize) {
+                if (v.width == 0 || v.height == 0) return
+                val root = surface.parent as FrameLayout
+                val ar = v.width * v.pixelWidthHeightRatio / v.height
+                val w = root.width; val h = root.height
+                val (sw, sh) = if (w / ar <= h) w to (w / ar).toInt() else (h * ar).toInt() to h
+                surface.layoutParams = FrameLayout.LayoutParams(sw, sh, Gravity.CENTER)
+            }
             override fun onPlaybackStateChanged(s: Int) { if (s == Player.STATE_ENDED) finish() }
             override fun onPlayerError(e: androidx.media3.common.PlaybackException) { label.text = "Can't play this video (${e.errorCodeName})"; label.alpha = 1f }
         })
@@ -74,9 +89,24 @@ class VideoActivity : Activity() {
     }
 
     private fun start(uri: Uri) {
-        player.setMediaItem(MediaItem.fromUri(uri))
+        // subtitles from the film's page or an add-on, the chosen language first (it's the one shown)
+        val subs = intent.getStringArrayExtra(EXTRA_SUBS).orEmpty().mapIndexed { i, u ->
+            MediaItem.SubtitleConfiguration.Builder(Uri.parse(u))
+                .setMimeType(if (u.substringBefore('?').endsWith(".vtt", true)) androidx.media3.common.MimeTypes.TEXT_VTT else androidx.media3.common.MimeTypes.APPLICATION_SUBRIP)
+                .setLanguage(intent.getStringArrayExtra(EXTRA_SUB_LANGS)?.getOrNull(i))
+                .setSelectionFlags(if (i == 0) androidx.media3.common.C.SELECTION_FLAG_DEFAULT else 0)
+                .build()
+        }
+        // show the chosen subtitles whatever their language tag says
+        if (subs.isNotEmpty()) player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setPreferredTextLanguage(subs[0].language).setSelectUndeterminedTextLanguage(true).build()
+        player.setMediaItem(MediaItem.Builder().setUri(uri).setSubtitleConfigurations(subs).build(), resumeAt())
         player.prepare(); player.play()
     }
+
+    /** films carry on where you stopped */
+    private val posKey get() = "vpos:" + (intent.data?.toString() ?: intent.getStringExtra(EXTRA_ID)).hashCode()
+    private fun resumeAt() = getSharedPreferences("keypod", MODE_PRIVATE).getLong(posKey, 0L)
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
@@ -94,12 +124,19 @@ class VideoActivity : Activity() {
         return true
     }
 
-    override fun onPause() { super.onPause(); player.pause() }
+    override fun onPause() {
+        super.onPause(); player.pause()
+        // the last two minutes count as watched
+        val end = player.duration > 0 && player.currentPosition > player.duration - 120_000
+        getSharedPreferences("keypod", MODE_PRIVATE).edit().putLong(posKey, if (end) 0L else player.currentPosition).apply()
+    }
 
     override fun onDestroy() { scope.cancel(); player.release(); super.onDestroy() }
 
     companion object {
         const val EXTRA_ID = "id"
         const val EXTRA_TITLE = "title"
+        const val EXTRA_SUBS = "subs"
+        const val EXTRA_SUB_LANGS = "sub_langs"
     }
 }

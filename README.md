@@ -66,6 +66,12 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Movies & TV** (main menu): search films and series; Free Movies & TV from the Internet
+  Archive (feature films, classic TV, cartoons, silent and short films, by genre and decade);
+  Stremio add-ons (Cinemeta catalogs and OpenSubtitles come installed, add any other by its
+  manifest address). Series open by season and episode. Select a stream to watch full screen
+  (kept in shape, carries on where you stopped, subtitles in your language), hold select to
+  download it to Movies/KeyPod with its subtitles. Only direct web streams play, not torrents.
 - **Artists and discographies**: search shows artists first; an artist page (also Go to Artist)
   lists all Albums and Singles & EPs from YouTube Music, newest first with their years, plus Top
   Songs. Every album opens with Download Album; Download Discography counts the songs and asks
