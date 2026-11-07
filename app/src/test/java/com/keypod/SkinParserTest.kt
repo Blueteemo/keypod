@@ -87,6 +87,14 @@ class SkinParserTest {
         assertEquals(mapOf("iclassic_v1.1" to "http://themes.rockbox.org:80/themes/320x240/iClassic_v1.1/iClassic_v1.1.zip"), m)
     }
 
+    @Test fun adaptiveKeepsTopMovesBottomSpreadsMiddle() {
+        val a = com.keypod.rockbox.Adapt(320, 240, 320, 356, 4)
+        assertEquals(4f, a.fy(0f), 0.01f)          // top third stays (below the camera)
+        assertEquals(240f + 116f, a.fy(240f), 0.01f) // bottom third moves by all the room
+        assertEquals(120f + 4f + 56f, a.fy(120f), 0.01f) // the middle moves in proportion
+        assertEquals(100f, a.fx(100f), 0.01f)      // no extra width, nothing moves sideways
+    }
+
     /** Parses every skin under $RB_THEMES (unpacked theme collections); skipped when it isn't set. */
     @Test fun manyThemesParse() {
         val dir = System.getenv("RB_THEMES")?.let(::File)?.takeIf { it.isDirectory } ?: return

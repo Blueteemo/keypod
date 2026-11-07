@@ -495,11 +495,26 @@ class Menus(private val a: MainActivity) {
         listOf(
             Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
             Item("Fit: " + a.styles.fit(s.id), arrow = false) {
-                val modes = listOf(Styles.ORIGINAL, Styles.FILL, Styles.FILL_REPEAT, Styles.LAYOUT)
+                val modes = listOf(Styles.ORIGINAL, Styles.ADAPTIVE, Styles.FILL, Styles.LAYOUT)
                 a.styles.setFit(s.id, modes[(modes.indexOf(a.styles.fit(s.id)) + 1) % modes.size])
                 if (a.styles.current == s.id) a.applyStyle(s.id)
                 refresh()
             },
+        ) + (if (a.styles.fit(s.id) != Styles.ADAPTIVE) emptyList() else listOf(
+            Item("Background: " + a.styles.background(s.id), arrow = false, child = true) {
+                a.styles.setBackground(s.id, if (a.styles.background(s.id) == Styles.MIRROR) Styles.STRETCH else Styles.MIRROR)
+                if (a.styles.current == s.id) a.applyStyle(s.id)
+                refresh()
+            },
+        )) + if (a.styles.fit(s.id) != Styles.FILL) emptyList() else Styles.SECTIONS.mapIndexed { i, name ->
+            // where Fill Screen adds room, and how: each third of the theme cycles its own way
+            Item("$name: " + a.styles.fillModes(s.id)[i], arrow = false, child = true) {
+                val ways = listOf(Styles.STRETCH, Styles.REPEAT, Styles.COLOUR, Styles.OFF)
+                a.styles.setFillMode(s.id, i, ways[(ways.indexOf(a.styles.fillModes(s.id)[i]) + 1) % ways.size])
+                if (a.styles.current == s.id) a.applyStyle(s.id)
+                refresh()
+            }
+        } + listOf(
             Item("Delete", arrow = false) {
                 val wasCurrent = a.styles.current == s.id
                 a.styles.delete(s)
@@ -509,7 +524,6 @@ class Menus(private val a: MainActivity) {
         )
     }
 
-    /** Themes for the iPod Video screen from themes.rockbox.org, most downloaded first. */
     /** Most Popular, then one list per year with that year's 30 most downloaded themes. */
     private fun getStyles(): ListScreen = menu("Get Styles", "No themes found") {
         val all = a.styles.siteThemes()

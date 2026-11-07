@@ -106,19 +106,35 @@ class PodView(val app: MainActivity) : View(app) {
     private var nextQueueFor = -2
     private var uiFont: SkinFont? = null
 
-    /** Fit: Fill Screen — the theme's own frames, made taller by stretching a few quiet rows of each */
+    /** Fit: Adaptive — the theme's parts placed for this screen's shape (com.keypod.rockbox.Adapt) */
+    var adaptive = false
+        set(v) { field = v; invalidate() }
+    /** Adaptive's background picture: mirrored past its edges, or stretched */
+    var mirrorBack = true
+        set(v) { field = v; invalidate() }
+    private var adapt: com.keypod.rockbox.Adapt? = null
+    /** the themed canvas in theme pixels: the theme's own size, taller for Fill Screen, any shape for Adaptive */
+    private var cw = 320f
+    private var ch = 240f
+    /** what a frame is drawn in before Fill Screen grows it: the canvas for Adaptive, else the theme's size */
+    private var fw = 320
+    private var fh = 240
+
+    /** Fit: Fill Screen — the theme's own frames, made taller at a quiet row in each chosen third */
     var fillScreen = false
         set(v) { field = v; splitAt.clear(); invalidate() }
-    /** Fill Screen (Repeat): the extra room repeats a strip of the theme instead of stretching one row */
-    var fillRepeat = false
-        set(v) { field = v; invalidate() }
+    /** how the extra room is made in the theme's top, middle and bottom thirds (Styles.STRETCH, REPEAT, COLOUR, OFF) */
+    var fillModes = arrayOf(Styles.STRETCH, Styles.STRETCH, Styles.STRETCH)
+        set(v) { field = v; splitAt.clear(); invalidate() }
     /** theme pixels added to the theme's height to fill a taller screen */
     private var gap = 0
     /** of [gap], what goes above the theme's top row so its status bar reaches up around the camera */
     private var topPad = 0
-    /** the rows of the last frame that were stretched (and how far), empty = none */
+    /** the rows of the last frame that were made taller, empty = none */
     private var lastSplit = IntArray(0)
-    private val splitAt = HashMap<Any, IntArray>()
+    /** rows to grow, how each grows, and the frame's background colour for COLOUR */
+    private class Splits(val rows: IntArray, val how: List<String>, val color: Int)
+    private val splitAt = HashMap<Any, Splits>()
     private val frames = HashMap<Any, Bitmap>()
     private val srcR = Rect()
     private val dstR = android.graphics.RectF()
@@ -133,7 +149,7 @@ class PodView(val app: MainActivity) : View(app) {
 
     /**
      * Draws a theme frame through an offscreen copy at screen resolution, then puts it on screen
-     * with a few quiet rows stretched to add [gap]; [draw] returns the rows the stretch may use.
+     * with a few quiet rows grown to add [gap]; [draw] returns the rows that may grow.
      */
     private fun split(c: Canvas, t: Theme, key: Any, skin: com.keypod.rockbox.Skin?, draw: (Canvas) -> IntRange) {
         lastSplit = IntArray(0)
@@ -146,37 +162,41 @@ class PodView(val app: MainActivity) : View(app) {
         val fc = Canvas(b)
         fc.scale(ts, ts)
         val range = draw(fc)
-        val rows = splitAt.getOrPut(Triple(key, range, fillRepeat)) { quietRows(b, t, skin, range) }
-        lastSplit = rows
+        val sp = splitAt.getOrPut(key to range) { pickRows(b, t, skin, range) }
+        lastSplit = sp.rows
         val w = t.lcdW.toFloat()
         var srcY = 0; var dstY = 0f
         // the top row grows up under the camera, so the bar's colours fill the cutout area
         if (topPad > 0) { srcR.set(0, 0, bw, 1); dstR.set(0f, 0f, w, topPad.toFloat()); c.drawBitmap(b, srcR, dstR, sysPaint); dstY = topPad.toFloat() }
-        rows.forEachIndexed { i, r ->
+        sp.rows.forEachIndexed { i, r ->
             val py = (r * ts).toInt().coerceIn(0, bh - 1)
             srcR.set(0, srcY, bw, py); dstR.set(0f, dstY, w, dstY + (py - srcY) / ts); c.drawBitmap(b, srcR, dstR, sysPaint)
             dstY = dstR.bottom
             val room = share(i).toFloat()
-            if (fillRepeat) {
-                // an 8-pixel strip tiles cleanly over the dither patterns pixel themes use; the frame
-                // carries on from the strip's own start below it, so the joins don't show
-                val band = minOf(bh - py, maxOf(1, (8 * ts).toInt()))
-                val bandH = band / ts
-                c.save(); c.clipRect(0f, dstY, w, dstY + room)
-                var y = dstY
-                while (y < dstY + room) { srcR.set(0, py, bw, py + band); dstR.set(0f, y, w, y + bandH); c.drawBitmap(b, srcR, dstR, sysPaint); y += bandH }
-                c.restore()
-            } else { srcR.set(0, py, bw, py + 1); dstR.set(0f, dstY, w, dstY + room); c.drawBitmap(b, srcR, dstR, sysPaint) }
+            when (sp.how[i]) {
+                Styles.REPEAT -> {
+                    // an 8-pixel strip tiles cleanly over the dither patterns pixel themes use; the frame
+                    // carries on from the strip's own start below it, so the joins don't show
+                    val band = minOf(bh - py, maxOf(1, (8 * ts).toInt()))
+                    val bandH = band / ts
+                    c.save(); c.clipRect(0f, dstY, w, dstY + room)
+                    var y = dstY
+                    while (y < dstY + room) { srcR.set(0, py, bw, py + band); dstR.set(0f, y, w, y + bandH); c.drawBitmap(b, srcR, dstR, sysPaint); y += bandH }
+                    c.restore()
+                }
+                Styles.COLOUR -> { fill.shader = null; fill.color = sp.color; c.drawRect(0f, dstY, w, dstY + room, fill) }
+                else -> { srcR.set(0, py, bw, py + 1); dstR.set(0f, dstY, w, dstY + room); c.drawBitmap(b, srcR, dstR, sysPaint) }
+            }
             dstY += room; srcY = py
         }
         srcR.set(0, srcY, bw, bh); dstR.set(0f, dstY, w, dstY + (bh - srcY) / ts); c.drawBitmap(b, srcR, dstR, sysPaint)
     }
 
     /**
-     * Up to three rows in [range] that change least from their neighbours and cross no skin part,
-     * spread apart, so the extra height lands between the theme's groups rather than in one band.
+     * One row in each third of the theme that [fillModes] doesn't switch off: the row in [range]
+     * that changes least from its neighbours, is most plain background and crosses no skin part.
      */
-    private fun quietRows(b: Bitmap, t: Theme, skin: com.keypod.rockbox.Skin?, range: IntRange): IntArray {
+    private fun pickRows(b: Bitmap, t: Theme, skin: com.keypod.rockbox.Skin?, range: IntRange): Splits {
         val lo = range.first.coerceIn(1, t.lcdH - 2); val hi = range.last.coerceIn(lo, t.lcdH - 2)
         val row = IntArray(b.width); val up = IntArray(b.width); val dn = IntArray(b.width)
         fun diff(a: IntArray, c: IntArray): Long {
@@ -185,11 +205,14 @@ class PodView(val app: MainActivity) : View(app) {
             return d
         }
         val busyRow = b.width * 40L // what crossing a viewport costs
-        // the frame's main colour: rows of plain background stretch invisibly, rows through pictures smear them
+        // the frame's main colour: rows of plain background grow invisibly, rows through pictures smear them
         val counts = HashMap<Int, Int>()
         for (y in 0 until b.height step maxOf(1, b.height / 60)) for (x in 0 until b.width step maxOf(1, b.width / 60)) { val p = b.getPixel(x, y); counts[p] = (counts[p] ?: 0) + 1 }
         val main = counts.maxByOrNull { it.value }?.key ?: t.bg
         val scores = LongArray(hi - lo + 1)
+        // rows through the album art never grow: a cut or smeared cover always looks broken
+        val art = skin?.albumArt?.let { a -> (a.vp.y + a.y)..(a.vp.y + a.y + a.h) }
+        fun ok(r: Int, how: String) = art == null || (r !in art && (how != Styles.REPEAT || (r + 7) !in art && !(r < art.first && r + 7 > art.last)))
         for (r in lo..hi) {
             val py = (r * ts).toInt()
             b.getPixels(row, 0, b.width, 0, py, b.width, 1)
@@ -200,23 +223,28 @@ class PodView(val app: MainActivity) : View(app) {
             for (i in row.indices step 2) if (row[i] != main) other++
             score += other * 120L
             skin?.viewports?.forEach { v -> if (v.kind != com.keypod.rockbox.VpKind.UI && v.h < t.lcdH / 2 && r > v.y && r < v.y + v.h) score += busyRow }
-            // never through the album art: a stretched cover is the one thing that always looks broken
-            skin?.albumArt?.let { a -> val y0 = a.vp.y + a.y; if (r >= y0 && r <= y0 + a.h) score += busyRow * 1000 }
-            // the screen's very edges make one big empty band
-            if (r < t.lcdH / 10 || r > t.lcdH * 9 / 10) score += busyRow / 2
-            scores[r - lo] = score * 64 + abs(r - (lo + hi) / 2) // ties go to the middle
+            scores[r - lo] = score * 64
         }
         // repeating copies a whole 8-row strip, so the whole strip has to be quiet, not just its first row
-        if (fillRepeat) for (i in scores.indices) for (k in 1 until 8) scores[i] += scores.getOrElse(i + k) { busyRow * 64 }
-        val order = scores.indices.sortedBy { scores[it] }
-        val best = scores[order[0]]
-        val picked = ArrayList<Int>()
-        for (i in order) {
-            if (picked.size == 3) break
-            if (picked.isNotEmpty() && scores[i] > maxOf(best * 2, busyRow * 64)) break
-            if (picked.all { abs(it - i) >= t.lcdH / 6 }) picked += i
+        fun cost(r: Int, how: String, mid: Int): Long {
+            var s = scores[r - lo]
+            if (how == Styles.REPEAT) for (k in 1 until 8) s += scores.getOrElse(r - lo + k) { busyRow * 64 }
+            return s + abs(r - mid) // ties go to the middle of the third
         }
-        return picked.map { it + lo }.sorted().toIntArray()
+        val rows = ArrayList<Int>(); val how = ArrayList<String>()
+        for (sec in 0..2) {
+            val h = fillModes[sec]
+            if (h == Styles.OFF) continue
+            val a = maxOf(lo, sec * t.lcdH / 3); val z = minOf(hi, (sec + 1) * t.lcdH / 3 - 1)
+            if (a > z) continue
+            (a..z).filter { ok(it, h) }.minByOrNull { cost(it, h, (a + z) / 2) }?.let { rows += it; how += h }
+        }
+        // nothing chosen falls where it can go (a menu area inside one third, all thirds off)
+        if (rows.isEmpty()) {
+            val h = fillModes.firstOrNull { it != Styles.OFF } ?: Styles.STRETCH
+            rows += (lo..hi).filter { ok(it, h) }.minByOrNull { cost(it, h, (lo + hi) / 2) } ?: hi; how += h
+        }
+        return Splits(rows.toIntArray(), how, main)
     }
 
 
@@ -1005,6 +1033,7 @@ class PodView(val app: MainActivity) : View(app) {
         var top0 = 0f
         if (android.os.Build.VERSION.SDK_INT >= 28) rootWindowInsets?.displayCutout?.boundingRects?.forEach { if (it.top <= 4) top0 = maxOf(top0, it.bottom.toFloat()) }
         ts = minOf(width / t.lcdW.toFloat(), (height - top0) / t.lcdH.toFloat())
+        adapt = null
         // Fill Screen: as wide as the screen, the leftover height added inside the theme's frames
         // shortcut: only taller screens gain room; a screen wider than the theme still gets side bands
         gap = if (fillScreen) maxOf(0, (height / (width / t.lcdW.toFloat()) - t.lcdH).toInt()) else 0
@@ -1015,14 +1044,23 @@ class PodView(val app: MainActivity) : View(app) {
             topPad = minOf(gap, kotlin.math.ceil(top0 / ts).toInt())
             top0 = 0f
         }
-        tx = (width - t.lcdW * ts) / 2
-        ty = top0 + (height - top0 - (t.lcdH + gap) * ts) / 2
+        cw = t.lcdW.toFloat(); ch = (t.lcdH + gap).toFloat(); fw = t.lcdW; fh = t.lcdH
+        if (adaptive) {
+            // the theme's pixel size as Original shows it, on a canvas the shape of the whole screen
+            ts = minOf(width / t.lcdW.toFloat(), height / t.lcdH.toFloat())
+            cw = width / ts; ch = height / ts; fw = cw.toInt(); fh = ch.toInt()
+            adapt = com.keypod.rockbox.Adapt(t.lcdW, t.lcdH, fw, fh, kotlin.math.ceil(top0 / ts).toInt())
+            top0 = 0f
+        }
+        listOfNotNull(sbsR, wpsR).forEach { it.adapt = adapt; it.mirror = mirrorBack }
+        tx = (width - cw * ts) / 2
+        ty = top0 + (height - top0 - ch * ts) / 2
         fill.shader = null; fill.color = t.bg
         c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
         fillSkinState()
         c.save()
         c.translate(tx, ty); c.scale(ts, ts)
-        c.clipRect(0f, 0f, t.lcdW.toFloat(), (t.lcdH + gap).toFloat())
+        c.clipRect(0f, 0f, cw, ch)
         val sl = slide
         val wps = wpsR
         val nowTop = top as? NowPlaying
@@ -1033,13 +1071,13 @@ class PodView(val app: MainActivity) : View(app) {
             // Now Playing slides over the menus like a new screen
             val menu = if (top is NowPlaying) sl.from else top
             drawMenus(c, t, menu, null, 1f, clock)
-            val x = t.lcdW * if (top is NowPlaying) 1f - p else p
+            val x = cw * if (top is NowPlaying) 1f - p else p
             c.save(); c.translate(x, 0f)
             drawWps(c, t, wps, clock)
             c.restore()
         } else if (wpsMode) {
             drawWps(c, t, wps!!, clock)
-            drawOverlay(c, t, nowTop!!, h = (t.lcdH + gap).toFloat())
+            drawOverlay(c, t, nowTop!!, w = cw, h = ch)
         } else drawMenus(c, t, top, sl?.takeIf { p < 1f }, p, clock)
         flashMsg?.let { if (uptime() < flashUntil) drawThemedFlash(c, t, it) else flashMsg = null }
         c.restore()
@@ -1062,23 +1100,23 @@ class PodView(val app: MainActivity) : View(app) {
             // a theme that hides Rockbox's list and draws its own menu pictures: those only fit
             // Rockbox's menus, so KeyPod's list takes the whole screen in the theme's colours
             vp = null
-            fill.color = t.bg; c.drawRect(0f, 0f, t.lcdW.toFloat(), t.lcdH.toFloat(), fill)
-            uiRect.set(0, 0, t.lcdW, t.lcdH)
+            fill.color = t.bg; c.drawRect(0f, 0f, fw.toFloat(), fh.toFloat(), fill)
+            uiRect.set(0, 0, fw, fh)
             if (lumaGap(fg, bg) < 0.3f) fg = if (lumaGap(t.selText, bg) >= 0.3f) t.selText else if (luma(bg) < 0.5f) Color.WHITE else Color.BLACK
         } else if (vp != null) {
-            uiRect.set(vp.x, vp.y, vp.x + vp.w, vp.y + vp.h)
+            sbs!!.placed(vp).round(uiRect)
             font = sbs!!.fontOf(vp); fg = vp.fg; bg = vp.bg
         } else {
             if (sbs == null) {
-                fill.color = t.bg; c.drawRect(0f, 0f, t.lcdW.toFloat(), t.lcdH.toFloat(), fill)
+                fill.color = t.bg; c.drawRect(0f, 0f, fw.toFloat(), fh.toFloat(), fill)
                 t.backdrop?.let { c.drawBitmap(it, 0f, 0f, sysPaint) }
             }
             val ui = t.uiViewport
             when {
-                ui != null -> uiRect.set(ui[0], ui[1], ui[0] + ui[2], ui[1] + ui[3])
-                sbs == null && t.statusbar == "top" -> { drawStatusBar(c, t, 0f); uiRect.set(0, 8, t.lcdW, t.lcdH) }
-                sbs == null && t.statusbar == "bottom" -> { drawStatusBar(c, t, t.lcdH - 8f); uiRect.set(0, 0, t.lcdW, t.lcdH - 8) }
-                else -> uiRect.set(0, 0, t.lcdW, t.lcdH)
+                ui != null -> adapt?.place(ui[0], ui[1], ui[2], ui[3], true, true, android.graphics.RectF())?.round(uiRect) ?: uiRect.set(ui[0], ui[1], ui[0] + ui[2], ui[1] + ui[3])
+                sbs == null && t.statusbar == "top" -> { drawStatusBar(c, t, 0f); uiRect.set(0, 8, fw, fh) }
+                sbs == null && t.statusbar == "bottom" -> { drawStatusBar(c, t, fh - 8f); uiRect.set(0, 0, fw, fh - 8) }
+                else -> uiRect.set(0, 0, fw, fh)
             }
         }
         // the list clears its area like any Rockbox viewport
@@ -1102,7 +1140,7 @@ class PodView(val app: MainActivity) : View(app) {
     /** Rockbox's built-in 8 px status bar, for themes without a status-bar skin. */
     private fun drawStatusBar(c: Canvas, t: Theme, y: Float) {
         fill.color = t.fg
-        val bx = t.lcdW - 20f
+        val bx = fw - 20f
         fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
         c.drawRect(bx + 0.5f, y + 1.5f, bx + 16.5f, y + 6.5f, fill)
         fill.style = Paint.Style.FILL
@@ -1323,9 +1361,9 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawThemedFlash(c: Canvas, t: Theme, msg: String) {
         val font = t.uiFont
         val e = progress(flashAt, 220)
-        val m = ellipsize(font, msg, t.lcdW - 24f)
+        val m = ellipsize(font, msg, cw - 24f)
         val w = font.width(m) + 16f; val h = font.height + 10f
-        val l = (t.lcdW - w) / 2; val y = ((t.lcdH + gap) - h) / 2 + 10f * (1f - e)
+        val l = (cw - w) / 2; val y = (ch - h) / 2 + 10f * (1f - e)
         fill.color = t.bg; c.drawRect(l, y, l + w, y + h, fill)
         fill.color = t.fg; fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
         c.drawRect(l + 0.5f, y + 0.5f, l + w - 0.5f, y + h - 0.5f, fill); fill.style = Paint.Style.FILL

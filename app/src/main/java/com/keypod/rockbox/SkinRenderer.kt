@@ -13,11 +13,43 @@ import kotlin.math.log10
 import kotlin.math.roundToInt
 
 /**
+ * Fit: Adaptive. Where a theme's parts go on a canvas of [w1] x [h1] instead of its own [w0] x [h0]:
+ * parts in the first third of an axis stay, parts in the last third move by all the extra room,
+ * parts between move in proportion; [top] theme pixels are kept free for the camera.
+ */
+class Adapt(val w0: Int, val h0: Int, val w1: Int, val h1: Int, val top: Int) {
+    fun fx(v: Float) = v + (w1 - w0) * ((v - w0 / 3f) / (w0 / 3f)).coerceIn(0f, 1f)
+    fun fy(v: Float) = top + v + (h1 - h0 - top) * ((v - h0 / 3f) / (h0 / 3f)).coerceIn(0f, 1f)
+    /** big parts (half an axis or more) and the menu area grow edge to edge; the rest keep their size */
+    fun place(x: Int, y: Int, w: Int, h: Int, growX: Boolean, growY: Boolean, out: RectF): RectF {
+        val l = if (growX) fx(x.toFloat()) else fx(x + w / 2f) - w / 2f
+        val r = if (growX) fx((x + w).toFloat()) else l + w
+        val t = if (growY) fy(y.toFloat()) else fy(y + h / 2f) - h / 2f
+        val b = if (growY) fy((y + h).toFloat()) else t + h
+        // whole theme pixels keep pixel art and fonts sharp
+        return out.apply { set(l.roundToInt().toFloat(), t.roundToInt().toFloat(), r.roundToInt().toFloat(), b.roundToInt().toFloat()) }
+    }
+    fun grows(v: SkinVp) = (v.kind == VpKind.UI || v.w >= w0 / 2) to (v.kind == VpKind.UI || v.h >= h0 / 2)
+    fun place(v: SkinVp, out: RectF = RectF()): RectF { val (gx, gy) = grows(v); return place(v.x, v.y, v.w, v.h, gx, gy, out) }
+    /** album art grows only when the screen gains room both ways, so it stays square and clear of its neighbours */
+    val artScale get() = maxOf(1f, minOf(w1 / w0.toFloat(), (h1 - top) / h0.toFloat()))
+}
+
+/**
  * Draws a [Skin] the way Rockbox's skin engine does (apps/gui/skin_engine/skin_render.c):
  * viewports in order, each line evaluated left to right with its conditionals and sublines,
  * pictures and album art on top. The canvas must already be in theme pixels.
  */
 class SkinRenderer(private val theme: Theme, private val skin: Skin) {
+    /** Fit: Adaptive placement, null = the theme's own size */
+    var adapt: Adapt? = null
+    /** Adaptive background: mirror the picture past its edges (true) or stretch it to the screen */
+    var mirror = true
+    /** where the viewport being drawn sits, and whether it grew in each direction */
+    private val placed = RectF()
+    private var growX = false
+    private var growY = false
+    private val orig = Rect()
     private var uiLabel: String? = null
     private var hasUiLabel = false
     private val vars = HashMap<String, IntArray>() // value, last change (ms)
@@ -60,8 +92,11 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
         val pic = skin.backdrop ?: theme.backdrop
         pic?.let { backCanvas.drawBitmap(it, 0f, 0f, bmp) }
         hasBack = pic != null
+        val ad = adapt
+        adapt = null // the backdrop layer is drawn at the theme's own size, then fitted as a whole
         for (v in skin.viewports) if (v.onBackdrop && !(v.kind == VpKind.HIDEABLE && v.hidden)) { renderViewport(backCanvas, v, true); hasBack = true }
-        c.drawBitmap(back, 0f, 0f, bmp)
+        adapt = ad
+        drawBack(c)
         for (v in skin.viewports) {
             if (v.kind == VpKind.HIDEABLE && v.hidden) continue
             if (v.onBackdrop) continue
@@ -80,8 +115,30 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
     /** The font a viewport writes with. */
     fun fontOf(v: SkinVp): SkinFont = skin.fonts[v.fontId] ?: theme.uiFont
 
+    /** The backdrop layer over the whole canvas: as is, or fitted to Adaptive's size by mirroring or stretching. */
+    private fun drawBack(c: Canvas) {
+        val a = adapt ?: return c.drawBitmap(back, 0f, 0f, bmp)
+        if (!mirror) { dst.set(0f, 0f, a.w1.toFloat(), a.h1.toFloat()); c.drawBitmap(back, null, dst, bmp); return }
+        // the picture from the top-left, then flipped copies wherever it would end, so its edges carry on
+        var j = 0; var y = 0
+        while (y < a.h1) {
+            var i = 0; var x = 0
+            while (x < a.w1) {
+                c.save(); c.translate(x.toFloat(), y.toFloat())
+                c.scale(if (i % 2 == 1) -1f else 1f, if (j % 2 == 1) -1f else 1f, a.w0 / 2f, a.h0 / 2f)
+                c.drawBitmap(back, 0f, 0f, bmp); c.restore()
+                x += a.w0; i++
+            }
+            y += a.h0; j++
+        }
+    }
+
+    /** Fit: Adaptive — where a viewport goes (the menu area for KeyPod's list). */
+    fun placed(v: SkinVp): RectF = adapt?.place(v) ?: RectF(v.x.toFloat(), v.y.toFloat(), (v.x + v.w).toFloat(), (v.y + v.h).toFloat())
+
     /** Clears an area the way Rockbox clears a viewport: back to the backdrop, else the background colour. */
     fun clear(c: Canvas, x: Int, y: Int, w: Int, h: Int, bg: Int = theme.bg) {
+        if (adapt != null) { c.save(); c.clipRect(x, y, x + w, y + h); drawBack(c); c.restore(); return }
         if (hasBack) {
             src.set(x, y, x + w, y + h); dst.set(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat())
             c.drawBitmap(back, src, dst, bmp)
@@ -97,10 +154,19 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
     private fun renderViewport(c: Canvas, v: SkinVp, draw: Boolean, clear: Boolean = true) {
         vp = v; refresh = draw; lineNo = 0; style = null; aaPending = false
         skin.images.forEach { it.display = -1 }
-        if (draw && clear && c !== backCanvas) clear(c, v.x, v.y, v.w, v.h, v.bg)
+        val a = adapt
+        if (a != null) { a.place(v, placed); a.grows(v).let { growX = it.first; growY = it.second } }
+        else { placed.set(v.x.toFloat(), v.y.toFloat(), (v.x + v.w).toFloat(), (v.y + v.h).toFloat()); growX = false; growY = false }
+        if (draw && clear && c !== backCanvas) {
+            if (a != null && !growX && !growY && hasBack) {
+                // a part carries the slice of the background picture that was behind it
+                orig.set(v.x, v.y, v.x + v.w, v.y + v.h); c.drawBitmap(back, orig, placed, bmp)
+            } else if (a != null) { c.save(); c.clipRect(placed); drawBack(c); c.restore() }
+            else clear(c, v.x, v.y, v.w, v.h, v.bg)
+        }
         c.save()
-        c.clipRect(v.x, v.y, v.x + v.w, v.y + v.h)
-        c.translate(v.x.toFloat(), v.y.toFloat())
+        c.clipRect(placed)
+        c.translate(placed.left, placed.top)
         for (n in v.node.lines) {
             segs.forEach { it.setLength(0) }
             seg = 0; noBreak = false; scroll = false
@@ -109,7 +175,7 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
             if (!noBreak) lineNo++
         }
         if (aaPending) drawAlbumArt(c, v)
-        for (img in skin.images) if (img.display >= 0 && img.display < img.subs) drawImage(c, v, img, img.display)
+        for (img in skin.images) if (img.display >= 0 && img.display < img.subs) drawImage(c, v, img, img.display, ix(img.x, img.bitmap.width), iy(img.y, img.subHeight))
         c.restore()
     }
 
@@ -225,9 +291,10 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
             "VI" -> { uiLabel = t.str(0); hasUiLabel = true }
             "dr" -> if (refresh) (t.data as? Rectangle)?.let { r ->
                 val c0 = r.c0 ?: v.fg; val c1 = r.c1 ?: c0
-                fill.shader = if (c0 != c1) LinearGradient(r.x.toFloat(), 0f, (r.x + r.w).toFloat(), 0f, c0, c1, Shader.TileMode.CLAMP) else null
+                val rx = ix(r.x, r.w).toFloat(); val ry = iy(r.y, r.h).toFloat()
+                fill.shader = if (c0 != c1) LinearGradient(rx, 0f, rx + r.w, 0f, c0, c1, Shader.TileMode.CLAMP) else null
                 fill.color = c0
-                c.drawRect(r.x.toFloat(), r.y.toFloat(), (r.x + r.w).toFloat(), (r.y + r.h).toFloat(), fill)
+                c.drawRect(rx, ry, rx + r.w, ry + r.h, fill)
                 fill.shader = null
             }
             "x" -> (t.data as? SkinImage)?.let { it.display = 0; it.vp = v }
@@ -459,28 +526,33 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
 
     // ---------- drawing ----------
 
+    /** Adaptive: where something at [x] (width [w]) inside the current viewport goes once the viewport grew */
+    private fun ix(x: Int, w: Int): Int { val a = adapt; val v = vp; if (a == null || v == null || !growX) return x; return (a.fx(v.x + x + w / 2f) - placed.left - w / 2f).roundToInt() }
+    private fun iy(y: Int, h: Int): Int { val a = adapt; val v = vp; if (a == null || v == null || !growY) return y; return (a.fy(v.y + y + h / 2f) - placed.top - h / 2f).roundToInt() }
+
     private fun font(v: SkinVp): SkinFont = skin.fonts[v.fontId] ?: theme.uiFont
 
     private fun writeLine(c: Canvas, v: SkinVp) {
         if (segs.all { it.isEmpty() } && style?.kind != "invert") return
         val f = font(v)
         val h = f.height
-        val y = (lineNo * h).toFloat()
-        if (y >= v.h) return
+        if (lineNo * h >= v.h) return
+        val y = iy(lineNo * h, h).toFloat()
+        val vw = placed.width()
         var color = v.fg
         when (style?.kind) {
-            "invert" -> { if (segs.all { it.isEmpty() }) return; fill.color = v.fg; c.drawRect(0f, y, v.w.toFloat(), y + h, fill); color = v.bg }
+            "invert" -> { if (segs.all { it.isEmpty() }) return; fill.color = v.fg; c.drawRect(0f, y, vw, y + h, fill); color = v.bg }
             "color" -> color = style!!.color
             "gradient" -> {
-                fill.shader = LinearGradient(0f, 0f, v.w.toFloat(), 0f, theme.selStart, theme.selEnd, Shader.TileMode.CLAMP)
-                c.drawRect(0f, y, v.w.toFloat(), y + h, fill); fill.shader = null
+                fill.shader = LinearGradient(0f, 0f, vw, 0f, theme.selStart, theme.selEnd, Shader.TileMode.CLAMP)
+                c.drawRect(0f, y, vw, y + h, fill); fill.shader = null
                 color = theme.selText
             }
         }
         val left = segs[0].toString(); val center = segs[1].toString(); val right = segs[2].toString()
         if (left.isNotEmpty()) {
             val w = f.width(left)
-            if (scroll && w > v.w) {
+            if (scroll && w > vw) {
                 // Rockbox scrolls lines that don't fit; loop the text with a gap
                 val gap = 40f
                 val off = ((now / 1000f) * 30f) % (w + gap)
@@ -489,8 +561,8 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
                 nextFrame = minOf(nextFrame, now + 33)
             } else f.draw(c, left, 0f, y, color)
         }
-        if (center.isNotEmpty()) f.draw(c, center, ((v.w - f.width(center)) / 2f).coerceAtLeast(0f), y, color)
-        if (right.isNotEmpty()) f.draw(c, right, v.w - f.width(right), y, color)
+        if (center.isNotEmpty()) f.draw(c, center, ((vw - f.width(center)) / 2f).coerceAtLeast(0f), y, color)
+        if (right.isNotEmpty()) f.draw(c, right, vw - f.width(right), y, color)
     }
 
     private fun drawImage(c: Canvas, v: SkinVp, img: SkinImage, sub: Int, x: Int = img.x, y: Int = img.y, w: Int = img.bitmap.width, h: Int = img.subHeight, sx: Int = 0, sy: Int = 0) {
@@ -509,10 +581,16 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
         val aa = skin.albumArt ?: return
         val b = st.art ?: return
         // album art is drawn from the full-size cover, not shrunk to the theme's pixels
-        val sc = minOf(aa.w / b.width.toFloat(), aa.h / b.height.toFloat())
+        // Adaptive: the art box moves with its place on screen and may grow, always square
+        val a = adapt
+        val k = a?.artScale ?: 1f
+        val bw = aa.w * k; val bh = aa.h * k
+        val bx = if (a == null) (aa.vp.x - v.x + aa.x).toFloat() else a.fx(aa.vp.x + aa.x + aa.w / 2f) - bw / 2 - placed.left
+        val by = if (a == null) (aa.vp.y - v.y + aa.y).toFloat() else a.fy(aa.vp.y + aa.y + aa.h / 2f) - bh / 2 - placed.top
+        val sc = minOf(bw / b.width, bh / b.height)
         val w = b.width * sc; val h = b.height * sc
-        val ox = (aa.vp.x - v.x) + aa.x + when (aa.ha) { 'l' -> 0f; 'r' -> aa.w - w; else -> (aa.w - w) / 2 }
-        val oy = (aa.vp.y - v.y) + aa.y + when (aa.va) { 't' -> 0f; 'b' -> aa.h - h; else -> (aa.h - h) / 2 }
+        val ox = bx + when (aa.ha) { 'l' -> 0f; 'r' -> bw - w; else -> (bw - w) / 2 }
+        val oy = by + when (aa.va) { 't' -> 0f; 'b' -> bh - h; else -> (bh - h) / 2 }
         dst.set(ox, oy, ox + w, oy + h)
         c.drawBitmap(b, null, dst, art)
     }
@@ -520,7 +598,8 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
     private fun drawBar(c: Canvas, v: SkinVp, b: Bar) {
         val f = font(v)
         val h = if (b.h < 0) f.height else b.h
-        val y = if (b.y < 0) lineNo * f.height + maxOf(0, (f.height - h) / 2) else b.y
+        val y = iy(if (b.y < 0) lineNo * f.height + maxOf(0, (f.height - h) / 2) else b.y, h)
+        val bx = ix(b.x, b.w)
         val frac = when (b.kind) {
             "pb" -> if (st.lengthMs > 0) st.elapsedMs / st.lengthMs.toFloat() else 0f
             "pv" -> st.volume / maxOf(1, st.volumeMax).toFloat()
@@ -528,7 +607,7 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
             "pP", "pX" -> if (st.playlistSize > 0) st.playlistPos / st.playlistSize.toFloat() else 0f
             else -> 0f
         }.coerceIn(0f, 1f)
-        b.backdrop?.let { drawImage(c, v, it, 0, b.x, y, minOf(b.w, it.bitmap.width), minOf(h, it.subHeight)) }
+        b.backdrop?.let { drawImage(c, v, it, 0, bx, y, minOf(b.w, it.bitmap.width), minOf(h, it.subHeight)) }
         var width = b.w; var height = h
         val sl = b.slider
         if (sl != null) { if (b.horizontal) width -= sl.bitmap.width else height -= sl.subHeight }
@@ -539,35 +618,35 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
                     val size = (width * frac).toInt().coerceIn(0, minOf(width, img.bitmap.width))
                     if (size > 0) {
                         val sx = if (b.invert) img.bitmap.width - size else 0
-                        drawImage(c, v, img, 0, if (b.invert) b.x + width - size else b.x, y, size, minOf(height, img.subHeight), sx)
+                        drawImage(c, v, img, 0, if (b.invert) bx + width - size else bx, y, size, minOf(height, img.subHeight), sx)
                     }
                 } else {
                     val size = (height * frac).toInt().coerceIn(0, minOf(height, img.subHeight))
-                    if (size > 0) drawImage(c, v, img, 0, b.x, y + height - size, minOf(width, img.bitmap.width), size, 0, img.subHeight - size)
+                    if (size > 0) drawImage(c, v, img, 0, bx, y + height - size, minOf(width, img.bitmap.width), size, 0, img.subHeight - size)
                 }
             } else {
                 fill.color = v.fg
                 if (!b.noborder) {
                     fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
-                    c.drawRect(b.x + 0.5f, y + 0.5f, b.x + width - 0.5f, y + height - 0.5f, fill)
+                    c.drawRect(bx + 0.5f, y + 0.5f, bx + width - 0.5f, y + height - 0.5f, fill)
                     fill.style = Paint.Style.FILL
                 }
                 if (!b.nofill) {
                     val inset = if (b.noborder) 0 else 1
                     if (b.horizontal) {
                         val iw = ((width - 2 * inset) * frac)
-                        val x0 = if (b.invert) b.x + width - inset - iw else (b.x + inset).toFloat()
+                        val x0 = if (b.invert) bx + width - inset - iw else (bx + inset).toFloat()
                         c.drawRect(x0, (y + inset).toFloat(), x0 + iw, (y + height - inset).toFloat(), fill)
                     } else {
                         val ih = ((height - 2 * inset) * frac)
-                        c.drawRect((b.x + inset).toFloat(), y + height - inset - ih, (b.x + width - inset).toFloat(), (y + height - inset).toFloat(), fill)
+                        c.drawRect((bx + inset).toFloat(), y + height - inset - ih, (bx + width - inset).toFloat(), (y + height - inset).toFloat(), fill)
                     }
                 }
             }
         }
         if (sl != null) {
-            if (b.horizontal) drawImage(c, v, sl, 0, b.x + (width * frac).toInt(), y)
-            else drawImage(c, v, sl, 0, b.x, y + (height * (1 - frac)).toInt())
+            if (b.horizontal) drawImage(c, v, sl, 0, bx + (width * frac).toInt(), y)
+            else drawImage(c, v, sl, 0, bx, y + (height * (1 - frac)).toInt())
         }
     }
 

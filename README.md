@@ -67,16 +67,18 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   status bar, menu and Now Playing skins, pictures and bitmap fonts, and keeps its own
   animations. Get Styles lists about 620 iPod Video themes from
   [themes.rockbox.org](https://themes.rockbox.org), most popular first or by year (each year's
-  top 30), with previews; pick one to install it. Hold select on a style for **Fit**: Original
-  draws the theme exactly as made (scaled, with bands on screens of another shape); Fill Screen
-  keeps everything the theme draws but makes it as tall as your screen, adding the room in a few
-  quiet rows of its background (menus get more rows, Now Playing spreads out); Fill Screen (Repeat)
-  does the same by repeating a quiet strip of the theme instead of stretching a row, which suits
-  textured and dithered backgrounds; KeyPod
-  Layout keeps KeyPod's own layout for your screen and camera cutout and dresses it in the
-  theme's colours, font, selection bar, background picture, battery and play icons and bar
-  pictures. The site has lost its theme files, so KeyPod fetches them from the Internet
-  Archive's copy. Import .zip, or opening a theme zip with KeyPod, installs any other theme. Themes that need the Rockbox font pack offer to download it.
+  top 30), with previews; pick one to install it. Hold select on a style for **Fit**:
+  - **Adaptive** (the default) places the theme's own parts for your screen's shape, tall or
+    wide: parts at the top stay at the top, parts at the bottom go to the bottom, the ones between
+    keep their relative place, and the menu area grows. Icons and text keep their pixel size; each
+    part carries the bit of background picture behind it, and the picture itself is mirrored past
+    its edges or stretched (your choice).
+  - **Original** draws the theme exactly as made, scaled, with bands on screens of another shape.
+  - **Fill Screen** keeps the theme's frames but makes them as tall as the screen at a quiet row
+    in its top, middle and bottom thirds; each third can Stretch, Repeat, use the Background
+    Colour or stay Off.
+  - **KeyPod Layout** keeps KeyPod's own layout and dresses it in the theme's colours, font,
+    selection bar, background picture, battery and play icons and bar pictures.
 - **Clicker**: the wheel tick sound, switchable in Settings.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
   Settings → Controls → Learn Keys lets you press each button once to teach it any layout.

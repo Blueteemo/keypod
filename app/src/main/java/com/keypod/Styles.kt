@@ -42,9 +42,19 @@ class Styles(private val ctx: Context) {
     private fun cfgs(pack: File) = pack.walkTopDown().maxDepth(4)
         .filter { it.isFile && it.extension.equals("cfg", true) && it.parentFile?.name.equals("themes", true) }.toList()
 
-    /** How a style meets the screen: ORIGINAL (the default), FILL (its frames made taller) or LAYOUT (KeyPod's layout in its parts) */
-    fun fit(id: String): String = prefs.getString("fitmode:$id", null) ?: if (prefs.getBoolean("fit:$id", false)) LAYOUT else ORIGINAL
+    /** How a style meets the screen: ORIGINAL, ADAPTIVE (the default: its parts placed for the screen), FILL (its frames made taller) or LAYOUT (KeyPod's layout in its parts) */
+    fun fit(id: String): String = prefs.getString("fitmode:$id", null)?.let { if (it == FILL_REPEAT) FILL else it } ?: if (prefs.getBoolean("fit:$id", false)) LAYOUT else ADAPTIVE
     fun setFit(id: String, v: String) = prefs.edit().putString("fitmode:$id", v).apply()
+
+    /** Fill Screen: how the top, middle and bottom thirds grow; the old Repeat mode becomes Repeat everywhere */
+    fun fillModes(id: String): Array<String> = Array(3) { i ->
+        prefs.getString("fill$i:$id", null) ?: if (prefs.getString("fitmode:$id", null) == FILL_REPEAT) REPEAT else STRETCH
+    }
+    fun setFillMode(id: String, section: Int, v: String) = prefs.edit().putString("fill$section:$id", v).apply()
+
+    /** Adaptive's background picture: MIRROR (default) or STRETCH */
+    fun background(id: String): String = prefs.getString("back:$id", null) ?: MIRROR
+    fun setBackground(id: String, v: String) = prefs.edit().putString("back:$id", v).apply()
 
     fun find(id: String?) = id?.let { i -> installed().firstOrNull { it.id == i } }
 
@@ -151,8 +161,16 @@ class Styles(private val ctx: Context) {
 
     companion object {
         const val ORIGINAL = "Original"
+        const val ADAPTIVE = "Adaptive"
+        const val MIRROR = "Mirror"
         const val FILL = "Fill Screen"
+        /** 0.8.0's mode, read as Fill Screen with Repeat in all thirds */
         const val FILL_REPEAT = "Fill Screen (Repeat)"
+        const val STRETCH = "Stretch"
+        const val REPEAT = "Repeat"
+        const val COLOUR = "Background Colour"
+        const val OFF = "Off"
+        val SECTIONS = listOf("Top", "Middle", "Bottom")
         const val LAYOUT = "KeyPod Layout"
         const val AGENT = "KeyPod/${BuildConfig.VERSION_NAME} (Android; Rockbox themes)"
         const val SITE = "https://themes.rockbox.org"
