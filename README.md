@@ -49,6 +49,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Artist and Most Popular into one list, e.g.
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
   Music Videos.
+- **Years** (Search / Discover → Filters → Years): pick where it starts and where it ends, e.g.
+  50s–70s or 90s–2000s (or just one decade). Show Results then mixes every decade in the range,
+  and typed searches only give songs released in those years (dated by Apple's music catalog,
+  most popular first, played from YouTube; songs on your phone by their year tag).
 - **Songs** has Search Songs… at the top.
 - **The rest of the iPod library**: Genres, Composers, Compilations, Recently Added (30 days) and
   Smart Playlists (Never Played, Liked Not Played Lately, Most Played, and a list per decade),

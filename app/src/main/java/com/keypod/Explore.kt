@@ -1,5 +1,7 @@
 package com.keypod
 
+import kotlinx.coroutines.async
+
 /** Every genre KeyPod offers for search and radio: the big families first, then the styles people search for. */
 val GENRES = listOf(
     "Pop", "Rock", "Hip-Hop", "Rap", "R&B", "Soul", "Funk", "Disco", "Electronic", "Dance", "House", "Techno",
@@ -22,6 +24,8 @@ enum class Kind(val label: String) { SONGS("Songs"), ALBUMS("Albums"), PLAYLISTS
 data class Filters(
     val genre: String? = null,
     val decade: String? = null,
+    /** last decade of a range ("1950s" to "1970s"); null for one decade */
+    val decadeTo: String? = null,
     val artist: String? = null,
     val popular: Boolean = true,
     val kind: Kind = Kind.SONGS,
@@ -29,7 +33,15 @@ data class Filters(
     val empty get() = genre == null && decade == null && artist == null
 
     /** One-line summary for the menu, like "90s Rock, most popular songs". */
-    val label get() = listOfNotNull(artist, decade?.let(::shortDecade), genre).joinToString(" ").ifBlank { "All" } +
+    /** every decade asked for, oldest first; empty for any time */
+    val decades get() = decade?.let { from -> DECADES.filter { it >= from && it <= (decadeTo ?: from) } }.orEmpty()
+
+    val scope get() = decade?.let { shortDecade(it) + (decadeTo?.takeIf { it != decade }?.let { "\u2013" + shortDecade(it) } ?: "") }
+
+    /** release years the scope covers, for songs on the phone */
+    fun years() = decades.takeIf { it.isNotEmpty() }?.let { it.first().take(4).toInt()..(it.last().take(4).toInt() + 9) }
+
+    val label get() = listOfNotNull(artist, scope, genre).joinToString(" ").ifBlank { "All" } +
         (if (popular) ", most popular " else ", ") + kind.label.lowercase()
 }
 
@@ -40,8 +52,8 @@ fun shortDecade(d: String) = if (d < "2000s") d.drop(2) else d
  * The YouTube Music search that the filters stand for. YouTube has no decade or genre filter,
  * so they become words: "best 90s rock hits", "daft punk 2000s music video".
  */
-fun mixQuery(f: Filters): String {
-    val core = listOfNotNull(f.artist, f.decade?.let(::shortDecade), f.genre?.lowercase()).joinToString(" ")
+fun mixQuery(f: Filters, decade: String? = f.decade): String {
+    val core = listOfNotNull(f.artist, decade?.let(::shortDecade), f.genre?.lowercase()).joinToString(" ")
     val words = ArrayList<String>()
     if (f.popular && f.artist == null && core.isNotBlank()) words += "best"
     words += core.ifBlank { if (f.popular) "top" else "new" }
@@ -52,4 +64,37 @@ fun mixQuery(f: Filters): String {
         Kind.VIDEOS -> words += "music video"
     }
     return words.joinToString(" ").replace(Regex("\\s+"), " ").trim()
+}
+
+/** One search per decade of the range, taken in turns, so 50s–70s isn't all 70s. */
+suspend fun <T> perDecade(f: Filters, key: (T) -> String, search: suspend (String?) -> List<T>): List<T> = kotlinx.coroutines.coroutineScope {
+    val ds = f.decades.ifEmpty { listOf(null) }
+    val lists = ds.map { d -> async { runCatching { search(d) }.getOrDefault(emptyList()) } }.map { it.await() }
+    interleave(lists).distinctBy(key)
+}
+
+fun <T> interleave(lists: List<List<T>>): List<T> = buildList { for (i in 0 until (lists.maxOfOrNull { it.size } ?: 0)) lists.forEach { l -> l.getOrNull(i)?.let(::add) } }
+
+/** A song Apple's catalog dates: [year] is its release year. */
+data class Dated(val title: String, val artist: String, val year: Int, val durationMs: Long)
+
+/**
+ * YouTube can't search by year, so a Years-scoped search asks Apple's catalog (which knows each
+ * song's release year and sorts by popularity) and keeps the songs released in [years].
+ */
+suspend fun datedSongs(q: String, years: IntRange): List<Dated> = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    val country = java.util.Locale.getDefault().country.lowercase().ifBlank { "us" }
+    val url = "https://itunes.apple.com/search?entity=song&limit=200&country=$country&term=" + java.net.URLEncoder.encode(q, "UTF-8")
+    val body = com.ctify.player.net.NetworkGate.client.newCall(com.ctify.player.net.NetworkGate.request(url, com.ctify.player.net.Feature.YOUTUBE).build()).execute().use { r ->
+        if (!r.isSuccessful) error("Search answered ${r.code}") else r.body!!.string()
+    }
+    parseDated(body).filter { it.year in years }
+}
+
+fun parseDated(json: String): List<Dated> {
+    val a = org.json.JSONObject(json).optJSONArray("results") ?: return emptyList()
+    return (0 until a.length()).map { a.getJSONObject(it) }.mapNotNull { o ->
+        val year = o.optString("releaseDate").take(4).toIntOrNull() ?: return@mapNotNull null
+        Dated(o.optString("trackName").ifBlank { return@mapNotNull null }, o.optString("artistName"), year, o.optLong("trackTimeMillis"))
+    }.distinctBy { (it.artist + "|" + it.title.substringBefore(" (")).lowercase() }
 }

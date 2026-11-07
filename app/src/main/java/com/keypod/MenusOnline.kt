@@ -137,13 +137,13 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
         Item(label, arrow, sub = sub, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt, onSelect = go)
     val group = if (!filtersOpen) emptyList() else listOf(
         row("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
-        row("Decade: " + (f.decade ?: "Any")) { pod.push(pick("Decade", DECADES.reversed()) { filters = filters.copy(decade = it) }) },
+        row("Years: " + (f.scope ?: "Any")) { pod.push(decadePick()) },
         row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
         row("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
         row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
     ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
     listOf(
-        Item("Search\u2026", preview = Preview.SEARCH) { pod.push(search()) },
+        Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" }, preview = Preview.SEARCH) { pod.push(search()) },
         Item("Filters", arrow = false, sub = f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
     ) + group + Item("Show Results") { pod.push(results(filters)) } + discoverRows()
 }
@@ -174,13 +174,28 @@ internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 internal fun Menus.results(f: Filters): ListScreen = menu(f.label.replaceFirstChar { it.uppercase() }, "Nothing found") {
-    val q = mixQuery(f)
     when (f.kind) {
-        Kind.SONGS -> ytRows(YouTubeSource.search(q))
-        Kind.ALBUMS -> YouTubeSource.searchAlbums(q).map { r -> albumItem(r, r.subtitle) }
-        Kind.PLAYLISTS -> Videos.playlists(q).map { p -> playlistItem(p) }
-        Kind.VIDEOS -> videoRows(Videos.musicVideos(q))
+        Kind.SONGS -> ytRows(perDecade(f, { it.videoId }) { d -> YouTubeSource.search(mixQuery(f, d)) })
+        Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YouTubeSource.searchAlbums(mixQuery(f, d)) }.map { r -> albumItem(r, r.subtitle) }
+        Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> Videos.playlists(mixQuery(f, d)) }.map { p -> playlistItem(p) }
+        Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> Videos.musicVideos(mixQuery(f, d)) })
     }
+}
+
+/** Decade: pick where it starts, then where it ends (the same one for just that decade). */
+internal fun Menus.decadePick(): ListScreen = menu("From") {
+    listOf(Item("Any Time", arrow = false) { filters = filters.copy(decade = null, decadeTo = null); pod.back() }) +
+        DECADES.map { from ->
+            Item(shortDecade(from)) {
+                pod.push(menu("${shortDecade(from)} to") {
+                    DECADES.filter { it >= from }.map { to ->
+                        Item(if (to == from) "Just the ${shortDecade(from)}" else "${shortDecade(from)}\u2013${shortDecade(to)}", arrow = false) {
+                            filters = filters.copy(decade = from, decadeTo = to.takeIf { it != from }); pod.back(); pod.back()
+                        }
+                    }
+                })
+            }
+        }
 }
 
 // ---------- music videos ----------
@@ -220,18 +235,30 @@ internal fun Menus.savedVideos(): ListScreen = menu("Music Videos", "No saved vi
 }
 
 internal suspend fun Menus.searchRows(q: String): List<Item> {
-    val local = repo.tracks.value.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.take(25)
+    // the Years filter also limits typed searches: songs on the phone by their year tag, online songs one search per decade
+    val f = filters.takeIf { it.decade != null }
+    val years = f?.years()
+    val info = if (years != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Library.info(a) } else emptyMap()
+    val local = repo.tracks.value.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }
+        .filter { years == null || info[it.id]?.year?.let { y -> y in years } == true }.take(25)
     return coroutineScope {
-        val songs = async { runCatching { YouTubeSource.search(q) } }
+        val songs = async {
+            runCatching {
+                if (years == null) YouTubeSource.search(q)
+                // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
+                else datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId }
+            }
+        }
         val albums = async { runCatching { YouTubeSource.searchAlbums(q) } }
         val artists = async { runCatching { com.ctify.player.youtube.YtBrowse.searchArtists(q) }.getOrDefault(emptyList()) }
         val s = songs.await(); val al = albums.await()
-        trackRows(local, artist = true) +
+        // with a Years scope the songs are what was asked for, so they come first
+        (if (f != null) listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false) {}) + trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) else trackRows(local, artist = true)) +
             artists.await().take(3).map { r -> Item(r.name, sub = "Artist \u00b7 ${r.subtitle}", cover = r.thumbnail, onLong = {
                 pod.push(actions(r.name, { com.ctify.player.youtube.YtBrowse.artist(r).topSongs?.let { id -> YouTubeSource.playlistSongs(id).map { it.toTrack() } }.orEmpty() }))
             }) { pod.push(artistPage(r)) } } +
             al.getOrDefault(emptyList()).take(8).map { r -> albumItem(r, "Album \u00b7 ${r.subtitle}") } +
-            ytRows(s.getOrDefault(emptyList())) +
+            (if (f == null) ytRows(s.getOrDefault(emptyList())) else emptyList()) +
             listOf(Item("Music Videos for \u201C$q\u201D") { pod.push(menu("Music Videos", "No videos found") { videoRows(Videos.musicVideos(q)) }) }) +
             // the rest of KeyPod, one row each so a song search stays quick
             listOf(
