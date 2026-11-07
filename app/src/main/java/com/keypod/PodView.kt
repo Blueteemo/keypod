@@ -111,6 +111,8 @@ class PodView(val app: MainActivity) : View(app) {
         set(v) { field = v; splitAt.clear(); invalidate() }
     /** theme pixels added to the theme's height to fill a taller screen */
     private var gap = 0
+    /** of [gap], what goes above the theme's top row so its status bar reaches up around the camera */
+    private var topPad = 0
     /** the rows of the last frame that were stretched (and how far), empty = none */
     private var lastSplit = IntArray(0)
     private val splitAt = HashMap<Any, IntArray>()
@@ -120,11 +122,11 @@ class PodView(val app: MainActivity) : View(app) {
 
     /** where theme row [y] lands after the stretch */
     private fun stretched(y: Int): Int {
-        var d = 0
+        var d = topPad
         lastSplit.forEachIndexed { i, r -> if (y > r) d += share(i) }
         return y + d
     }
-    private fun share(i: Int) = gap / lastSplit.size + if (i < gap % lastSplit.size) 1 else 0
+    private fun share(i: Int) = (gap - topPad) / lastSplit.size + if (i < (gap - topPad) % lastSplit.size) 1 else 0
 
     /**
      * Draws a theme frame through an offscreen copy at screen resolution, then puts it on screen
@@ -145,6 +147,8 @@ class PodView(val app: MainActivity) : View(app) {
         lastSplit = rows
         val w = t.lcdW.toFloat()
         var srcY = 0; var dstY = 0f
+        // the top row grows up under the camera, so the bar's colours fill the cutout area
+        if (topPad > 0) { srcR.set(0, 0, bw, 1); dstR.set(0f, 0f, w, topPad.toFloat()); c.drawBitmap(b, srcR, dstR, sysPaint); dstY = topPad.toFloat() }
         rows.forEachIndexed { i, r ->
             val py = (r * ts).toInt().coerceIn(0, bh - 1)
             srcR.set(0, srcY, bw, py); dstR.set(0f, dstY, w, dstY + (py - srcY) / ts); c.drawBitmap(b, srcR, dstR, sysPaint)
@@ -988,8 +992,14 @@ class PodView(val app: MainActivity) : View(app) {
         ts = minOf(width / t.lcdW.toFloat(), (height - top0) / t.lcdH.toFloat())
         // Fill Screen: as wide as the screen, the leftover height added inside the theme's frames
         // shortcut: only taller screens gain room; a screen wider than the theme still gets side bands
-        gap = if (fillScreen) maxOf(0, ((height - top0) / (width / t.lcdW.toFloat()) - t.lcdH).toInt()) else 0
-        if (gap > 0) ts = width / t.lcdW.toFloat()
+        gap = if (fillScreen) maxOf(0, (height / (width / t.lcdW.toFloat()) - t.lcdH).toInt()) else 0
+        topPad = 0
+        if (gap > 0) {
+            ts = width / t.lcdW.toFloat()
+            // fill from the very top: the bar stretches around the camera instead of leaving a band
+            topPad = minOf(gap, kotlin.math.ceil(top0 / ts).toInt())
+            top0 = 0f
+        }
         tx = (width - t.lcdW * ts) / 2
         ty = top0 + (height - top0 - (t.lcdH + gap) * ts) / 2
         fill.shader = null; fill.color = t.bg
@@ -1024,7 +1034,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun drawWps(c: Canvas, t: Theme, wps: SkinRenderer, clock: Long) =
-        split(c, t, "wps", t.wps) { fc -> wps.render(fc, skinState, clock); 1 until t.lcdH - 1 }
+        split(c, t, "wps", t.wps) { fc -> wps.render(fc, skinState, clock); t.lcdH / 6 until t.lcdH - 1 } // not in the status bar, so it lines up with the menus' bar
 
     /** The status-bar skin with the menu (or any other screen) in its UI viewport. */
     private fun drawMenus(c: Canvas, t: Theme, scr: Screen, sl: Slide?, p: Float, clock: Long) {
