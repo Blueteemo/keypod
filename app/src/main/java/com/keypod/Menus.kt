@@ -493,7 +493,12 @@ class Menus(private val a: MainActivity) {
 
     private fun styleActions(s: Style): ListScreen = menu(s.name) {
         listOf(Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() }) +
-            fitItems(s, player = false) + fitItems(s, player = true) +
+            fitItems(s, player = false) +
+            Item("Player Options") {
+                // the preview needs the style on screen
+                if (a.styles.current != s.id) a.applyStyle(s.id)
+                pod.push(PlayerOptions { fitItems(s, player = true) { a.applyStyle(s.id) } })
+            } +
             Item("Delete", arrow = false) {
                 val wasCurrent = a.styles.current == s.id
                 a.styles.delete(s)
@@ -503,12 +508,12 @@ class Menus(private val a: MainActivity) {
     }
 
     /** Menus Fit / Player Fit and the settings of the chosen mode, each row cycling its choices. */
-    private fun fitItems(s: Style, player: Boolean): List<Item> {
+    private fun fitItems(s: Style, player: Boolean, onChange: (() -> Unit)? = null): List<Item> {
         val st = a.styles
         val k = if (player) "p" else ""
         val mode = if (player) st.playerFit(s.id) else st.fit(s.id)
         val modes = (if (player) listOf(Styles.SAME) else emptyList()) + listOf(Styles.ADAPTIVE, Styles.FILL, Styles.LAYOUT, Styles.ORIGINAL)
-        fun changed() { if (st.current == s.id) a.applyStyle(s.id); refresh() }
+        fun changed() { if (onChange != null) onChange() else { if (st.current == s.id) a.applyStyle(s.id); refresh() } }
         val head = Item((if (player) "Player Fit: " else "Menus Fit: ") + mode, arrow = false) {
             val next = modes[(modes.indexOf(mode) + 1) % modes.size]
             if (player) st.setPlayerFit(s.id, next) else st.setFit(s.id, next)

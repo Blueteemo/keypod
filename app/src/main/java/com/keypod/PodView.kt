@@ -354,6 +354,15 @@ class PodView(val app: MainActivity) : View(app) {
                 Act.NEXT -> PlayerHub.next()
                 Act.PREV -> PlayerHub.previous()
             }
+            is PlayerOptions -> when (a) {
+                Act.UP -> { t.sel = (t.sel - 1).coerceAtLeast(0); app.tick() }
+                Act.DOWN -> { t.sel = (t.sel + 1).coerceAtMost(t.rows().size - 1); app.tick() }
+                Act.SELECT, Act.RIGHT -> t.rows().getOrNull(t.sel)?.onSelect?.invoke()
+                Act.BACK, Act.LEFT -> back()
+                Act.PLAY -> PlayerHub.togglePlay()
+                Act.NEXT -> PlayerHub.next()
+                Act.PREV -> PlayerHub.previous()
+            }
             is NowPlaying -> when (a) {
                 Act.UP, Act.DOWN -> wheelNow(t, if (a == Act.DOWN) 1 else -1)
                 Act.SELECT -> { t.mode = NowMode.entries[(t.mode.ordinal + 1) % NowMode.entries.size]; t.lyricTop = 0; app.tick() }
@@ -564,7 +573,7 @@ class PodView(val app: MainActivity) : View(app) {
     private fun listW() = if (lw >= lh * 1.2f) lw / 2 else lw * 0.55f
 
     override fun onDraw(c: Canvas) {
-        theme?.let { if (look == null || fitNow().mode != Styles.LAYOUT) return drawThemed(c, it) }
+        theme?.let { if (look == null || fitNow().mode != Styles.LAYOUT) { drawThemed(c, it); drawOptions(c); return } }
         c.save()
         c.scale(s, s)
         busy = false
@@ -584,6 +593,7 @@ class PodView(val app: MainActivity) : View(app) {
         drawTitle(c)
         flashMsg?.let { if (uptime() < flashUntil) drawFlash(c, it) else flashMsg = null }
         c.restore()
+        drawOptions(c)
         val t = top
         when {
             busy || t is Custom && t.animating -> postInvalidateOnAnimation()
@@ -1397,6 +1407,26 @@ class PodView(val app: MainActivity) : View(app) {
         } else if (scr is Custom) act(Act.SELECT)
     }
 
+
+    /** Player Options: a compact panel of the player's settings at the bottom, over the live player. */
+    private fun drawOptions(c: Canvas) {
+        val o = top as? PlayerOptions ?: return
+        val rows = o.rows()
+        o.sel = o.sel.coerceIn(0, maxOf(0, rows.size - 1))
+        c.save(); c.scale(s, s)
+        val rh = 15f
+        val h = rows.size * rh + 8f
+        val y0 = lh - h
+        fill.shader = null; fill.color = 0xD0101418.toInt()
+        c.drawRect(0f, y0, lw, lh, fill)
+        rows.forEachIndexed { i, it ->
+            val y = y0 + 4f + i * rh
+            if (i == o.sel) { fill.color = 0xFF2A7BD8.toInt(); c.drawRect(0f, y, lw, y + rh, fill) }
+            small.color = 0xFFFFFFFF.toInt()
+            c.drawText(k.ellipsize((if (it.child) "    " else "") + it.label, small, lw - 12f), 6f, y + rh - 4f, small)
+        }
+        c.restore()
+    }
 
     private fun drawFlash(c: Canvas, msg: String) {
         val w = minOf(lw - 20f, text.measureText(msg) + 24f)

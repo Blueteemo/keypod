@@ -69,11 +69,16 @@ fun ease(p: Float): Float { val q = 1f - p.coerceIn(0f, 1f); return 1f - q * q *
 /** What the wheel does on Now Playing; select cycles them like the iPod. */
 enum class NowMode { VOLUME, SCRUB, LYRICS }
 
-class NowPlaying : Screen("Now Playing") {
+open class NowPlaying : Screen("Now Playing") {
     var mode = NowMode.VOLUME
     var lyricTop = 0
     /** first drawn, for the cover swinging into place */
     var shownAt = 0L
+}
+
+/** Settings → Styles → Player Options: Now Playing as the style draws it, its settings over it, changed live. */
+class PlayerOptions(val rows: () -> List<Item>) : NowPlaying() {
+    var sel = 0
 }
 
 class KeyTest : Screen("Key Test") { val log = ArrayList<String>() }
