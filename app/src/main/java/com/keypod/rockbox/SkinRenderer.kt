@@ -88,10 +88,16 @@ class SkinRenderer(private val theme: Theme, private val skin: Skin) {
         } else { fill.shader = null; fill.color = bg; c.drawRect(x.toFloat(), y.toFloat(), (x + w).toFloat(), (y + h).toFloat(), fill) }
     }
 
-    private fun renderViewport(c: Canvas, v: SkinVp, draw: Boolean) {
+    /** One viewport on its own, over whatever is already drawn (KeyPod Layout's icons). */
+    fun renderOne(c: Canvas, v: SkinVp, state: SkinState, clock: Long) {
+        st = state; now = clock; nextFrame = clock + 1000
+        renderViewport(c, v, true, clear = false)
+    }
+
+    private fun renderViewport(c: Canvas, v: SkinVp, draw: Boolean, clear: Boolean = true) {
         vp = v; refresh = draw; lineNo = 0; style = null; aaPending = false
         skin.images.forEach { it.display = -1 }
-        if (draw && c !== backCanvas) clear(c, v.x, v.y, v.w, v.h, v.bg)
+        if (draw && clear && c !== backCanvas) clear(c, v.x, v.y, v.w, v.h, v.bg)
         c.save()
         c.clipRect(v.x, v.y, v.x + v.w, v.y + v.h)
         c.translate(v.x.toFloat(), v.y.toFloat())

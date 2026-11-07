@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // shortcut: 34 keeps KEYCODE_BACK delivery (36 forces predictive back), raise with an OnBackInvokedCallback
         targetSdk = 34
-        versionCode = 10
-        versionName = "0.5.1"
+        versionCode = 11
+        versionName = "0.6.0"
         // ctify's Last.fm features stay off without a key
         buildConfigField("String", "LASTFM_API_KEY", "\"\"")
     }

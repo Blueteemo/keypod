@@ -15,7 +15,7 @@ import java.util.zip.ZipInputStream
 /** One theme on themes.rockbox.org. */
 data class SiteTheme(
     val id: Int, val name: String, val author: String, val downloads: Int, val size: String, val description: String,
-    val current: Boolean, val image: String? = null, val archive: String? = null,
+    val current: Boolean, val image: String? = null, val archive: String? = null, val year: Int = 0,
 )
 
 /** An installed style: a .cfg inside an unpacked theme zip. */
@@ -41,6 +41,10 @@ class Styles(private val ctx: Context) {
 
     private fun cfgs(pack: File) = pack.walkTopDown().maxDepth(4)
         .filter { it.isFile && it.extension.equals("cfg", true) && it.parentFile?.name.equals("themes", true) }.toList()
+
+    /** Fit: KeyPod Layout (true) or Original (false, the default) */
+    fun adapted(id: String) = prefs.getBoolean("fit:$id", false)
+    fun setAdapted(id: String, v: Boolean) = prefs.edit().putBoolean("fit:$id", v).apply()
 
     fun find(id: String?) = id?.let { i -> installed().firstOrNull { it.id == i } }
 
@@ -174,6 +178,7 @@ class Styles(private val ctx: Context) {
                     size = kv["size"]?.toLongOrNull()?.let { if (it > 1_000_000) "%.1f MB".format(it / 1e6) else "${it / 1000} kB" }.orEmpty(),
                     description = clean(kv["about"].orEmpty()), current = !kv["pass_current"].isNullOrBlank(),
                     image = kv["image"]?.takeIf { it.isNotBlank() }?.let { SITE + it },
+                    year = kv["version"]?.take(4)?.toIntOrNull() ?: 0,
                 )
             }
             for (raw in ini.lineSequence()) {

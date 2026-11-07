@@ -494,6 +494,11 @@ class Menus(private val a: MainActivity) {
     private fun styleActions(s: Style): ListScreen = menu(s.name) {
         listOf(
             Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
+            Item("Fit: " + if (a.styles.adapted(s.id)) "KeyPod Layout" else "Original", arrow = false) {
+                a.styles.setAdapted(s.id, !a.styles.adapted(s.id))
+                if (a.styles.current == s.id) a.applyStyle(s.id)
+                refresh()
+            },
             Item("Delete", arrow = false) {
                 val wasCurrent = a.styles.current == s.id
                 a.styles.delete(s)
@@ -504,8 +509,17 @@ class Menus(private val a: MainActivity) {
     }
 
     /** Themes for the iPod Video screen from themes.rockbox.org, most downloaded first. */
+    /** Most Popular, then one list per year with that year's 30 most downloaded themes. */
     private fun getStyles(): ListScreen = menu("Get Styles", "No themes found") {
-        a.styles.siteThemes().map { t ->
+        val all = a.styles.siteThemes()
+        listOf(Item("Most Popular", sub = "${all.size} themes") { pod.push(themeList("Most Popular", all)) }) +
+            all.filter { it.year > 0 }.groupBy { it.year }.toSortedMap(compareByDescending { it }).map { (y, ts) ->
+                Item("$y", sub = "${minOf(30, ts.size)} themes") { pod.push(themeList("$y", ts.take(30))) }
+            }
+    }
+
+    private fun themeList(title: String, themes: List<SiteTheme>): ListScreen = menu(title, "No themes found") {
+        themes.map { t ->
             Item(t.name, sub = "${t.author.ifBlank { "unknown" }}" + (if (t.downloads > 0) " \u00B7 ${t.downloads} downloads" else ""),
                 cover = t.image, onLong = { pod.push(themeInfo(t)) }) { installTheme(t) }
         }

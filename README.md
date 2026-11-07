@@ -66,8 +66,12 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **Rockbox themes** (Settings → Styles): use themes made for Rockbox iPods. KeyPod reads their
   status bar, menu and Now Playing skins, pictures and bitmap fonts, and keeps its own
   animations. Get Styles lists about 620 iPod Video themes from
-  [themes.rockbox.org](https://themes.rockbox.org) by popularity, with previews; pick one to
-  install it. The site has lost its theme files, so KeyPod fetches them from the Internet
+  [themes.rockbox.org](https://themes.rockbox.org), most popular first or by year (each year's
+  top 30), with previews; pick one to install it. Hold select on a style for **Fit**: Original
+  draws the theme exactly as made (scaled, with bands on screens of another shape); KeyPod
+  Layout keeps KeyPod's own layout for your screen and camera cutout and dresses it in the
+  theme's colours, font, selection bar, background picture, battery and play icons and bar
+  pictures. The site has lost its theme files, so KeyPod fetches them from the Internet
   Archive's copy. Import .zip, or opening a theme zip with KeyPod, installs any other theme. Themes that need the Rockbox font pack offer to download it.
 - **Clicker**: the wheel tick sound, switchable in Settings.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and

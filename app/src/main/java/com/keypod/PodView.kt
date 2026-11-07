@@ -22,6 +22,7 @@ import com.ctify.player.lyrics.LyricsRepository
 import com.ctify.player.player.NowState
 import com.ctify.player.player.PlayerHub
 import android.graphics.Color
+import com.keypod.rockbox.Look
 import com.keypod.rockbox.SkinFont
 import com.keypod.rockbox.SkinRenderer
 import com.keypod.rockbox.SkinState
@@ -90,6 +91,9 @@ class PodView(val app: MainActivity) : View(app) {
             wpsR = v?.wps?.let { SkinRenderer(v, it) }
             invalidate()
         }
+    /** Fit: KeyPod Layout — KeyPod's own layout dressed in the theme's parts */
+    var look: Look? = null
+        set(v) { field = v; invalidate() }
     private var sbsR: SkinRenderer? = null
     private var wpsR: SkinRenderer? = null
     private val skinState = SkinState()
@@ -381,7 +385,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun tap(x: Float, y: Float) {
-        if (theme != null) return tapThemed(x * s, y * s)
+        if (theme != null && look == null) return tapThemed(x * s, y * s)
         if (y < tb) return act(Act.BACK)
         when (val t = top) {
             is ListScreen -> {
@@ -402,17 +406,19 @@ class PodView(val app: MainActivity) : View(app) {
     /** two-line rows with a thumbnail when any row has a second line or art (as ipod-classic-js) */
     private fun tall(t: ListScreen?) = t != null && t.items.any { it.sub != null || it.cover != null }
     private fun rowH(t: ListScreen?): Float {
-        val base = if (tall(t)) 34f else 22f
+        val fh = look?.font?.height?.toFloat() ?: 0f
+        val base = if (tall(t)) maxOf(34f, fh * 2 + 6f) else maxOf(22f, fh + 6f)
         val area = lh - (t?.let { listTop(it) } ?: tb)
         return area / maxOf(3, (area / base).toInt())
     }
     private fun listW() = if (lw >= lh * 1.2f) lw / 2 else lw * 0.55f
 
     override fun onDraw(c: Canvas) {
-        theme?.let { return drawThemed(c, it) }
+        if (look == null) theme?.let { return drawThemed(c, it) }
         c.save()
         c.scale(s, s)
         busy = false
+        look?.let { fillSkinState(); it.background(c, 0f, 0f, lw, lh) }
         val sl = slide
         if (sl != null) {
             // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
@@ -439,7 +445,8 @@ class PodView(val app: MainActivity) : View(app) {
 
     private fun drawScreen(c: Canvas, scr: Screen) {
         fill.shader = null; fill.color = 0xFFFFFFFF.toInt()
-        c.drawRect(0f, tb, lw, lh, fill)
+        // with a theme, lists and Now Playing sit on its background; the rest keep the iPod's white
+        if (look == null || scr !is ListScreen && scr !is NowPlaying) c.drawRect(0f, tb, lw, lh, fill)
         when (scr) {
             is ListScreen -> {
                 val split = scr === stack.first() && isSplit(lw, lh)
@@ -456,13 +463,43 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawTitle(c: Canvas) {
         val st = now
         val playing = if (st?.track != null || st?.station != null) st.isPlaying else null
-        k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
+        val L = look ?: return k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
+        // the theme's bar: a fine rule in its text colour, its own battery and play-state icons when it has them
+        fill.shader = null; fill.color = L.fg and 0x00FFFFFF or 0x50000000
+        c.drawRect(0f, tb - 1f, lw, tb, fill)
+        val cy = tb / 2; val ih = minOf(tb - 6f, 16f); val clock = uptime()
+        var r = barR - 6f
+        val bv = L.battery
+        if (bv != null) { val w = bv.w * (ih / bv.h).let { if (it >= 1f) it.toInt().toFloat() else it }; L.icon(c, bv, skinState, clock, r - w, cy, ih); r -= w + 4f }
+        else { L.bar(c, null, r - 22f, cy - 5f, r, 10f, battery / 100f); r -= 26f }
+        if (playing != null) {
+            val pv = L.playState
+            if (pv != null) { val w = pv.w * (ih / pv.h).let { if (it >= 1f) it.toInt().toFloat() else it }; L.icon(c, pv, skinState, clock, r - w, cy, ih); r -= w + 4f }
+            else { r -= 10f; fill.color = L.fg; if (playing) { path.reset(); path.moveTo(r, cy - 4f); path.lineTo(r + 7f, cy); path.lineTo(r, cy + 4f); path.close(); c.drawPath(path, fill) } else { c.drawRect(r, cy - 4f, r + 2.5f, cy + 4f, fill); c.drawRect(r + 4.5f, cy - 4f, r + 7f, cy + 4f, fill) }; r -= 4f }
+        }
+        L.text(c, top.title, barL + 6f, cy, L.fg, r - barL - 10f)
+        if (L.nextFrame < clock + 1000) postInvalidateDelayed((L.nextFrame - clock).coerceIn(16, 1000))
     }
 
+    /** Text in the theme's font when a style uses KeyPod Layout, else the iPod's; [base] is the iPod baseline. */
+    private fun say(c: Canvas, s: String, x: Float, base: Float, p: TextPaint, color: Int, maxW: Float = lw, center: Boolean = false): Float {
+        val L = look
+        if (L != null) {
+            val e = L.ellipsize(s, maxW); val w = L.font.width(e)
+            L.font.draw(c, e, if (center) x - w / 2 else x, base - p.textSize * 0.36f - L.font.height / 2f, color)
+            return w
+        }
+        p.color = color
+        val e = k.ellipsize(s, p, maxW); val w = p.measureText(e)
+        c.drawText(e, if (center) x - w / 2 else x, base, p)
+        return w
+    }
+    /** the iPod's colour, or the theme's text colour (full or dimmed) */
+    private fun ink(classic: Long, dim: Boolean = false) = look?.let { if (dim) it.fg and 0x00FFFFFF or 0xA0000000.toInt() else it.fg } ?: classic.toInt()
+    private fun inkOn(classic: Long) = look?.selectedText() ?: classic.toInt()
+
     private fun center(c: Canvas, msg: String, w: Float, y: Float) {
-        text.color = 0xFF8A8A8A.toInt()
-        val e = TextUtils.ellipsize(msg, text, w - 16f, TextUtils.TruncateAt.END).toString()
-        c.drawText(e, (w - text.measureText(e)) / 2, y, text)
+        say(c, msg, w / 2, y, text, ink(0xFF8A8A8A, dim = true), w - 16f, center = true)
     }
 
     /** ▸ that turns into ▾ as its group opens (and back), like a Finder disclosure triangle */
@@ -471,7 +508,7 @@ class PodView(val app: MainActivity) : View(app) {
         if (p < 1f) busy = true
         val deg = 90f * if (open) p else 1f - p
         c.save(); c.rotate(deg, cx, cy)
-        fill.color = if (on) 0xFFFFFFFF.toInt() else 0xFF6E7681.toInt()
+        fill.color = if (on) inkOn(0xFFFFFFFF) else ink(0xFF6E7681, dim = true)
         val tri = android.graphics.Path().apply { moveTo(cx - 3f, cy - 5f); lineTo(cx + 4f, cy); lineTo(cx - 3f, cy + 5f); close() }
         c.drawPath(tri, fill)
         c.restore()
@@ -480,12 +517,11 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawList(c: Canvas, t: ListScreen, w: Float) {
         val y0 = listTop(t)
         if (t is SearchScreen) {
-            fill.color = 0xFFF2F4F7.toInt(); c.drawRect(0f, tb, w, y0, fill)
-            line.color = 0xFFB8BEC6.toInt(); c.drawLine(0f, y0 - 0.5f, w, y0 - 0.5f, line)
-            text.color = 0xFF000000.toInt()
+            if (look == null) { fill.color = 0xFFF2F4F7.toInt(); c.drawRect(0f, tb, w, y0, fill) }
+            line.color = ink(0xFFB8BEC6, dim = true); c.drawLine(0f, y0 - 0.5f, w, y0 - 0.5f, line)
             val q = TextUtils.ellipsize(t.query.toString() + "\u258F", text, w - 30f, TextUtils.TruncateAt.START).toString()
-            small.color = 0xFF2A69D3.toInt(); c.drawText("\u2315", 6f, y0 - rowH(null) / 2 + 4f, small)
-            c.drawText(q, 20f, y0 - rowH(null) / 2 + 4.5f, text)
+            small.color = look?.fg ?: 0xFF2A69D3.toInt(); c.drawText("\u2315", 6f, y0 - rowH(null) / 2 + 4f, small)
+            say(c, q, 20f, y0 - rowH(null) / 2 + 4.5f, text, ink(0xFF000000), w - 30f)
         }
         val items = t.items
         val rh = rowH(t); val vis = ((lh - y0) / rh + 0.01f).toInt()
@@ -497,7 +533,7 @@ class PodView(val app: MainActivity) : View(app) {
         val rw = if (bar) w - 8f else w
         val mid = y0 + (lh - y0) / 2
         when {
-            t.error != null -> { center(c, t.error!!, w, mid - 6f); small.color = 0xFF8A8A8A.toInt(); c.drawText("Select to try again", (w - small.measureText("Select to try again")) / 2, mid + 12f, small) }
+            t.error != null -> { center(c, t.error!!, w, mid - 6f); say(c, "Select to try again", w / 2, mid + 12f, small, ink(0xFF8A8A8A, dim = true), w, center = true) }
             t.loading && items.isEmpty() -> center(c, "Loading\u2026", w, mid)
             items.isEmpty() -> center(c, t.empty, w, mid)
         }
@@ -520,10 +556,14 @@ class PodView(val app: MainActivity) : View(app) {
             val y = cursor.also { cursor += rh * grow }
             if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
             val on = idx == t.sel
-            if (on) {
+            if (on) look?.selection(c, 0f, y, rw, y + rh) ?: run {
                 fill.shader = grad(y, y + rh, 0xFF3CB8FF, 0xFF347AB5)
                 c.drawRect(0f, y, rw, y + rh, fill)
                 fill.shader = null
+            }
+            if (on && look?.theme?.selector == "pointer") {
+                fill.color = look!!.fg
+                path.reset(); path.moveTo(2f, y + rh / 2 - 4f); path.lineTo(7f, y + rh / 2); path.lineTo(2f, y + rh / 2 + 4f); path.close(); c.drawPath(path, fill)
             }
             var x = if (it.child) 16f else 6f
             if (tallRows) {
@@ -534,23 +574,24 @@ class PodView(val app: MainActivity) : View(app) {
                 }
             }
             val right = rw - (if (on && it.arrow) 18f else if (it.trackId != null && it.trackId == playingId) 20f else 8f)
-            text.color = if (on) 0xFFFFFFFF.toInt() else 0xFF000000.toInt()
+            if (on && look?.theme?.selector == "pointer") x += 6f
+            val fc = if (on) inkOn(0xFFFFFFFF) else ink(0xFF000000)
             if (tallRows && it.sub != null) {
-                c.drawText(k.ellipsize(it.label, text, right - x), x, y + rh / 2 - 1.5f, text)
-                k.thin.color = if (on) 0xFFE6F2FF.toInt() else 0xFF646464.toInt()
-                c.drawText(k.ellipsize(it.sub, k.thin, right - x), x, y + rh / 2 + 10.5f, k.thin)
-            } else c.drawText(k.ellipsize(it.label, text, right - x), x, y + rh / 2 + 4.5f, text)
+                val fh = look?.font?.height?.toFloat() ?: 12f
+                say(c, it.label, x, y + rh / 2 - 1.5f - maxOf(0f, fh - 12f) / 2, text, fc, right - x)
+                say(c, it.sub, x, y + rh / 2 + 10.5f + maxOf(0f, fh - 12f) / 2, k.thin, if (on) inkOn(0xFFE6F2FF) else ink(0xFF646464, dim = true), right - x)
+            } else say(c, it.label, x, y + rh / 2 + 4.5f, text, fc, right - x)
             if (on && it.arrow) {
                 // the iPod classic shows the arrow only on the highlighted row
-                line.color = 0xFFFFFFFF.toInt(); line.strokeWidth = 2f
+                line.color = inkOn(0xFFFFFFFF); line.strokeWidth = 2f
                 val cx = rw - 9f; val cy = y + rh / 2
                 c.drawLine(cx - 3f, cy - 4f, cx + 1f, cy, line); c.drawLine(cx + 1f, cy, cx - 3f, cy + 4f, line)
                 line.strokeWidth = 1f
             } else if (it.trackId != null && it.trackId == playingId) {
-                k.speaker(c, rw - 17f, y + rh / 2, if (on) 0xFFFFFFFF.toInt() else 0xFF797979.toInt())
+                k.speaker(c, rw - 17f, y + rh / 2, if (on) inkOn(0xFFFFFFFF) else ink(0xFF797979, dim = true))
             }
             it.open?.let { open -> drawDisclosure(c, rw - 10f, y + rh / 2, open, it.toggledAt, clock, on) }
-            if (it.child && !on) { line.color = 0xFFE2E5E9.toInt(); c.drawLine(16f, y + rh - 0.5f, rw, y + rh - 0.5f, line) }
+            if (it.child && !on) { line.color = look?.let { l -> l.fg and 0x00FFFFFF or 0x30000000 } ?: 0xFFE2E5E9.toInt(); c.drawLine(16f, y + rh - 0.5f, rw, y + rh - 0.5f, line) }
             if (grow < 1f) c.restore()
         }
         c.restore()
@@ -558,11 +599,12 @@ class PodView(val app: MainActivity) : View(app) {
         if (t.loading && items.isNotEmpty()) { small.color = 0xFF8A8A8A.toInt(); c.drawText("\u2026", w - 18f, y0 - 6f, small) }
         if (bar) {
             val x = w - 8f; val h = lh - y0
-            fill.color = 0xFFEDEDED.toInt(); c.drawRect(x, y0, w, lh, fill)
-            line.color = 0xFF9A9A9A.toInt(); c.drawLine(x + 0.5f, y0, x + 0.5f, lh, line)
+            fill.color = look?.let { l -> l.fg and 0x00FFFFFF or 0x20000000 } ?: 0xFFEDEDED.toInt(); c.drawRect(x, y0, w, lh, fill)
+            line.color = ink(0xFF9A9A9A, dim = true); c.drawLine(x + 0.5f, y0, x + 0.5f, lh, line)
             val th = maxOf(12f, h * vis / items.size)
             val ty = y0 + (h - th) * t.top / maxOf(1, items.size - vis)
-            fill.shader = LinearGradient(x, 0f, w, 0f, 0xFF3CB8FF.toInt(), 0xFF347AB5.toInt(), Shader.TileMode.CLAMP)
+            fill.shader = look?.let { l -> LinearGradient(x, 0f, w, 0f, l.fg, l.fg, Shader.TileMode.CLAMP) }
+                ?: LinearGradient(x, 0f, w, 0f, 0xFF3CB8FF.toInt(), 0xFF347AB5.toInt(), Shader.TileMode.CLAMP)
             c.drawRect(x + 1.5f, ty + 1f, w - 1f, ty + th - 1f, fill)
             fill.shader = null
         }
@@ -655,10 +697,9 @@ class PodView(val app: MainActivity) : View(app) {
         val radio = st.station
         val lines = if (radio != null) listOf(radio.name, st.track?.title ?: st.radioStatus.orEmpty(), st.track?.artist.orEmpty())
         else listOf(st.track!!.title, st.track.artist, st.track.album)
-        small.color = 0xFF333333.toInt()
         val ui = PlayerHub.ui.value
         val count = if (radio != null) "Live radio" else if (ui.queueIds.isNotEmpty()) "${ui.currentIndex + 1} of ${ui.queueIds.size}" else ""
-        c.drawText(count, 8f, tb + 14f, small)
+        say(c, count, 8f, tb + 14f, small, ink(0xFF333333))
         if (t.mode == NowMode.LYRICS) return drawLyrics(c, t, st)
         val art = art()
         if (t.shownAt == 0L) t.shownAt = uptime()
@@ -666,45 +707,47 @@ class PodView(val app: MainActivity) : View(app) {
         val e = progress(t.shownAt, 550)
         val ui2 = PlayerHub.ui.value
         val status = (if (ui2.shuffle) "\u21C4 " else "") + when (ui2.repeatMode) { 1 -> "\u21BA1"; 2 -> "\u21BA"; else -> "" }
-        if (status.isNotBlank()) { small.color = 0xFF555555.toInt(); c.drawText(status, lw - 8f - small.measureText(status), tb + 14f, small) }
+        if (status.isNotBlank()) { small.color = ink(0xFF555555); c.drawText(status, lw - 8f - small.measureText(status), tb + 14f, small) }
+        val floor = look?.bg ?: 0xFFFFFFFF.toInt()
         if (isSplit(lw, lh)) {
             // art turned 35° towards the text with its reflection, as on the iPod classic
             val a = minOf(lh * 0.48f, lw * 0.4f)
             val ay = tb + 24f
-            k.rotateY(c, 25f * e - 60f * (1f - e), 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, 0xFFFFFFFF.toInt(), (255 * (0.3f + 0.7f * e)).toInt()) }
+            k.rotateY(c, 25f * e - 60f * (1f - e), 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, floor, (255 * (0.3f + 0.7f * e)).toInt()) }
             val tx = 22f + a + 24f * (1f - e); val tw = lw - 22f - a - 8f
+            val lh2 = maxOf(17f, (look?.font?.height ?: 0) + 3f)
             lines.forEachIndexed { i, s ->
-                val p = if (i == 0) text else k.thin
-                p.color = if (i == 0) 0xFF000000.toInt() else 0xFF636567.toInt()
-                c.drawText(k.ellipsize(s, p, tw), tx, ay + a * 0.35f + i * 17f, p)
+                say(c, s, tx, ay + a * 0.35f + i * lh2, if (i == 0) text else k.thin, if (i == 0) ink(0xFF000000) else ink(0xFF636567, dim = true), tw)
             }
         } else {
             val a = minOf(lw - 60f, (lh - tb) * 0.46f)
             val ay = tb + 22f
-            k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, 0xFFFFFFFF.toInt()) }
+            k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, floor) }
+            val lh2 = maxOf(16f, (look?.font?.height ?: 0) + 3f)
             lines.forEachIndexed { i, s ->
-                val p = if (i == 0) text else k.thin
-                p.color = if (i == 0) 0xFF000000.toInt() else 0xFF636567.toInt()
-                val e = k.ellipsize(s, p, lw - 16f)
-                c.drawText(e, (lw - p.measureText(e)) / 2, ay + a * 1.2f + 14f + i * 16f, p)
+                say(c, s, lw / 2, ay + a * 1.2f + 14f + i * lh2, if (i == 0) text else k.thin, if (i == 0) ink(0xFF000000) else ink(0xFF636567, dim = true), lw - 16f, center = true)
             }
         }
-        val by = lh - 30f
-        small.color = 0xFF333333.toInt()
+        val L = look
+        val by = lh - 30f - maxOf(0f, (L?.font?.height ?: 0) - 10f)
         if (uptime() < volumeUntil) {
             val v = audio.getStreamVolume(AudioManager.STREAM_MUSIC) / maxOf(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)).toFloat()
-            k.gloss(c, 24f, by, lw - 24f, 10f, v, false)
-            k.speaker(c, 6f, by + 5f, 0xFF797979.toInt())
+            if (L != null) L.bar(c, L.volume, 24f, by, lw - 24f, 10f, v) else k.gloss(c, 24f, by, lw - 24f, 10f, v, false)
+            k.speaker(c, 6f, by + 5f, ink(0xFF797979, dim = true))
         } else if (radio != null) {
             val live = "\u25CF LIVE" + (st.radioStatus?.let { "  $it" } ?: "")
-            small.color = 0xFFC8281A.toInt(); c.drawText(live, 10f, by + 8f, small)
+            say(c, live, 10f, by + 8f, small, 0xFFC8281A.toInt(), lw - 20f)
         } else {
             val dur = st.durationMs.coerceAtLeast(0L)
             val pos = st.progressMs.toLong()
-            k.gloss(c, 10f, by, lw - 10f, 10f, if (dur > 0) pos / dur.toFloat() else 0f, t.mode == NowMode.SCRUB)
-            c.drawText(time(pos), 10f, by + 22f, small)
+            val f = if (dur > 0) pos / dur.toFloat() else 0f
+            if (L != null) L.bar(c, L.progress, 10f, by, lw - 10f, 10f, f) else k.gloss(c, 10f, by, lw - 10f, 10f, f, t.mode == NowMode.SCRUB)
+            if (L != null && t.mode == NowMode.SCRUB) { fill.color = L.fg; val x = 10f + (lw - 20f) * f; c.drawRect(x - 1.5f, by - 3f, x + 1.5f, by + 13f, fill) }
+            val tb2 = by + 22f + maxOf(0f, (L?.font?.height ?: 0) - 10f) / 2
+            say(c, time(pos), 10f, tb2, small, ink(0xFF333333))
             val rem = "-" + time(dur - pos)
-            c.drawText(rem, lw - 10f - small.measureText(rem), by + 22f, small)
+            val rw = L?.font?.width(rem) ?: small.measureText(rem)
+            say(c, rem, lw - 10f - rw, tb2, small, ink(0xFF333333))
         }
     }
 
@@ -723,15 +766,15 @@ class PodView(val app: MainActivity) : View(app) {
         val synced = l.synced
         val rows = synced?.map { it.text } ?: l.plain.orEmpty().lines()
         val cur = synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
-        val lineH = 17f
+        val lineH = maxOf(17f, (look?.font?.height ?: 0) + 3f)
         val visible = ((lh - tb - 26f) / lineH).toInt()
         val first = if (synced != null) (cur - visible / 2).coerceAtLeast(0) else t.lyricTop.coerceAtMost(maxOf(0, rows.size - visible))
         for (i in 0 until visible) {
             val idx = first + i
             if (idx >= rows.size) break
-            text.color = if (idx == cur) 0xFF2A69D3.toInt() else if (synced != null) 0xFF707070.toInt() else 0xFF202020.toInt()
-            val e = TextUtils.ellipsize(rows[idx], text, lw - 16f, TextUtils.TruncateAt.END).toString()
-            c.drawText(e, (lw - text.measureText(e)) / 2, tb + 34f + i * lineH, text)
+            val col = if (idx == cur) look?.let { l -> l.theme.selStart.takeIf { Look.gap(it, l.bg) > 0.25f } ?: l.fg } ?: 0xFF2A69D3.toInt()
+                else if (synced != null) ink(0xFF707070, dim = true) else ink(0xFF202020)
+            say(c, rows[idx], lw / 2, tb + 34f + i * lineH, text, col, lw - 16f, center = true)
         }
     }
 

@@ -77,6 +77,7 @@ class SkinParserTest {
         assertEquals("Phil Dennison", t[0].author)
         assertEquals("https://themes.rockbox.org/themes/320x240/teppop/wps-wps.png", t[0].image)
         assertTrue(t[0].current)
+        assertEquals(2026, t[0].year)
         assertEquals("A&B", Styles.parseFeed("[x]\nname=\"A&amp;B\"\narchive=\"/download.php?themeid=1\"\n")[0].name)
     }
 

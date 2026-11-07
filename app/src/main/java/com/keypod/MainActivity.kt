@@ -191,12 +191,12 @@ class MainActivity : Activity() {
     fun applyStyle(id: String?) {
         styles.current = id
         val s = styles.find(id)
-        if (s == null) { pod.theme = null; return }
+        if (s == null) { pod.look = null; pod.theme = null; return }
         pod.scope.launch {
             val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { styles.load(s) } }
-            t.onSuccess { if (styles.current == id) pod.theme = it }
+            t.onSuccess { if (styles.current == id) { pod.look = if (styles.adapted(s.id)) com.keypod.rockbox.Look(it) else null; pod.theme = it } }
             t.onFailure {
-                styles.current = null; pod.theme = null
+                styles.current = null; pod.look = null; pod.theme = null
                 pod.flash("Can't show ${s.name}: ${it.message ?: it.javaClass.simpleName}")
             }
         }
