@@ -47,11 +47,41 @@ object LyricsRepository {
     private const val UA = "ctify (github.com/vladbiber/citfy-android)"
     private val api = "https://lrclib.net/api/".toHttpUrl()
 
-    fun cached(track: Track): Lyrics? = cache[track.id]
+    /** Where found lyrics are kept, by artist + title, so they also show offline (and for the downloaded copy). */
+    var dir: java.io.File? = null
+
+    private fun fileOf(t: Track) = dir?.let { d ->
+        val key = (t.artist.trim().lowercase() + "\n" + t.title.trim().lowercase()).toByteArray()
+        val hex = java.security.MessageDigest.getInstance("SHA-1").digest(key).joinToString("") { "%02x".format(it) }
+        java.io.File(d, "$hex.json")
+    }
+
+    private fun load(t: Track): Lyrics? = runCatching {
+        val f = fileOf(t)?.takeIf { it.exists() } ?: return null
+        val o = JSONObject(f.readText())
+        val times = o.optJSONArray("t"); val lines = o.optJSONArray("l")
+        val synced = if (times != null && lines != null) (0 until times.length()).map { LyricLine(times.getLong(it), lines.getString(it)) } else null
+        Lyrics(synced, o.optString("p").takeIf { it.isNotEmpty() })
+    }.getOrNull()
+
+    private fun save(t: Track, l: Lyrics) = runCatching {
+        val f = fileOf(t) ?: return@runCatching
+        f.parentFile?.mkdirs()
+        val o = JSONObject()
+        l.synced?.let { s -> o.put("t", JSONArray(s.map { it.timeMs })); o.put("l", JSONArray(s.map { it.text })) }
+        l.plain?.let { o.put("p", it) }
+        f.writeText(o.toString())
+    }
+
+    /** True when the lyrics are already on the phone (or known to be missing). */
+    fun isKept(track: Track) = fileOf(track)?.exists() == true
+
+    fun cached(track: Track): Lyrics? = cache[track.id] ?: load(track)?.also { cache[track.id] = it }
 
     /** Exact match first, then a search; a network failure returns NONE without caching it. */
     suspend fun get(track: Track): Lyrics {
         cache[track.id]?.let { return it }
+        withContext(Dispatchers.IO) { load(track) }?.let { cache[track.id] = it; return it }
         val sec = track.durationMs / 1000
         val result = runCatching {
             val exact = fetch(api.newBuilder().addPathSegment("get")
@@ -67,6 +97,7 @@ object LyricsRepository {
                 ?: Lyrics.NONE
         }.getOrNull() ?: return Lyrics.NONE
         cache[track.id] = result
+        withContext(Dispatchers.IO) { save(track, result) }
         return result
     }
 

@@ -233,6 +233,13 @@ internal suspend fun Menus.searchRows(q: String): List<Item> {
             al.getOrDefault(emptyList()).take(8).map { r -> albumItem(r, "Album \u00b7 ${r.subtitle}") } +
             ytRows(s.getOrDefault(emptyList())) +
             listOf(Item("Music Videos for \u201C$q\u201D") { pod.push(menu("Music Videos", "No videos found") { videoRows(Videos.musicVideos(q)) }) }) +
+            // the rest of KeyPod, one row each so a song search stays quick
+            listOf(
+                Item("Podcasts for \u201C$q\u201D") { pod.push(menu("Podcasts", "No shows found") { showRows(Podcasts.search(q)) }) },
+                Item("Radio Stations for \u201C$q\u201D") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
+                Item("Audiobooks for \u201C$q\u201D") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
+                Item("Movies & TV for \u201C$q\u201D") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
+            ) +
             if (s.isFailure && al.isFailure) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
     }
 }

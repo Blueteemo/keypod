@@ -47,6 +47,10 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
         Item("Audio Quality: " + Videos.AUDIO_QUALITIES.first { it.first == Videos.audioItag(a) }.second, sub = "Streaming and song downloads, when YouTube has it", arrow = false) {
             val q = Videos.AUDIO_QUALITIES; Videos.setAudioItag(a, q[(q.indexOfFirst { it.first == Videos.audioItag(a) } + 1) % q.size].first); refresh()
         },
+        Item("Sound", sub = "Bass, treble, equalizer, effects") { pod.push(soundMenu()) },
+        Item("Sleep Timer: " + (com.ctify.player.player.SleepTimer.endsAt.value?.let { if (it == com.ctify.player.player.SleepTimer.END_OF_TRACK) "End of Song" else "${((it - System.currentTimeMillis()) / 60_000) + 1} min left" } ?: "Off")) { pod.push(sleepMenu()) },
+        Item("ListenBrainz", sub = com.ctify.player.listenbrainz.ListenBrainz.state.value.let { s -> if (s.user == null) "Share what you listen to" else (if (s.sending) "Sending as " else "Paused \u2013 ") + s.user }) { pod.push(listenBrainzMenu()) },
+        Item("Backup & Restore") { pod.push(backupMenu()) },
         Item("Downloads", sub = if (NetworkGate.wifiOnlyDownloads.value) "Wi-Fi only" else "Wi-Fi and mobile data") { pod.push(downloadSettings()) },
         Item("About") { pod.push(about()) },
     )
@@ -375,4 +379,43 @@ internal fun Menus.about(): ListScreen = menu("About") {
         "Android ${android.os.Build.VERSION.RELEASE}",
         "GPL-3.0 \u00b7 engine from ctify",
     ).map { Item(it, arrow = false) {} }
+}
+
+internal fun Menus.sleepMenu(): ListScreen = menu("Sleep Timer") {
+    val t = com.ctify.player.player.SleepTimer
+    listOfNotNull(
+        if (t.endsAt.value != null) Item("Turn Off", arrow = false) { t.cancel(); done("Sleep timer off") } else null,
+        Item("End of Song", sub = "Or episode, or chapter", arrow = false) { t.endOfTrack(); done("Stops after this one") },
+    ) + listOf(15, 30, 45, 60, 90, 120).map { m -> Item("$m Minutes", arrow = false) { t.start(m); done("Stops in $m minutes") } }
+}
+
+internal fun Menus.listenBrainzMenu(): ListScreen = menu("ListenBrainz") {
+    val lb = com.ctify.player.listenbrainz.ListenBrainz
+    val s = lb.state.value
+    if (s.user == null) listOf(
+        Item("Enter Token\u2026", sub = "listenbrainz.org/settings") {
+            pod.push(namePrompt("ListenBrainz Token", "") { tok ->
+                pod.scope.launch {
+                    lb.validate(tok).onSuccess { u -> lb.setSending(true); pod.back(); refresh(); pod.flash("Sending as $u") }.onFailure { pod.flash(it.message ?: "Token not accepted") }
+                }
+            })
+        },
+        Item("Your listens show on your", arrow = false) {},
+        Item("ListenBrainz page (free).", arrow = false) {},
+    ) else listOf(
+        Item("Sending: " + if (s.sending) "On" else "Off", sub = "As ${s.user}" + if (s.queued > 0) " \u00b7 ${s.queued} waiting" else "", arrow = false) { lb.setSending(!s.sending); refresh() },
+        Item("Disconnect", arrow = false) { lb.disconnect(); refresh() },
+    )
+}
+
+internal fun Menus.backupMenu(): ListScreen = menu("Backup & Restore") {
+    listOf(
+        Item("Back Up Now", sub = "Playlists, likes, history, settings", arrow = false) {
+            pod.scope.launch {
+                val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Backup.save(a, a.app) } }
+                pod.flash(r.exceptionOrNull()?.message ?: ("Saved to " + r.getOrNull()!!.substringAfterLast("Download/")))
+            }
+        },
+        Item("Restore\u2026", sub = "Pick a KeyPod backup; replaces what's here", arrow = false) { a.pickBackup() },
+    )
 }

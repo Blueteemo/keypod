@@ -91,18 +91,25 @@ object Podcasts {
             var last = 0L
             com.ctify.player.player.PlayerHub.ui.collect { u ->
                 val id = u.currentTrackId
-                if (!isEpisode(id) || Math.abs(u.positionMs - last) < 5000) return@collect
+                if (!spoken(id) || Math.abs(u.positionMs - last) < 5000) return@collect
                 last = u.positionMs
                 // the last minute counts as finished, so it starts over next time
                 val pos = if (u.durationMs > 0 && u.positionMs > u.durationMs - 60_000) 0L else u.positionMs
                 prefs.edit().putLong("pod_pos:$id", pos).apply()
+                // a book remembers its chapter too, so Continue opens the right one
+                if (!isEpisode(id)) com.ctify.player.player.PlayerHub.playback.value?.track?.let { prefs.edit().putString("book_last:" + it.album, id).apply() }
             }
         }
     }
 
     fun setSpeed(v: Float) { speed.value = v; prefs.edit().putFloat("pod_speed", v).apply() }
 
-    fun resumeAt(id: String?): Long = if (isEpisode(id)) prefs.getLong("pod_pos:$id", 0L) else 0L
+    fun resumeAt(id: String?): Long = if (spoken(id)) prefs.getLong("pod_pos:$id", 0L) else 0L
+
+    /** episodes and audiobook chapters: resume where you stopped, play at the spoken-word speed */
+    fun spoken(id: String?) = isEpisode(id) || id?.startsWith(Library.BOOK) == true || id?.startsWith(Books.LV) == true
+
+    fun lastChapter(book: String): String? = prefs.getString("book_last:$book", null)
 
     /** how far into an episode you got, for the list (0..1), or null when not started */
     fun played(id: String, durationMs: Long): Float? = resumeAt(id).takeIf { it > 0 && durationMs > 0 }?.let { (it.toFloat() / durationMs).coerceIn(0f, 1f) }

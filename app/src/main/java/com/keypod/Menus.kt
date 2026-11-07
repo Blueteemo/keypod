@@ -179,6 +179,12 @@ class Menus(internal val a: MainActivity) {
             Item("Artists") { pod.push(artists()) },
             Item("Albums") { pod.push(albums("Albums", lib())) },
             Item("Songs") { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) }, search = true)) },
+            Item("Genres") { pod.push(genres()) },
+            Item("Composers") { pod.push(composers()) },
+            Item("Compilations") { pod.push(compilations()) },
+            Item("Audiobooks") { pod.push(audiobooksMenu()) },
+            Item("Recently Added") { pod.push(recentlyAdded()) },
+            Item("Smart Playlists") { pod.push(smartPlaylists()) },
             Item("Downloads") { pod.push(downloads()) },
             Item("Music Videos") { pod.push(savedVideos()) },
         )

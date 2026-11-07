@@ -36,7 +36,9 @@ internal fun Menus.moviesMenu(): ListScreen = menu("Movies & TV") {
     )
 }
 
-internal fun Menus.movieSearch() = SearchScreen("Search Movies & TV") { q ->
+internal fun Menus.movieSearch() = SearchScreen("Search Movies & TV") { q -> movieRows(q) }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+internal suspend fun Menus.movieRows(q: String): List<Item> =
     coroutineScope {
         val adds = async { runCatching { Movies.searchAddons(q) }.getOrDefault(emptyList()) }
         val free = async { runCatching { Movies.archive(Movies.archiveSearch(q), 40) }.getOrDefault(emptyList()) }
@@ -44,7 +46,6 @@ internal fun Menus.movieSearch() = SearchScreen("Search Movies & TV") { q ->
         if (Movies.hasStreams()) titleRows(adds.await()) + titleRows(free.await(), free = true)
         else titleRows(free.await(), free = true) + titleRows(adds.await())
     }.ifEmpty { listOf(Item("Nothing found", arrow = false) {}) }
-}.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 internal fun Menus.archiveMenu(): ListScreen = menu("Free Movies & TV") {
     listOf(Item("Most Watched") { pod.push(titles("Most Watched") { Movies.archive(Movies.CURATED) }) }) +

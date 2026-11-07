@@ -28,6 +28,7 @@ enum class Feature(val label: String, val key: String) {
     THEMES("Rockbox themes", "themes"),
     PODCASTS("Podcasts", "podcasts"),
     MOVIES("Movies & TV", "movies"),
+    BOOKS("Books (LibriVox, ebooks)", "books"),
 }
 
 /** What a request is for; downloads and streams obey "Wi-Fi only", small lookups don't. */

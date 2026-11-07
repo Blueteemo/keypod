@@ -106,7 +106,7 @@ class PlaybackController(
         // podcasts have their own speed, which keeps the voice's pitch
         scope.launch {
             kotlinx.coroutines.flow.combine(PlayerHub.rate, com.keypod.Podcasts.speed, PlayerHub.nowPlaying) { r: Float, s: Float, np: Pair<String?, Boolean> -> val id = np.first
-                if (com.keypod.Podcasts.isEpisode(id)) PlaybackParameters(s, 1f) else PlaybackParameters(r, r)
+                if (com.keypod.Podcasts.spoken(id)) PlaybackParameters(s, 1f) else PlaybackParameters(r, r)
             }.collect { player.playbackParameters = it }
         }
         scope.launch {

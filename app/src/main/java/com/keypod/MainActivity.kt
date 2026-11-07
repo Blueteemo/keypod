@@ -266,8 +266,24 @@ class MainActivity : Activity() {
     override fun onActivityResult(code: Int, result: Int, data: Intent?) {
         super.onActivityResult(code, result, data)
         val uri = data?.data
-        if (code != IMPORT || result != RESULT_OK || uri == null) return
-        installZip(uri)
+        if (result != RESULT_OK || uri == null) return
+        if (code == RESTORE) return restoreFrom(uri)
+        if (code == IMPORT) installZip(uri)
+    }
+
+    fun pickBackup() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + Backup.FOLDER.trimEnd('/')))
+        runCatching { startActivityForResult(i, RESTORE) }.onFailure { pod.flash("No file picker on this phone") }
+    }
+
+    private fun restoreFrom(uri: android.net.Uri) {
+        pod.scope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)!!.use { Backup.restore(this@MainActivity, it) } } }
+            r.onFailure { pod.flash(it.message ?: "Restore failed") }
+            r.onSuccess { pod.flash("Restored \u2013 restarting"); pod.postDelayed({ Backup.restartApp(this@MainActivity) }, 1200) }
+        }
     }
 
     private fun installZip(uri: android.net.Uri) {
@@ -286,5 +302,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val IMPORT = 7
+        private const val RESTORE = 8
     }
 }
