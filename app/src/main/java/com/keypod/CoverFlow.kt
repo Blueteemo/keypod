@@ -33,6 +33,7 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT -> PlayerHub.next()
                 Act.PREV -> PlayerHub.previous()
+                else -> {}
             }
             return
         }
@@ -44,6 +45,7 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
             Act.PLAY -> PlayerHub.togglePlay()
             Act.NEXT -> PlayerHub.next()
             Act.PREV -> PlayerHub.previous()
+            else -> {}
         }
     }
 

@@ -40,6 +40,8 @@ fun defaultKeys(p: Profile): Map<Int, Act> = COMMON + when (p) {
     Profile.SCROLL_ASSIST -> mapOf(
         KeyEvent.KEYCODE_DEL to Act.BACK,
         KeyEvent.KEYCODE_SPACE to Act.PLAY,
+        KeyEvent.KEYCODE_L to Act.LIKE,
+        KeyEvent.KEYCODE_K to Act.DOWNLOAD,
     )
     // no wheel at all: Alt+W/S style is too fiddly, so the arrows live on W A S D like a game
     Profile.QWERTY -> mapOf(
@@ -49,6 +51,8 @@ fun defaultKeys(p: Profile): Map<Int, Act> = COMMON + when (p) {
         KeyEvent.KEYCODE_D to Act.NEXT,
         KeyEvent.KEYCODE_DEL to Act.BACK,
         KeyEvent.KEYCODE_SPACE to Act.PLAY,
+        KeyEvent.KEYCODE_L to Act.LIKE,
+        KeyEvent.KEYCODE_K to Act.DOWNLOAD,
     )
     Profile.KEYPAD -> mapOf(
         KeyEvent.KEYCODE_2 to Act.UP,
@@ -62,6 +66,8 @@ fun defaultKeys(p: Profile): Map<Int, Act> = COMMON + when (p) {
         KeyEvent.KEYCODE_SOFT_LEFT to Act.BACK,
         KeyEvent.KEYCODE_MENU to Act.BACK,
         KeyEvent.KEYCODE_SOFT_RIGHT to Act.PLAY,
+        KeyEvent.KEYCODE_1 to Act.LIKE,
+        KeyEvent.KEYCODE_3 to Act.DOWNLOAD,
     )
 }
 

@@ -85,11 +85,36 @@ class Menus(private val a: MainActivity) {
     /** Now Playing's K key: download the playing song. */
     fun downloadNow() {
         val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing playing")
+        Podcasts.episodeOf(t.id)?.let { e -> return if (Podcasts.isDownloaded(e)) pod.flash("Already on your phone") else downloadEpisode(e) }
         when {
             isSaved(t) || !t.isStreamed() -> pod.flash("Already on your phone")
             t.ytVideoId() == null -> pod.flash("This one can't be downloaded")
             else -> pod.scope.launch { val n = Downloads.enqueue(listOf(t.toYtSong())); pod.flash(if (n > 0) "\u2193 Downloading" else "Already downloading") }
         }
+    }
+
+    /** Hold back (or your Options key): everything you can do here, each with its key, for when you forget them. */
+    fun options() {
+        if (pod.top.title == "Options") return
+        val holdBack = "Hold " + keysFor(Act.BACK)
+        pod.push(menu("Options") {
+            val st = PlayerHub.playback.value
+            val t = st?.track?.takeIf { st.station == null }
+            fun key(act: Act) = keysFor(act, "")
+            listOfNotNull(
+                if (t != null) Item(if (repo.isFavorite(t.id)) "Unlike" else "Like", sub = key(Act.LIKE) + " \u00b7 " + t.title, arrow = false) { pod.back(); likeNow() } else null,
+                if (t != null) Item("Download", sub = key(Act.DOWNLOAD) + " \u00b7 " + t.title, arrow = false) { pod.back(); downloadNow() } else null,
+                if (t != null) Item("Song Menu", sub = "Hold " + keysFor(Act.SELECT) + " on Now Playing") { pod.back(); nowActions() } else null,
+                if (st?.track != null || st?.station != null) Item(if (st.isPlaying) "Pause" else "Play", sub = keysFor(Act.PLAY), arrow = false) { PlayerHub.togglePlay(); pod.back() } else null,
+                if (st != null) Item("Next", sub = keysFor(Act.NEXT, "Right"), arrow = false) { PlayerHub.next(); pod.back() } else null,
+                if (st != null) Item("Previous", sub = keysFor(Act.PREV, "Left"), arrow = false) { PlayerHub.previous(); pod.back() } else null,
+                if (com.ctify.player.youtube.Chapters.current.value.isNotEmpty()) Item("Chapters") { pod.push(chaptersMenu()) } else null,
+                if (st?.track != null || st?.station != null) Item("Now Playing") { pod.back(); if (pod.top !is NowPlaying) pod.push(NowPlaying()) } else null,
+                Item("Main Menu", arrow = false) { pod.home() },
+                Item("Keys", sub = "See and change every key") { pod.push(keybinds(null)) },
+                Item("Options", sub = holdBack + (keysFor(Act.OPTIONS, "").takeIf { it.isNotEmpty() }?.let { " or $it" } ?: ""), arrow = false) { pod.back() },
+            )
+        })
     }
 
     /** The library, without streamed songs while offline. */
@@ -655,6 +680,7 @@ class Menus(private val a: MainActivity) {
         listOf(
             Item("Layout: ${c.profile.label}", arrow = false) { c.profile = Profile.entries[(c.profile.ordinal + 1) % Profile.entries.size]; refresh() },
             Item("Detect Layout (found ${c.detected.label})", arrow = false) { c.auto(); refresh(); pod.flash(c.profile.label) },
+            Item("Keys", sub = "See and change every key") { pod.push(keybinds(null)) },
             Item("Learn Keys") { pod.push(LearnKeys()) },
             Item("Reset Keys" + if (c.learned.isEmpty()) "" else " (${c.learned.size} learned)", arrow = false) { c.learned = emptyMap(); refresh(); pod.flash("Default keys") },
             Item("Wheel Sensitivity: ${c.sensitivity}") { pod.push(sensitivity()) },
@@ -848,14 +874,18 @@ class Menus(private val a: MainActivity) {
         }
     }
 
-    /** Every action with its key; select one and press a new key for it. */
-    private fun setupKeybinds(): ListScreen = step("Keys \u00B7 3/9") {
+    private fun setupKeybinds(): ListScreen = keybinds { pod.push(setupSounds()) }.also { it.welcome = true }
+
+    /** Every action with its key; select one and press a new key for it. [next] adds Continue (Welcome). */
+    private fun keybinds(next: (() -> Unit)?): ListScreen = menu(if (next != null) "Keys \u00B7 3/9" else "Keys") {
         val c = a.controls
-        listOf(Item("Continue", sub = "Select an action below to give it another key") { pod.push(setupSounds()) }) +
+        val welcome = next != null
+        listOfNotNull(next?.let { Item("Continue", sub = "Select an action below to give it another key") { it() } }) +
             LearnKeys.ALL.map { (act, label) ->
-                Item(label, sub = keysFor(act), arrow = false) { pod.push(LearnKeys(listOf(act to label), merge = true).also { it.welcome = true }) }
+                val keys = keysFor(act, "").ifEmpty { "No key" } + when (act) { Act.BACK -> " (hold: Options)"; Act.SELECT -> " (hold: song menu)"; Act.OPTIONS -> " \u00b7 or hold " + keysFor(Act.BACK); else -> "" }
+                Item(label, sub = keys, arrow = false) { pod.push(LearnKeys(listOf(act to label), merge = true).also { it.welcome = welcome }) }
             } + listOf(
-                Item("Learn All Keys", sub = "Press each button once") { pod.push(LearnKeys().also { it.welcome = true }) },
+                Item("Learn All Keys", sub = "Press each button once, hold one to skip") { pod.push(LearnKeys().also { it.welcome = welcome }) },
                 Item("Reset to Default Keys", arrow = false) { c.learned = emptyMap(); refresh(); pod.flash("Default keys") },
             )
     }
@@ -903,7 +933,7 @@ class Menus(private val a: MainActivity) {
         return Tour(listOf(
             Tour.Page("\u266B", blue.first, blue.second, "Your Music", "Artists, albums, playlists and Cover Flow,", "sorted the iPod way."),
             Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), "Stream and Search", "Search YouTube Music as you type, or mix", "filters: 90s + Rock + Most Popular."),
-            Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", "On Now Playing press " + (if (keypad) "1 to like, 3" else "L to like, K") + " to download.", "Liked songs can save themselves on Wi-Fi."),
+            Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", "Press " + keysFor(Act.LIKE, "") + " to like, " + keysFor(Act.DOWNLOAD, "") + " to download.", "Forgot a key? Hold " + keysFor(Act.BACK) + " for Options."),
             Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), "Radio", "Thousands of live stations by genre or country,", "and a list of the songs you heard."),
             Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), "Styles", "Dress KeyPod in Rockbox themes,", "fitted to your screen."),
             Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), "Offline Mode", "Only the music on your phone,", "nothing goes online."),
@@ -922,8 +952,9 @@ class Menus(private val a: MainActivity) {
             "Back / menu" to keysFor(Act.BACK),
             "Play / pause" to keysFor(Act.PLAY),
             "Previous / next" to keysFor(Act.PREV, "Left").let { p -> "$p / " + keysFor(Act.NEXT, "Right") },
-            "Like (Now Playing)" to if (keypad) "1" else "L",
-            "Download (Now Playing)" to if (keypad) "3" else "K",
+            "Like" to keysFor(Act.LIKE, ""),
+            "Download" to keysFor(Act.DOWNLOAD, ""),
+            "Options (forgot a key?)" to "Hold " + keysFor(Act.BACK),
         ).map { (what, keys) -> Item(what, sub = keys, arrow = false) {} }
     }
 
@@ -934,7 +965,7 @@ class Menus(private val a: MainActivity) {
         val names = codes.filter { k -> android.view.KeyEvent.keyCodeToString(k).let { !it.contains("DPAD") && !it.contains("MEDIA") && !it.contains("ESCAPE") && !it.contains("NUMPAD") } }
             .filter { k -> c.profile == Profile.KEYPAD || k !in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 && k != android.view.KeyEvent.KEYCODE_STAR && k != android.view.KeyEvent.KEYCODE_POUND }
             .map(::keyName).distinct()
-        return names.take(2).joinToString(" or ").ifEmpty { if (dpad == "D-pad") dpad else "D-pad $dpad".lowercase().replaceFirstChar { it.uppercase() } }
+        return names.take(2).joinToString(" or ").ifEmpty { if (dpad.isEmpty()) "" else if (dpad == "D-pad") dpad else "D-pad $dpad".lowercase().replaceFirstChar { it.uppercase() } }
     }
 
     private fun keyName(code: Int): String = when (code) {

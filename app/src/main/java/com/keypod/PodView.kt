@@ -354,6 +354,13 @@ class PodView(val app: MainActivity) : View(app) {
     // ---------- input ----------
 
     fun act(a: Act) {
+        // hotkeys that work on every screen (not while learning or testing keys)
+        if (top !is LearnKeys && top !is KeyTest) when (a) {
+            Act.LIKE -> { app.menus.likeNow(); invalidate(); return }
+            Act.DOWNLOAD -> { app.menus.downloadNow(); invalidate(); return }
+            Act.OPTIONS -> { app.menus.options(); invalidate(); return }
+            else -> {}
+        }
         when (val t = top) {
             is SearchScreen if t.keyboard -> keyboard(t, a)
             is ListScreen -> when (a) {
@@ -364,6 +371,7 @@ class PodView(val app: MainActivity) : View(app) {
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT -> PlayerHub.next()
                 Act.PREV -> PlayerHub.previous()
+                else -> {}
             }
             is PlayerOptions -> when (a) {
                 Act.UP -> { t.sel = (t.sel - 1).coerceAtLeast(0); app.tick() }
@@ -373,6 +381,7 @@ class PodView(val app: MainActivity) : View(app) {
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT -> PlayerHub.next()
                 Act.PREV -> PlayerHub.previous()
+                else -> {}
             }
             is NowPlaying -> when (a) {
                 Act.UP, Act.DOWN -> wheelNow(t, if (a == Act.DOWN) 1 else -1)
@@ -381,6 +390,7 @@ class PodView(val app: MainActivity) : View(app) {
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT, Act.RIGHT -> PlayerHub.next()
                 Act.PREV, Act.LEFT -> PlayerHub.previous()
+                else -> {}
             }
             is KeyTest -> if (a == Act.BACK) back()
             is LearnKeys -> {}
@@ -403,6 +413,7 @@ class PodView(val app: MainActivity) : View(app) {
             }
             Act.BACK -> if (t.query.isEmpty()) back() else t.keyboard = false
             Act.PLAY -> PlayerHub.togglePlay()
+            else -> {}
         }
     }
 
@@ -422,15 +433,7 @@ class PodView(val app: MainActivity) : View(app) {
 
     /** Letters: type into search, else jump to the first row with that letter. */
     fun letter(c: Char): Boolean {
-        // Now Playing: L (1 on keypads) likes the song, K (3) keeps it: downloads it (D is next track)
-        if (top is NowPlaying && top !is PlayerOptions) {
-            when (c.lowercaseChar()) {
-                'l', '1' -> app.menus.likeNow()
-                'k', '3' -> app.menus.downloadNow()
-                else -> return false
-            }
-            invalidate(); return true
-        }
+        if (top is NowPlaying && top !is PlayerOptions) return false
         val t = top as? ListScreen ?: return false
         if (t is SearchScreen) { t.query.append(c); runSearch(t, 450); invalidate(); return true }
         val i = t.items.indexOfFirst { sortKey(it.label).startsWith(c.lowercaseChar()) }

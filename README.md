@@ -66,6 +66,11 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Options** (hold Back, or a key you bind): Like, Download, the song menu, play controls,
+  chapters, Now Playing, Main Menu and Keys, each showing its key, for when you forget them.
+- **Keys** (Settings → Controls → Keys, and in Welcome): every action with its key, including
+  Like (L / 1), Download (K / 3) and Options; select one and press a new key. Keys you bind
+  work on every screen; the default L and K still jump to letters in lists.
 - **Podcasts** (main menu): search any show, Top Shows per language/country and category,
   subscribe (New Episodes gathers the latest from all of them), stream or download episodes
   (saved in Podcasts/KeyPod), carry on where you stopped, speed 0.8–2× without chipmunk voices,

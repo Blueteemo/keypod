@@ -89,6 +89,7 @@ class VideoActivity : Activity() {
             Act.LEFT, Act.PREV, Act.UP -> player.seekTo((player.currentPosition - 10_000).coerceAtLeast(0))
             Act.RIGHT, Act.NEXT, Act.DOWN -> player.seekTo(player.currentPosition + 10_000)
             Act.BACK -> finish()
+            else -> return super.onKeyDown(code, e)
         }
         return true
     }

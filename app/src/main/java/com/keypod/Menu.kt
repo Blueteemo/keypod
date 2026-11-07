@@ -100,6 +100,7 @@ class LearnKeys(
         val ALL = listOf(
             Act.UP to "Scroll up", Act.DOWN to "Scroll down", Act.SELECT to "Select",
             Act.BACK to "Menu / back", Act.PLAY to "Play / pause", Act.PREV to "Previous", Act.NEXT to "Next",
+            Act.LIKE to "Like song", Act.DOWNLOAD to "Download song", Act.OPTIONS to "Options",
         )
     }
     var step = 0

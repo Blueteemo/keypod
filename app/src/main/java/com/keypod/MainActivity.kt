@@ -165,9 +165,14 @@ class MainActivity : Activity() {
             }
         }
         val a = controls.act(code)
-        if (a == Act.SELECT) {
+        // the default L/K still jump to letters in lists; keys you bind yourself act everywhere
+        if ((a == Act.LIKE || a == Act.DOWNLOAD) && code !in controls.learned && pod.top !is NowPlaying) {
+            val ch = e.unicodeChar.toChar()
+            if (ch.isLetterOrDigit() && pod.letter(ch)) return true
+        }
+        if (a == Act.SELECT || a == Act.BACK) {
             if (e.repeatCount == 0) e.startTracking()
-            return true // short press fires on key up, a long press opens the song menu
+            return true // short press fires on key up; holding select opens the song menu, holding back the options
         }
         if (a != null) { pod.act(a); return true }
         val ch = e.unicodeChar.toChar()
@@ -177,6 +182,7 @@ class MainActivity : Activity() {
 
     override fun onKeyLongPress(code: Int, e: KeyEvent): Boolean {
         if (controls.act(code) == Act.SELECT) { pod.longSelect(); return true }
+        if (controls.act(code) == Act.BACK && pod.top !is LearnKeys && pod.top !is KeyTest) { menus.options(); return true }
         return super.onKeyLongPress(code, e)
     }
 
@@ -187,8 +193,9 @@ class MainActivity : Activity() {
             if (skipping) skipping = false else pod.learn(code)
             return true
         }
-        if (top !is KeyTest && controls.act(code) == Act.SELECT) {
-            if (e.isTracking && !e.isCanceled) pod.act(Act.SELECT)
+        val a = controls.act(code)
+        if (top !is KeyTest && (a == Act.SELECT || a == Act.BACK)) {
+            if (e.isTracking && !e.isCanceled) pod.act(a)
             return true
         }
         return super.onKeyUp(code, e)

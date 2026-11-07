@@ -61,6 +61,16 @@ class WheelTest {
         assertEquals(0, w.feed(100f + 80f * Math.cos(Math.PI).toFloat(), 100f, t))
     }
 
+    @Test fun likeAndDownloadAreBindable() {
+        val L = android.view.KeyEvent.KEYCODE_L; val Q = android.view.KeyEvent.KEYCODE_Q
+        assertEquals(Act.LIKE, keyAct(L, Profile.SCROLL_ASSIST, emptyMap()))
+        assertEquals(Act.DOWNLOAD, keyAct(android.view.KeyEvent.KEYCODE_3, Profile.KEYPAD, emptyMap()))
+        val learned = mapOf(Q to Act.LIKE, L to Act.OPTIONS)
+        assertEquals(Act.LIKE, keyAct(Q, Profile.QWERTY, learned))
+        assertEquals(Act.OPTIONS, keyAct(L, Profile.QWERTY, learned))
+        assertEquals(learned, decodeKeys(encodeKeys(learned)))
+    }
+
     @Test fun lyricsWrapWithoutLosingText() {
         val m = { x: String -> x.length.toFloat() } // one unit per character
         assertEquals(listOf("I want to", "hold your", "hand"), wrapText("I want to hold your hand", 10f, m))

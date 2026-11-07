@@ -44,6 +44,7 @@ class Brick : Custom("Brick") {
                 Phase.PLAYING -> {}
             }
             Act.BACK -> v.back()
+            else -> {}
         }
         if (phase == Phase.READY) { bx = paddle; by = 260f - 3f - 8f - 7f }
     }

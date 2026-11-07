@@ -1,6 +1,6 @@
 package com.keypod
 
-enum class Act { UP, DOWN, SELECT, BACK, PLAY, NEXT, PREV, LEFT, RIGHT }
+enum class Act { UP, DOWN, SELECT, BACK, PLAY, NEXT, PREV, LEFT, RIGHT, LIKE, DOWNLOAD, OPTIONS }
 
 /**
  * How fast the wheel is turning, in clicks a second, updated on every movement so speeding up
