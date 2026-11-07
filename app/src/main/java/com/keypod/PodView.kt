@@ -67,6 +67,10 @@ class PodView(val app: MainActivity) : View(app) {
     private var flashUntil = 0L
     private var volumeUntil = 0L
 
+    /** "↓ 3" or "↓ 40%" while something downloads, shown in the title bar like the iPod's sync arrow */
+    var downloading: String? = null
+        set(v) { if (field != v) { field = v; invalidate() } }
+
     /** The phone's volume buttons: Android changes the volume, KeyPod shows its own bar for it. */
     fun volumeKey() { volumeUntil = uptime() + 1500; invalidate(); postInvalidateDelayed(1600) }
     private var searchJob: Job? = null
@@ -266,6 +270,9 @@ class PodView(val app: MainActivity) : View(app) {
     private val cam = android.graphics.Camera()
     private val camM = android.graphics.Matrix()
     private val flipPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
+    /** where the cover sits on screen (selected row's thumbnail, or Now Playing's art): the flip starts there */
+    private val flipFrom = RectF()
+    private val artAt = RectF()
     private var slide: Slide? = null
     /** set while drawing whenever something is mid-animation, so the next frame is scheduled */
     private var busy = false
@@ -283,8 +290,8 @@ class PodView(val app: MainActivity) : View(app) {
     fun push(scr: Screen) {
         scr.openedAt = uptime()
         // a menu opened by holding select comes in on the back of the flipping cover
-        val flip = uptime() - flipAsked < 200 && look == null
-        if (flip) { scr.card = flipCard; scr.flips = true; flipAsked = 0 }
+        val flip = uptime() - flipAsked < 200
+        if (flip) { scr.card = flipCard; scr.flips = true; scr.cardFrom = RectF(flipFrom); flipAsked = 0 }
         if (stack.isNotEmpty()) slide = Slide(top, true, uptime(), fade = scr.welcome || top.welcome, flip = flip)
         stack += scr
         if (scr is ListScreen && scr !is SearchScreen) load(scr)
@@ -339,7 +346,7 @@ class PodView(val app: MainActivity) : View(app) {
     fun back() {
         if (stack.size > 1) {
             val gone = stack.removeAt(stack.size - 1)
-            slide = Slide(gone, false, uptime(), fade = gone.welcome || top.welcome, flip = gone.flips && look == null)
+            slide = Slide(gone, false, uptime(), fade = gone.welcome || top.welcome, flip = gone.flips)
             (top as? ListScreen)?.let { if (it !is SearchScreen) load(it) }
             invalidate()
         } else app.moveTaskToBack(true)
@@ -454,6 +461,7 @@ class PodView(val app: MainActivity) : View(app) {
 
     fun longSelect() {
         flipAsked = uptime()
+        if (top is NowPlaying) flipFrom.set(artAt)
         flipCard = when (val t = top) {
             is ListScreen -> t.items.getOrNull(t.sel)?.let { if (it.cover != null || it.audio != null) Art.get(app, it.cover, it.audio, 300) { invalidate() } ?: Art.get(app, it.cover, it.audio, 96) { invalidate() } else null }
             is NowPlaying -> art()
@@ -637,9 +645,14 @@ class PodView(val app: MainActivity) : View(app) {
         val sl = slide
         if (sl != null) {
             // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
-            val p = progress(sl.start, if (sl.flip) 620 else if (sl.fade) 500 else 300)
-            if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.flip) {
-                if (sl.push) drawFlip(c, sl.from, top, top.card, p) else drawFlip(c, top, sl.from, sl.from.card, 1f - p)
+            val p = progress(sl.start, if (sl.flip && theme == null) 620 else if (sl.fade) 500 else 300)
+            if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.flip && theme != null) {
+                // with a style (KeyPod Layout too) the menu fades in, no flip
+                val q = if (sl.push) p else 1f - p
+                drawScreen(c, if (sl.push) sl.from else top)
+                c.saveLayerAlpha(0f, tb, lw, lh, (255 * q).toInt()); drawScreen(c, if (sl.push) top else sl.from); c.restore()
+            } else if (sl.flip) {
+                if (sl.push) drawFlip(c, sl.from, top, top.card, top.cardFrom, p) else drawFlip(c, top, sl.from, sl.from.card, sl.from.cardFrom, 1f - p)
             } else if (sl.fade) {
                 // Welcome: the old step fades out as the new one fades in
                 c.saveLayerAlpha(0f, tb, lw, lh, (255 * (1f - p)).toInt()); drawScreen(c, sl.from); c.restore()
@@ -670,22 +683,27 @@ class PodView(val app: MainActivity) : View(app) {
      * and turns over (0..0.5), and its back, the [menu], turns the rest of the way while growing to
      * fill the screen (0.5..1). Run backwards when the menu closes.
      */
-    private fun drawFlip(c: Canvas, under: Screen, menu: Screen, card: Bitmap?, p: Float) {
+    private fun drawFlip(c: Canvas, under: Screen, menu: Screen, card: Bitmap?, from: RectF?, p: Float) {
         drawScreen(c, under)
         fill.shader = null; fill.color = Color.argb((110 * minOf(1f, p * 2f)).toInt(), 0, 0, 0)
         c.drawRect(0f, tb, lw, lh, fill)
         val cx = lw / 2; val cy = tb + (lh - tb) / 2
         val side = minOf(lw, lh - tb) * 0.62f
-        fun turned(deg: Float, draw: () -> Unit) {
+        fun turnedAt(deg: Float, x: Float, y: Float, draw: () -> Unit) {
             cam.save(); cam.rotateY(deg); cam.getMatrix(camM); cam.restore()
-            camM.preTranslate(-cx, -cy); camM.postTranslate(cx, cy)
+            camM.preTranslate(-x, -y); camM.postTranslate(x, y)
             c.save(); c.concat(camM); draw(); c.restore()
         }
+        fun turned(deg: Float, draw: () -> Unit) = turnedAt(deg, cx, cy, draw)
         if (p < 0.5f) {
             val q = p / 0.5f
-            val s = side * (0.55f + 0.45f * minOf(1f, q * 1.6f))
-            val r = RectF(cx - s / 2, cy - s / 2, cx + s / 2, cy + s / 2)
-            turned(90f * q) {
+            // the cover lifts off from where it is (the row's thumbnail or the player's art) to the middle, turning as it goes
+            val src = from?.takeIf { it.width() > 1f } ?: RectF(cx - side * 0.3f, cy - side * 0.3f, cx + side * 0.3f, cy + side * 0.3f)
+            val m = ease(minOf(1f, q * 1.25f))
+            val s = src.width() + (side - src.width()) * m
+            val mx = src.centerX() + (cx - src.centerX()) * m; val my = src.centerY() + (cy - src.centerY()) * m
+            val r = RectF(mx - s / 2, my - s / 2, mx + s / 2, my + s / 2)
+            turnedAt(90f * q, mx, my) {
                 fill.color = 0x55000000; c.drawRoundRect(RectF(r.left + 2f, r.top + 3f, r.right + 2f, r.bottom + 3f), 6f, 6f, fill)
                 if (card != null) { c.save(); c.clipRect(r); c.drawBitmap(card, null, r, flipPaint); c.restore() }
                 else {
@@ -733,6 +751,7 @@ class PodView(val app: MainActivity) : View(app) {
         val liked = st?.track?.let { app.app.repository.isFavorite(it.id) } == true
         val L = look ?: run {
             k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
+            downloading?.let { d -> small.color = 0xFF2A69D3.toInt(); c.drawText(d, barL + 4f, tb / 2 + 4f, small) }
             if (liked) { small.color = 0xFFE0245E.toInt(); c.drawText("\u2665", barR - 27f - (if (playing != null) 13f else 0f) - 13f, tb / 2 + 4f, small) }
             return
         }
@@ -750,6 +769,7 @@ class PodView(val app: MainActivity) : View(app) {
             else { r -= 10f; fill.color = L.fg; if (playing) { path.reset(); path.moveTo(r, cy - 4f); path.lineTo(r + 7f, cy); path.lineTo(r, cy + 4f); path.close(); c.drawPath(path, fill) } else { c.drawRect(r, cy - 4f, r + 2.5f, cy + 4f, fill); c.drawRect(r + 4.5f, cy - 4f, r + 7f, cy + 4f, fill) }; r -= 4f }
         }
         if (liked) { val hw = L.font.width("\u2665"); L.text(c, "\u2665", r - hw, cy, L.fg); r -= hw + 4f }
+        downloading?.let { d -> val dw = L.font.width(d); L.text(c, d, r - dw, cy, L.fg); r -= dw + 4f }
         L.text(c, top.title, barL + 6f, cy, L.fg, r - barL - 10f)
         if (L.nextFrame < clock + 1000) postInvalidateDelayed((L.nextFrame - clock).coerceIn(16, 1000))
     }
@@ -832,6 +852,7 @@ class PodView(val app: MainActivity) : View(app) {
             if (rowA < 255) c.saveLayerAlpha(0f, y, w, y + rh, rowA)
             if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
             val on = idx == t.sel
+            if (on) flipFrom.set(2f, y + 2f, 2f + rh - 4f, y + rh - 2f)
             if (on) look?.selection(c, 0f, y, rw, y + rh) ?: run {
                 fill.shader = grad(y, y + rh, 0xFF3CB8FF, 0xFF347AB5)
                 c.drawRect(0f, y, rw, y + rh, fill)
@@ -941,7 +962,6 @@ class PodView(val app: MainActivity) : View(app) {
                     Preview.SETTINGS -> "\u2699" to "Settings"
                     Preview.RADIO -> "\u25C9" to "Live Radio"
                     Preview.PODCASTS -> "\uD83C\uDF99" to "Podcasts"
-                    Preview.GAMES -> "\u25A6" to "Games"
                     else -> "\u2315" to "Search"
                 }
                 val cx = x + (lw - x) / 2; val cy = tb + (lh - tb) / 2
@@ -996,19 +1016,47 @@ class PodView(val app: MainActivity) : View(app) {
             // art turned 35° towards the text with its reflection, as on the iPod classic
             val a = minOf(lh * 0.48f, lw * 0.4f)
             val ay = tb + 24f
+            artAt.set(12f, ay, 12f + a, ay + a)
             k.rotateY(c, 25f * e - 60f * (1f - e), 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, floor, (255 * (0.3f + 0.7f * e)).toInt()) }
             val tx = 22f + a + 24f * (1f - e); val tw = lw - 22f - a - 8f
             val lh2 = maxOf(17f, (look?.font?.height ?: 0) + 3f)
             lines.forEachIndexed { i, s ->
                 say(c, s, tx, ay + a * 0.35f + i * lh2, if (i == 0) text else k.thin, if (i == 0) ink(0xFF000000) else ink(0xFF636567, dim = true), tw)
             }
+            // room under the cover's reflection (taller screens like the Titan): the lyric line and Up Next
+            val byS = lh - 30f - maxOf(0f, (look?.font?.height ?: 0) - 10f)
+            var y = ay + a * 1.3f + 16f
+            if (radio == null) tallExtras(st)?.let { (lyric, next) ->
+                // under the cover's reflection: the line being sung, then what plays next, as many as fit above the bar
+                val rows = listOfNotNull(lyric?.let { it to true }) + next.mapIndexed { i, tr -> ((if (i == 0) "Next: " else "") + tr.title + " \u2013 " + tr.artist) to false }
+                for ((txt, sung) in rows) {
+                    if (y > byS - 8f) break
+                    if (sung) say(c, txt, lw / 2, y, k.thin, ink(0xFF2A69D3), lw - 16f, center = true)
+                    else say(c, txt, lw / 2, y, small, ink(0xFF6A6E75, dim = true), lw - 16f, center = true)
+                    y += if (sung) lh2 else 14f
+                }
+            }
         } else {
-            val a = minOf(lw - 60f, (lh - tb) * 0.46f)
-            val ay = tb + 22f
-            k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, floor) }
+            val L0 = look
+            val by0 = lh - 30f - maxOf(0f, (L0?.font?.height ?: 0) - 10f)
             val lh2 = maxOf(16f, (look?.font?.height ?: 0) + 3f)
+            // tall screens: the live lyric line and the next songs fill the room under the title, the cover takes the rest
+            val extra = if (radio == null) tallExtras(st) else null
+            val extraH = extra?.let { (if (it.first != null) lh2 + 4f else 0f) + if (it.second.isNotEmpty()) 15f + it.second.size * 14f + 6f else 0f } ?: 0f
+            val a = minOf(lw - 40f, (by0 - 8f - tb - 22f - 14f - 3 * lh2 - extraH) / 1.2f).coerceAtLeast(minOf(lw - 60f, (lh - tb) * 0.3f))
+            val ay = tb + 22f
+            artAt.set((lw - a) / 2, ay, (lw + a) / 2, ay + a)
+            k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, floor) }
             lines.forEachIndexed { i, s ->
                 say(c, s, lw / 2, ay + a * 1.2f + 14f + i * lh2, if (i == 0) text else k.thin, if (i == 0) ink(0xFF000000) else ink(0xFF636567, dim = true), lw - 16f, center = true)
+            }
+            if (extra != null) {
+                var y = ay + a * 1.2f + 14f + 3 * lh2 + 2f
+                extra.first?.let { lyric -> say(c, lyric, lw / 2, y, k.thin, ink(0xFF2A69D3), lw - 16f, center = true); y += lh2 + 4f }
+                if (extra.second.isNotEmpty()) {
+                    say(c, "Up Next", 10f, y, small, ink(0xFF8A8F96, dim = true)); y += 15f
+                    extra.second.forEach { tr -> say(c, tr.title + " \u2013 " + tr.artist, 10f, y, small, ink(0xFF4A4D52, dim = true), lw - 20f); y += 14f }
+                }
             }
         }
         val L = look
@@ -1043,6 +1091,22 @@ class PodView(val app: MainActivity) : View(app) {
     private var lyricAt = 0L
     private var lyricCur = -1
     private var lyricPrev = -1
+
+    /**
+     * For tall Now Playing: the lyric line being sung (when synced lyrics are already known) and up
+     * to three songs that play next; null when the screen has no room for them.
+     */
+    private fun tallExtras(st: NowState): Pair<String?, List<com.ctify.player.data.Track>>? {
+        val tr = st.track ?: return null
+        if (lyricsFor != tr.id) {
+            lyricsFor = tr.id; lyrics = cachedWords(tr)
+            if (lyrics == null) scope.launch { val x = runCatching { words(tr) }.getOrDefault(Lyrics.NONE); if (lyricsFor == tr.id) { lyrics = x; invalidate() } }
+        }
+        val line = lyrics?.synced?.let { s -> s.getOrNull(Lrc.indexAt(s, st.progressMs.toLong()))?.text?.takeIf { it.isNotBlank() } }
+        val ui = PlayerHub.ui.value
+        val next = ui.queueIds.drop(ui.currentIndex + 1).take(3).mapNotNull { app.app.repository.trackById(it) }
+        return line to next
+    }
 
     /** Lyrics for songs, the transcript for podcast episodes. */
     private fun cachedWords(t: com.ctify.player.data.Track) = if (Podcasts.isEpisode(t.id)) Podcasts.cachedTranscript(t.id) else LyricsRepository.cached(t)
@@ -1346,7 +1410,12 @@ class PodView(val app: MainActivity) : View(app) {
         c.save()
         c.clipRect(uiRect)
         c.translate(uiRect.left.toFloat(), uiRect.top.toFloat())
-        if (sl != null) {
+        if (sl != null && sl.flip) {
+            // a style's hold-select menu just fades in over the list (and out again), no flip
+            val q = if (sl.push) p else 1f - p
+            drawThemedScreen(c, t, if (sl.push) sl.from else scr, w, h, font, fg, bg)
+            c.saveLayerAlpha(0f, 0f, w, h, (255 * q).toInt()); drawThemedScreen(c, t, if (sl.push) scr else sl.from, w, h, font, fg, bg); c.restore()
+        } else if (sl != null) {
             val dir = if (sl.push) -1f else 1f
             c.save(); c.translate(dir * w * p, 0f); drawThemedScreen(c, t, sl.from, w, h, font, fg, bg); c.restore()
             c.save(); c.translate(-dir * w * (1f - p), 0f); drawThemedScreen(c, t, scr, w, h, font, fg, bg); c.restore()

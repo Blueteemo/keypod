@@ -26,7 +26,7 @@ class Item(
 )
 
 /** Main-menu preview panes, as on the iPod classic (after ipod-classic-js). */
-enum class Preview { ART, NOW, SETTINGS, RADIO, GAMES, SEARCH, PODCASTS }
+enum class Preview { ART, NOW, SETTINGS, RADIO, SEARCH, PODCASTS }
 
 sealed class Screen(val title: String) {
     /** part of the Welcome steps: fades instead of sliding, rows fade in one after another */
@@ -36,6 +36,7 @@ sealed class Screen(val title: String) {
     /** opened by holding select: it came in on the back of this cover, and flips back when closed */
     var flips = false
     var card: android.graphics.Bitmap? = null
+    var cardFrom: android.graphics.RectF? = null
 }
 
 /** A screen that draws and handles the wheel itself: Cover Flow, games. */
