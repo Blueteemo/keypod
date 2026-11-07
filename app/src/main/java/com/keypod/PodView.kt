@@ -109,6 +109,9 @@ class PodView(val app: MainActivity) : View(app) {
     /** Fit: Fill Screen — the theme's own frames, made taller by stretching a few quiet rows of each */
     var fillScreen = false
         set(v) { field = v; splitAt.clear(); invalidate() }
+    /** Fill Screen (Repeat): the extra room repeats a strip of the theme instead of stretching one row */
+    var fillRepeat = false
+        set(v) { field = v; invalidate() }
     /** theme pixels added to the theme's height to fill a taller screen */
     private var gap = 0
     /** of [gap], what goes above the theme's top row so its status bar reaches up around the camera */
@@ -143,7 +146,7 @@ class PodView(val app: MainActivity) : View(app) {
         val fc = Canvas(b)
         fc.scale(ts, ts)
         val range = draw(fc)
-        val rows = splitAt.getOrPut(key to range) { quietRows(b, t, skin, range) }
+        val rows = splitAt.getOrPut(Triple(key, range, fillRepeat)) { quietRows(b, t, skin, range) }
         lastSplit = rows
         val w = t.lcdW.toFloat()
         var srcY = 0; var dstY = 0f
@@ -153,8 +156,18 @@ class PodView(val app: MainActivity) : View(app) {
             val py = (r * ts).toInt().coerceIn(0, bh - 1)
             srcR.set(0, srcY, bw, py); dstR.set(0f, dstY, w, dstY + (py - srcY) / ts); c.drawBitmap(b, srcR, dstR, sysPaint)
             dstY = dstR.bottom
-            srcR.set(0, py, bw, py + 1); dstR.set(0f, dstY, w, dstY + share(i)); c.drawBitmap(b, srcR, dstR, sysPaint)
-            dstY = dstR.bottom; srcY = py
+            val room = share(i).toFloat()
+            if (fillRepeat) {
+                // an 8-pixel strip tiles cleanly over the dither patterns pixel themes use; the frame
+                // carries on from the strip's own start below it, so the joins don't show
+                val band = minOf(bh - py, maxOf(1, (8 * ts).toInt()))
+                val bandH = band / ts
+                c.save(); c.clipRect(0f, dstY, w, dstY + room)
+                var y = dstY
+                while (y < dstY + room) { srcR.set(0, py, bw, py + band); dstR.set(0f, y, w, y + bandH); c.drawBitmap(b, srcR, dstR, sysPaint); y += bandH }
+                c.restore()
+            } else { srcR.set(0, py, bw, py + 1); dstR.set(0f, dstY, w, dstY + room); c.drawBitmap(b, srcR, dstR, sysPaint) }
+            dstY += room; srcY = py
         }
         srcR.set(0, srcY, bw, bh); dstR.set(0f, dstY, w, dstY + (bh - srcY) / ts); c.drawBitmap(b, srcR, dstR, sysPaint)
     }
@@ -193,6 +206,8 @@ class PodView(val app: MainActivity) : View(app) {
             if (r < t.lcdH / 10 || r > t.lcdH * 9 / 10) score += busyRow / 2
             scores[r - lo] = score * 64 + abs(r - (lo + hi) / 2) // ties go to the middle
         }
+        // repeating copies a whole 8-row strip, so the whole strip has to be quiet, not just its first row
+        if (fillRepeat) for (i in scores.indices) for (k in 1 until 8) scores[i] += scores.getOrElse(i + k) { busyRow * 64 }
         val order = scores.indices.sortedBy { scores[it] }
         val best = scores[order[0]]
         val picked = ArrayList<Int>()

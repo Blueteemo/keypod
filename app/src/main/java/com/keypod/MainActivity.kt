@@ -197,7 +197,8 @@ class MainActivity : Activity() {
             t.onSuccess { if (styles.current == id) {
                 val fit = styles.fit(s.id)
                 pod.look = if (fit == Styles.LAYOUT) com.keypod.rockbox.Look(it) else null
-                pod.fillScreen = fit == Styles.FILL
+                pod.fillScreen = fit == Styles.FILL || fit == Styles.FILL_REPEAT
+                pod.fillRepeat = fit == Styles.FILL_REPEAT
                 pod.theme = it
             } }
             t.onFailure {

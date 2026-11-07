@@ -495,7 +495,7 @@ class Menus(private val a: MainActivity) {
         listOf(
             Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
             Item("Fit: " + a.styles.fit(s.id), arrow = false) {
-                val modes = listOf(Styles.ORIGINAL, Styles.FILL, Styles.LAYOUT)
+                val modes = listOf(Styles.ORIGINAL, Styles.FILL, Styles.FILL_REPEAT, Styles.LAYOUT)
                 a.styles.setFit(s.id, modes[(modes.indexOf(a.styles.fit(s.id)) + 1) % modes.size])
                 if (a.styles.current == s.id) a.applyStyle(s.id)
                 refresh()

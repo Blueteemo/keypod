@@ -152,6 +152,7 @@ class Styles(private val ctx: Context) {
     companion object {
         const val ORIGINAL = "Original"
         const val FILL = "Fill Screen"
+        const val FILL_REPEAT = "Fill Screen (Repeat)"
         const val LAYOUT = "KeyPod Layout"
         const val AGENT = "KeyPod/${BuildConfig.VERSION_NAME} (Android; Rockbox themes)"
         const val SITE = "https://themes.rockbox.org"

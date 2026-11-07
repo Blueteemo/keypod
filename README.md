@@ -70,7 +70,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   top 30), with previews; pick one to install it. Hold select on a style for **Fit**: Original
   draws the theme exactly as made (scaled, with bands on screens of another shape); Fill Screen
   keeps everything the theme draws but makes it as tall as your screen, adding the room in a few
-  quiet rows of its background (menus get more rows, Now Playing spreads out); KeyPod
+  quiet rows of its background (menus get more rows, Now Playing spreads out); Fill Screen (Repeat)
+  does the same by repeating a quiet strip of the theme instead of stretching a row, which suits
+  textured and dithered backgrounds; KeyPod
   Layout keeps KeyPod's own layout for your screen and camera cutout and dresses it in the
   theme's colours, font, selection bar, background picture, battery and play icons and bar
   pictures. The site has lost its theme files, so KeyPod fetches them from the Internet
