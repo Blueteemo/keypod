@@ -61,6 +61,15 @@ class WheelTest {
         assertEquals(0, w.feed(100f + 80f * Math.cos(Math.PI).toFloat(), 100f, t))
     }
 
+    @Test fun lyricsWrapWithoutLosingText() {
+        val m = { x: String -> x.length.toFloat() } // one unit per character
+        assertEquals(listOf("I want to", "hold your", "hand"), wrapText("I want to hold your hand", 10f, m))
+        assertEquals(listOf("abcdefghij", "klm"), wrapText("abcdefghijklm", 10f, m))
+        assertEquals(listOf(""), wrapText("", 10f, m))
+        val long = "And when I touch you I feel happy inside, it's such a feeling"
+        assertEquals(long.split(" ").joinToString(""), wrapText(long, 12f, m).joinToString(" ").split(" ").joinToString(""))
+    }
+
     @Test fun filtersBecomeOneSearch() {
         assertEquals("best 90s rock hits", mixQuery(Filters(genre = "Rock", decade = "1990s")))
         assertEquals("best 2000s hits", mixQuery(Filters(decade = "2000s")))

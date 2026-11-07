@@ -954,6 +954,16 @@ class PodView(val app: MainActivity) : View(app) {
         }
     }
 
+    /** Lyrics wrapped to the column: each lyric line's rows, where it starts and how tall it is. */
+    private class LyricLayout(val key: Any, val blocks: List<List<String>>, val tops: FloatArray, val heights: FloatArray)
+    private var lyricLayout: LyricLayout? = null
+    /** the lyrics' scroll position glides from [lyricFrom] to [lyricTo], starting at [lyricAt] */
+    private var lyricFrom = 0f
+    private var lyricTo = 0f
+    private var lyricAt = 0L
+    private var lyricCur = -1
+    private var lyricPrev = -1
+
     private fun drawLyrics(c: Canvas, t: NowPlaying, st: NowState) {
         val track = st.track ?: return center(c, "No lyrics for radio", lw, lh / 2)
         if (lyricsFor != track.id) {
@@ -964,20 +974,74 @@ class PodView(val app: MainActivity) : View(app) {
                 if (lyricsFor == track.id) { lyrics = l; invalidate() }
             }
         }
+        val L = look
+        // a style's lyrics keep its look and stay still; the iPod look glides
+        val anim = L == null
+        val top = tb + 22f; val bottom = lh - 6f
+        var x0 = 8f; val x1 = lw - 8f
+        if (lh >= lw * 0.9f) {
+            // taller screens: the cover on the left, the lyrics beside it
+            val size = minOf(lw * 0.36f, (bottom - top) * 0.6f)
+            k.reflected(c, art(), 8f, top + (bottom - top - size * 1.3f) / 2, size, L?.bg ?: 0xFFFFFFFF.toInt())
+            x0 = 8f + size + 10f
+        }
+        val cx = (x0 + x1) / 2
+        val aw = x1 - x0
         val l = lyrics ?: return center(c, "Loading lyrics\u2026", lw, lh / 2)
         if (!l.found) return center(c, "No lyrics found", lw, lh / 2)
         val synced = l.synced
         val rows = synced?.map { it.text } ?: l.plain.orEmpty().lines()
+        if (rows.isEmpty()) return center(c, "No lyrics found", lw, lh / 2)
         val cur = synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
-        val lineH = maxOf(17f, (look?.font?.height ?: 0) + 3f)
-        val visible = ((lh - tb - 26f) / lineH).toInt()
-        val first = if (synced != null) (cur - visible / 2).coerceAtLeast(0) else t.lyricTop.coerceAtMost(maxOf(0, rows.size - visible))
-        for (i in 0 until visible) {
-            val idx = first + i
-            if (idx >= rows.size) break
-            val col = if (idx == cur) look?.let { l -> l.theme.selStart.takeIf { Look.gap(it, l.bg) > 0.25f } ?: l.fg } ?: 0xFF2A69D3.toInt()
-                else if (synced != null) ink(0xFF707070, dim = true) else ink(0xFF202020)
-            say(c, rows[idx], lw / 2, tb + 34f + i * lineH, text, col, lw - 16f, center = true)
+        val lineH = maxOf(15f, (L?.font?.height ?: 0) + 3f)
+        val measure: (String) -> Float = { s -> L?.font?.width(s) ?: text.measureText(s) }
+        val key = Triple(l, aw, L)
+        val fresh = lyricLayout?.key != key
+        val lay = lyricLayout?.takeIf { !fresh } ?: run {
+            // room for the current line growing a little, so it still fits once it's bigger
+            val blocks = rows.map { r -> if (r.isBlank()) listOf("") else wrapText(r, aw / 1.1f, measure) }
+            val tops = FloatArray(blocks.size); val hs = FloatArray(blocks.size)
+            var y = 0f
+            blocks.forEachIndexed { i, b -> tops[i] = y; hs[i] = b.size * lineH; y += hs[i] + 5f }
+            LyricLayout(key, blocks, tops, hs).also { lyricLayout = it }
+        }
+        val areaH = bottom - top
+        val target = if (synced != null) { if (cur < 0) -areaH / 2 + lineH else lay.tops[cur] + lay.heights[cur] / 2 - areaH / 2 }
+            else lay.tops[t.lyricTop.coerceIn(0, rows.size - 1)]
+        val clock = uptime()
+        if (fresh) { lyricFrom = target; lyricTo = target; lyricCur = cur; lyricPrev = -1; lyricAt = 0L }
+        else if (target != lyricTo || cur != lyricCur) {
+            // start the glide from wherever the text is now
+            val p0 = if (anim) ease(((clock - lyricAt) / 400f).coerceIn(0f, 1f)) else 1f
+            lyricFrom += (lyricTo - lyricFrom) * p0
+            lyricTo = target; lyricAt = clock
+            if (cur != lyricCur) { lyricPrev = lyricCur; lyricCur = cur }
+        }
+        val p = if (anim) progress(lyricAt, 400) else 1f
+        val off = lyricFrom + (lyricTo - lyricFrom) * p
+        val blue = L?.let { lk -> lk.theme.selStart.takeIf { Look.gap(it, lk.bg) > 0.25f } ?: lk.fg } ?: 0xFF2A69D3.toInt()
+        c.save(); c.clipRect(x0 - 4f, top, x1 + 4f, bottom)
+        lay.blocks.forEachIndexed { i, block ->
+            val y = top + lay.tops[i] - off
+            if (y + lay.heights[i] < top || y > bottom) return@forEachIndexed
+            val col = when {
+                synced == null -> ink(0xFF202020)
+                i == cur -> blue
+                i < cur -> ink(0xFFA3A7AD, dim = true)
+                else -> L?.fg ?: 0xFF4A4D52.toInt()
+            }
+            // the current line grows a little as it arrives, the one before shrinks back
+            val sc = when { !anim -> 1f; i == cur -> 1f + 0.1f * p; i == lyricPrev -> 1f + 0.1f * (1f - p); else -> 1f }
+            c.save(); c.scale(sc, sc, cx, y + lay.heights[i] / 2)
+            block.forEachIndexed { r, s -> say(c, s, cx, y + r * lineH + lineH * 0.72f, text, col, aw * 2f, center = true) }
+            c.restore()
+        }
+        c.restore()
+        if (anim) {
+            // soft edges where lines come and go
+            fill.shader = LinearGradient(0f, top, 0f, top + 14f, 0xFFFFFFFF.toInt(), 0x00FFFFFF, Shader.TileMode.CLAMP); c.drawRect(x0 - 4f, top, x1 + 4f, top + 14f, fill)
+            fill.shader = LinearGradient(0f, bottom - 14f, 0f, bottom, 0x00FFFFFF, 0xFFFFFFFF.toInt(), Shader.TileMode.CLAMP); c.drawRect(x0 - 4f, bottom - 14f, x1 + 4f, bottom, fill)
+            fill.shader = null
         }
     }
 
@@ -1376,12 +1440,15 @@ class PodView(val app: MainActivity) : View(app) {
                 else -> l.synced?.map { it.text } ?: l.plain.orEmpty().lines()
             }
             val cur = l?.synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
+            // the theme's font and colours, long lines wrapped, nothing animated
+            val blocks = rows.map { r -> wrapText(r, w - 4f) { font.width(it) } }
+            val flat = blocks.flatMapIndexed { i, b -> b.map { i to it } }
             val visible = maxOf(1, (h / rh).toInt())
-            val first = if (cur >= 0) (cur - visible / 2).coerceAtLeast(0) else n.lyricTop.coerceAtMost(maxOf(0, rows.size - visible))
+            val curRow = flat.indexOfFirst { it.first == cur }
+            val first = if (cur >= 0 && curRow >= 0) (curRow + blocks[cur].size / 2 - visible / 2).coerceAtLeast(0)
+                else flat.indexOfFirst { it.first >= n.lyricTop }.coerceAtLeast(0).coerceAtMost(maxOf(0, flat.size - visible))
             for (i in 0 until visible) {
-                val idx = first + i
-                if (idx >= rows.size) break
-                val e = ellipsize(font, rows[idx], w)
+                val (idx, e) = flat.getOrNull(first + i) ?: break
                 val y = i * rh
                 if (idx == cur) { fill.color = fg; c.drawRect(0f, y, w, y + rh, fill) }
                 font.draw(c, e, (w - font.width(e)) / 2, y, if (idx == cur) bg else fg)

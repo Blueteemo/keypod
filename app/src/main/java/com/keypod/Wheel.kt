@@ -100,3 +100,25 @@ fun time(ms: Long): String { val s = maxOf(0L, ms) / 1000; return "%d:%02d".form
 
 /** iPod ordering: case-insensitive, leading "The " ignored. */
 fun sortKey(s: String) = s.trim().lowercase().removePrefix("the ").trimStart()
+
+/** Word-wraps [s] into lines no wider than [w]; a word longer than a line is split. Never shortens the text. */
+fun wrapText(s: String, w: Float, measure: (String) -> Float): List<String> {
+    val out = ArrayList<String>()
+    var line = ""
+    for (word in s.trim().split(Regex("\\s+"))) {
+        if (word.isEmpty()) continue
+        val joined = if (line.isEmpty()) word else "$line $word"
+        if (measure(joined) <= w) { line = joined; continue }
+        if (line.isNotEmpty()) out += line
+        line = word
+        // a single word wider than the line: cut it where it fits
+        while (measure(line) > w && line.length > 1) {
+            var n = line.length - 1
+            while (n > 1 && measure(line.substring(0, n)) > w) n--
+            out += line.substring(0, n)
+            line = line.substring(n)
+        }
+    }
+    if (line.isNotEmpty() || out.isEmpty()) out += line
+    return out
+}

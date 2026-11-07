@@ -66,6 +66,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Lyrics** (select twice on Now Playing): long lines wrap so every word shows; synced lyrics
+  glide to the current line, which grows a little and turns blue while sung lines fade to grey.
+  Taller screens put the cover on the left and the lyrics beside it. With a Rockbox style the
+  lyrics use the theme's font and colours, without animation.
 - **Background playback** with lock screen and notification controls; unplugging headphones pauses.
 - **Sharp artwork**: streamed covers are fetched at 600 px (Settings → Artwork: Standard 300,
   High 600 or Maximum 1200).
