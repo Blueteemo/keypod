@@ -66,6 +66,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Back to where you picked it**: Now Playing remembers the menus you started the music or
+  episode from; Back walks through them again (episode list, show, your search with its
+  results, Podcasts), even if you opened Now Playing from the main menu. Podcasts also keeps
+  Recent Searches.
 - **Options** (hold Back, or a key you bind): Like, Download, the song menu, play controls,
   chapters, Now Playing, Main Menu and Keys, each showing its key, for when you forget them.
 - **Keys** (Settings → Controls → Keys, and in Welcome): every action with its key, including

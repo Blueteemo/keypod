@@ -232,6 +232,7 @@ class Menus(private val a: MainActivity) {
         if (PlayerHub.remote == null) return pod.flash("Player is starting\u2026")
         repo.remember(tracks)
         PlayerHub.playQueue(tracks.map { it.id }, index)
+        pod.origin = pod.stack.filter { it !is NowPlaying && it.title != "Options" }
         pod.push(NowPlaying())
     }
 
@@ -496,6 +497,7 @@ class Menus(private val a: MainActivity) {
         val lang = Podcasts.lang
         listOfNotNull(
             if (online) Item("Search\u2026", preview = Preview.SEARCH) { pod.push(podSearch()) } else null,
+            if (online && Podcasts.recentSearches().isNotEmpty()) Item("Recent Searches") { pod.push(recentSearches()) } else null,
             if (online) Item("Top Shows", sub = lang.label) { pod.push(topShows()) } else null,
             if (online) Item("New Episodes", sub = "From your subscriptions") {
                 pod.push(menu("New Episodes", "Subscribe to shows to see their new episodes here") { episodeRows(Podcasts.newEpisodes()) })
@@ -513,15 +515,23 @@ class Menus(private val a: MainActivity) {
         )
     }
 
-    private fun podSearch() = SearchScreen("Search Podcasts") { q -> showRows(Podcasts.search(q)).ifEmpty { listOf(Item("No shows found", arrow = false) {}) } }
+    private fun podSearch() = SearchScreen("Search Podcasts") { q ->
+        // a search counts once you open one of its shows (not every half-typed word)
+        showRows(Podcasts.search(q)) { Podcasts.rememberSearch(q) }.ifEmpty { listOf(Item("No shows found", arrow = false) {}) }
+    }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+    private fun recentSearches(): ListScreen = menu("Recent Searches", "No searches yet") {
+        Podcasts.recentSearches().map { q -> Item(q) { pod.push(menu(q, "No shows found") { showRows(Podcasts.search(q)) { Podcasts.rememberSearch(q) } }) } } +
+            if (Podcasts.recentSearches().isNotEmpty()) listOf(Item("Clear Recent Searches", arrow = false) { Podcasts.clearSearches(); refresh() }) else emptyList()
+    }
 
     private fun topShows(): ListScreen = menu("Top Shows") {
         listOf(Item("All Categories") { pod.push(menu("Top Shows", "No shows") { showRows(Podcasts.top(null)) }) }) +
             Podcasts.GENRES.map { g -> Item(g.first) { pod.push(menu(g.first, "No shows") { showRows(Podcasts.top(g)) }) } }
     }
 
-    private fun showRows(shows: List<Podcasts.Show>) = shows.map { s ->
-        Item(s.title, sub = s.author, cover = s.image) { pod.push(showMenu(s)) }
+    private fun showRows(shows: List<Podcasts.Show>, opened: () -> Unit = {}) = shows.map { s ->
+        Item(s.title, sub = s.author, cover = s.image) { opened(); pod.push(showMenu(s)) }
     }
 
     private fun showMenu(s: Podcasts.Show): ListScreen = menu(s.title, "No episodes") {

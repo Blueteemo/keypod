@@ -307,6 +307,15 @@ object Podcasts {
             .flatMap { it.await() }.sortedByDescending { it.first.date }.take(60)
     }
 
+    fun recentSearches(): List<String> = prefs.getString("pod_searches", "").orEmpty().split('\n').filter { it.isNotBlank() }
+
+    fun rememberSearch(q: String) {
+        val list = (listOf(q.trim()) + recentSearches().filter { !it.equals(q.trim(), true) }).take(15)
+        prefs.edit().putString("pod_searches", list.joinToString("\n")).apply()
+    }
+
+    fun clearSearches() = prefs.edit().remove("pod_searches").apply()
+
     fun markUnplayed(id: String) = prefs.edit().remove("pod_pos:$id").apply()
 
     // ---------- downloads (Podcasts/KeyPod) ----------

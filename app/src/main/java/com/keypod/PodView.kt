@@ -307,6 +307,21 @@ class PodView(val app: MainActivity) : View(app) {
         invalidate()
     }
 
+    /** the menus the playing queue was started from; Back on Now Playing walks through them again */
+    var origin: List<Screen>? = null
+
+    private fun backFromNow() {
+        val o = origin
+        // opened from somewhere else (main menu, Options): go back to where the music was picked
+        if (!o.isNullOrEmpty() && stack.size >= 2 && stack[stack.size - 2] !== o.last()) {
+            val gone = stack.removeAt(stack.size - 1)
+            stack.clear(); stack.addAll(o)
+            slide = Slide(gone, false, uptime())
+            (top as? ListScreen)?.let { if (it !is SearchScreen) load(it) }
+            invalidate()
+        } else back()
+    }
+
     fun back() {
         if (stack.size > 1) {
             val gone = stack.removeAt(stack.size - 1)
@@ -386,7 +401,7 @@ class PodView(val app: MainActivity) : View(app) {
             is NowPlaying -> when (a) {
                 Act.UP, Act.DOWN -> wheelNow(t, if (a == Act.DOWN) 1 else -1)
                 Act.SELECT -> { t.mode = NowMode.entries[(t.mode.ordinal + 1) % NowMode.entries.size]; t.lyricTop = 0; app.tick() }
-                Act.BACK -> if (t.mode != NowMode.VOLUME) t.mode = NowMode.VOLUME else back()
+                Act.BACK -> if (t.mode != NowMode.VOLUME) t.mode = NowMode.VOLUME else if (t is PlayerOptions) back() else backFromNow()
                 Act.PLAY -> PlayerHub.togglePlay()
                 Act.NEXT, Act.RIGHT -> PlayerHub.next()
                 Act.PREV, Act.LEFT -> PlayerHub.previous()
