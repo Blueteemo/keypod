@@ -13,6 +13,7 @@ import com.ctify.player.youtube.YouTubeSource
 import com.ctify.player.youtube.YtBrowse
 import com.ctify.player.youtube.YtPlaylistRef
 import com.ctify.player.youtube.YtSong
+import com.ctify.player.net.NetworkGate
 import com.ctify.player.youtube.download.DownloadState
 import com.ctify.player.youtube.download.Downloads
 import androidx.media3.common.Player
@@ -34,13 +35,74 @@ class Menus(private val a: MainActivity) {
 
     // ---------- main ----------
 
+    // ---------- likes, downloads, offline ----------
+
+    /** downloaded songs, by library id and by YouTube id, for the ↓ mark */
+    @Volatile private var savedIds = emptySet<String>()
+
+    /** Keeps [savedIds] current and, when on Wi-Fi, fetches liked songs that aren't saved yet. */
+    fun start() {
+        pod.scope.launch {
+            Downloads.all().collect { l ->
+                val done = l.filter { it.state == DownloadState.DONE }
+                savedIds = done.mapNotNull { it.trackId }.toSet() + done.map { it.videoId }
+                pod.invalidate()
+            }
+        }
+        pod.scope.launch { kotlinx.coroutines.delay(3000); autoSave(repo.favoriteTracks()) }
+    }
+
+    private fun isSaved(t: Track) = t.id in savedIds || t.ytVideoId()?.let { it in savedIds } == true
+    private fun marks(t: Track): String? =
+        ((if (repo.isFavorite(t.id)) "\u2665" else "") + (if (isSaved(t)) "\u2193" else "")).ifEmpty { null }
+
+    private val prefs get() = a.getSharedPreferences("keypod", android.content.Context.MODE_PRIVATE)
+    private var autoLiked: Boolean
+        get() = prefs.getBoolean("auto_liked", false)
+        set(v) { prefs.edit().putBoolean("auto_liked", v).apply() }
+
+    /** Download Liked Songs: streamed liked songs are saved, on Wi-Fi only. */
+    private fun autoSave(tracks: List<Track>) {
+        // shortcut: checked when a song is liked, at start and when switched on; liking on mobile data waits for the next of those
+        if (!autoLiked || NetworkGate.offline.value || NetworkGate.isMetered()) return
+        val songs = tracks.filter { it.isStreamed() && !isSaved(it) && it.ytVideoId() != null }.map { it.toYtSong() }
+        if (songs.isNotEmpty()) pod.scope.launch { Downloads.enqueue(songs) }
+    }
+
+    private fun toggleLike(t: Track): Boolean {
+        repo.remember(listOf(t)); repo.toggleFavorite(t.id)
+        val on = repo.isFavorite(t.id)
+        if (on) autoSave(listOf(t))
+        return on
+    }
+
+    /** Now Playing's L key: like or unlike the playing song. */
+    fun likeNow() {
+        val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing to like")
+        pod.flash(if (toggleLike(t)) "\u2665 Liked" else "Unliked")
+    }
+
+    /** Now Playing's K key: download the playing song. */
+    fun downloadNow() {
+        val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing playing")
+        when {
+            isSaved(t) || !t.isStreamed() -> pod.flash("Already on your phone")
+            t.ytVideoId() == null -> pod.flash("This one can't be downloaded")
+            else -> pod.scope.launch { val n = Downloads.enqueue(listOf(t.toYtSong())); pod.flash(if (n > 0) "\u2193 Downloading" else "Already downloading") }
+        }
+    }
+
+    /** The library, without streamed songs while offline. */
+    private fun lib(tracks: List<Track> = repo.tracks.value) = if (NetworkGate.offline.value) tracks.filter { !it.isStreamed() || isSaved(it) } else tracks
+
     fun main(): ListScreen = menu("KeyPod") {
         val st = PlayerHub.playback.value
+        val online = !NetworkGate.offline.value
         listOfNotNull(
             Item("Music") { pod.push(music()) },
-            Item("Discover") { pod.push(discover()) },
-            Item("Search", preview = Preview.SEARCH) { pod.push(searchMenu()) },
-            Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) },
+            if (online) Item("Discover") { pod.push(discover()) } else null,
+            if (online) Item("Search", preview = Preview.SEARCH) { pod.push(searchMenu()) } else null,
+            if (online) Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) } else null,
             Item("Extras", preview = Preview.GAMES) { pod.push(extras()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
@@ -49,7 +111,7 @@ class Menus(private val a: MainActivity) {
     }
 
     private fun shuffleAll() {
-        val all = repo.tracks.value
+        val all = lib()
         if (all.isEmpty()) return pod.flash("No music found")
         play(all.shuffled(), 0)
     }
@@ -61,7 +123,7 @@ class Menus(private val a: MainActivity) {
     }
 
     /** Albums for Cover Flow, in the same order as the Albums menu. */
-    private fun coverFlow() = CoverFlow(repo.tracks.value.groupBy { it.album }.toSortedMap(compareBy(::sortKey)).values.map { a -> a.sortedBy { it.title } }) { album, i ->
+    private fun coverFlow() = CoverFlow(lib().groupBy { it.album }.toSortedMap(compareBy(::sortKey)).values.map { a -> a.sortedBy { it.title } }) { album, i ->
         play(album, i)
     }
 
@@ -70,8 +132,8 @@ class Menus(private val a: MainActivity) {
             Item("Cover Flow") { pod.push(coverFlow()) },
             Item("Playlists") { pod.push(playlists()) },
             Item("Artists") { pod.push(artists()) },
-            Item("Albums") { pod.push(albums("Albums", repo.tracks.value)) },
-            Item("Songs") { pod.push(songs("Songs", repo.tracks.value.sortedBy { sortKey(it.title) })) },
+            Item("Albums") { pod.push(albums("Albums", lib())) },
+            Item("Songs") { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) })) },
             Item("Downloads") { pod.push(downloads()) },
             Item("Music Videos") { pod.push(savedVideos()) },
         )
@@ -80,19 +142,19 @@ class Menus(private val a: MainActivity) {
     private fun playlists(): ListScreen = menu("Playlists") {
         val lists = repo.playlists.value
         listOf(
-            Item(OTG) { pod.push(songs(OTG, repo.playlistTracks(OTG), clear = true)) },
-            Item("Liked Songs") { pod.push(songs("Liked Songs", repo.favoriteTracks())) },
+            Item(OTG) { pod.push(songs(OTG, lib(repo.playlistTracks(OTG)), clear = true)) },
+            Item("Liked Songs") { pod.push(songs("Liked Songs", lib(repo.favoriteTracks()))) },
             Item("Recently Played") { pod.launchList("Recently Played") { repo.recentlyPlayed(50).first() } },
             Item("Top 25 Most Played") { pod.launchList("Top 25 Most Played") { repo.mostPlayed(25).first() } },
-        ) + lists.filter { it.name != OTG }.map { p -> Item(p.name) { pod.push(songs(p.name, repo.playlistTracks(p.name))) } }
+        ) + lists.filter { it.name != OTG }.map { p -> Item(p.name) { pod.push(songs(p.name, lib(repo.playlistTracks(p.name)))) } }
     }
 
     private fun PodView.launchList(title: String, get: suspend () -> List<Track>): Unit =
         push(menu(title, "No songs") { trackRows(get(), artist = true) })
 
     private fun artists(): ListScreen = menu("Artists", "No music found") {
-        repo.tracks.value.map { it.artist }.distinct().sortedBy(::sortKey).map { name ->
-            Item(name) { pod.push(albums(name, repo.tracks.value.filter { it.artist == name })) }
+        lib().map { it.artist }.distinct().sortedBy(::sortKey).map { name ->
+            Item(name) { pod.push(albums(name, lib().filter { it.artist == name })) }
         }
     }
 
@@ -109,8 +171,8 @@ class Menus(private val a: MainActivity) {
     }
 
     private fun trackRows(tracks: List<Track>, artist: Boolean): List<Item> = tracks.mapIndexed { i, t ->
-        if (artist) Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, sub = t.artist, cover = t.coverUri, audio = t.uri, trackId = t.id) { play(tracks, i) }
-        else Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, trackId = t.id) { play(tracks, i) }
+        if (artist) Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, sub = t.artist, cover = t.coverUri, audio = t.uri, trackId = t.id, marks = marks(t)) { play(tracks, i) }
+        else Item(t.title, arrow = false, onLong = { pod.push(songActions(t)) }, trackId = t.id, marks = marks(t)) { play(tracks, i) }
     }
 
     private fun downloads(): ListScreen = menu("Downloads", "Nothing downloaded yet") {
@@ -162,9 +224,9 @@ class Menus(private val a: MainActivity) {
             Item("Add to $OTG", arrow = false) { addTo(OTG, t); done("Added to $OTG") },
             Item("Add to Playlist") { pod.push(pickPlaylist(t)) },
             Item(if (repo.isFavorite(t.id)) "Unlike" else "Like", arrow = false) {
-                repo.remember(listOf(t)); repo.toggleFavorite(t.id); done(if (repo.isFavorite(t.id)) "Liked" else "Unliked")
+                done(if (toggleLike(t)) "\u2665 Liked" else "Unliked")
             },
-            if (streamed && yt != null) Item("Download", arrow = false) {
+            if (streamed && yt != null && !isSaved(t)) Item("Download", arrow = false) {
                 pod.scope.launch { Downloads.enqueue(listOf(t.toYtSong())); done("Downloading") }
             } else null,
             Item("Start Radio", arrow = false) { startRadio(t) },
@@ -453,6 +515,16 @@ class Menus(private val a: MainActivity) {
             Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
             Item("Controls") { pod.push(controlsMenu()) },
             Item("Clicker: " + if (a.controls.clicker) "On" else "Off", arrow = false) { a.controls.clicker = !a.controls.clicker; refresh() },
+            Item("Offline Mode: " + if (NetworkGate.offline.value) "On" else "Off", arrow = false) {
+                NetworkGate.setOffline(!NetworkGate.offline.value)
+                pod.flash(if (NetworkGate.offline.value) "Offline: only music on your phone" else "Online")
+                refresh()
+            },
+            Item("Download Liked Songs: " + if (autoLiked) "On (Wi-Fi)" else "Off", arrow = false) {
+                autoLiked = !autoLiked
+                if (autoLiked) { autoSave(repo.favoriteTracks()); if (NetworkGate.isMetered()) pod.flash("Starts on Wi-Fi") }
+                refresh()
+            },
             Item("Download Only When Charging: " + if (Downloads.chargingOnly.value) "On" else "Off", arrow = false) {
                 Downloads.setChargingOnly(!Downloads.chargingOnly.value); refresh()
             },

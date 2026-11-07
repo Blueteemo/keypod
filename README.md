@@ -54,6 +54,12 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **Discover**: the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
   and Moods.
 - **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
+- **Liked Songs and downloads at a glance**: song rows show ♥ for liked and ↓ for downloaded songs.
+  On Now Playing press **L** to like the song (a heart shows in the title bar) and **K** to
+  download it (keypads: **1** and **3**). Settings → **Download Liked Songs** saves every liked
+  song automatically, on Wi-Fi only.
+- **Offline Mode** (Settings): only music on your phone shows and plays; Discover, Search and
+  Radio hide and nothing goes online.
 - **Radio**: thousands of live stations by genre or country, favourites, and a list of the songs
   you heard on air (find any of them online with one press).
 - **Song menu**: hold select on any song for Play Next, Add to Queue, On-The-Go, Add to Playlist,

@@ -411,6 +411,15 @@ class PodView(val app: MainActivity) : View(app) {
 
     /** Letters: type into search, else jump to the first row with that letter. */
     fun letter(c: Char): Boolean {
+        // Now Playing: L (1 on keypads) likes the song, K (3) keeps it: downloads it (D is next track)
+        if (top is NowPlaying && top !is PlayerOptions) {
+            when (c.lowercaseChar()) {
+                'l', '1' -> app.menus.likeNow()
+                'k', '3' -> app.menus.downloadNow()
+                else -> return false
+            }
+            invalidate(); return true
+        }
         val t = top as? ListScreen ?: return false
         if (t is SearchScreen) { t.query.append(c); runSearch(t, 450); invalidate(); return true }
         val i = t.items.indexOfFirst { sortKey(it.label).startsWith(c.lowercaseChar()) }
@@ -623,7 +632,13 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawTitle(c: Canvas) {
         val st = now
         val playing = if (st?.track != null || st?.station != null) st.isPlaying else null
-        val L = look ?: return k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
+        // a heart left of the play state while the playing song is liked
+        val liked = st?.track?.let { app.app.repository.isFavorite(it.id) } == true
+        val L = look ?: run {
+            k.header(c, lw, tb, top.title, playing, battery, charging, barL, barR)
+            if (liked) { small.color = 0xFFE0245E.toInt(); c.drawText("\u2665", barR - 27f - (if (playing != null) 13f else 0f) - 13f, tb / 2 + 4f, small) }
+            return
+        }
         // the theme's bar: a fine rule in its text colour, its own battery and play-state icons when it has them
         fill.shader = null; fill.color = L.fg and 0x00FFFFFF or 0x50000000
         c.drawRect(0f, tb - 1f, lw, tb, fill)
@@ -637,6 +652,7 @@ class PodView(val app: MainActivity) : View(app) {
             if (pv != null) { val w = pv.w * (ih / pv.h).let { if (it >= 1f) it.toInt().toFloat() else it }; L.icon(c, pv, skinState, clock, r - w, cy, ih); r -= w + 4f }
             else { r -= 10f; fill.color = L.fg; if (playing) { path.reset(); path.moveTo(r, cy - 4f); path.lineTo(r + 7f, cy); path.lineTo(r, cy + 4f); path.close(); c.drawPath(path, fill) } else { c.drawRect(r, cy - 4f, r + 2.5f, cy + 4f, fill); c.drawRect(r + 4.5f, cy - 4f, r + 7f, cy + 4f, fill) }; r -= 4f }
         }
+        if (liked) { val hw = L.font.width("\u2665"); L.text(c, "\u2665", r - hw, cy, L.fg); r -= hw + 4f }
         L.text(c, top.title, barL + 6f, cy, L.fg, r - barL - 10f)
         if (L.nextFrame < clock + 1000) postInvalidateDelayed((L.nextFrame - clock).coerceIn(16, 1000))
     }
@@ -733,7 +749,12 @@ class PodView(val app: MainActivity) : View(app) {
                     x += th + 1f
                 }
             }
-            val right = rw - (if (on && it.arrow) 18f else if (it.trackId != null && it.trackId == playingId) 20f else 8f)
+            var right = rw - (if (on && it.arrow) 18f else if (it.trackId != null && it.trackId == playingId) 20f else 8f)
+            it.marks?.let { m ->
+                val mw = look?.font?.width(m) ?: small.measureText(m)
+                say(c, m, right - mw, y + rh / 2 + 4f, small, if (on) inkOn(0xFFFFFFFF) else ink(0xFF8A8A8A, dim = true), mw + 1f)
+                right -= mw + 4f
+            }
             if (on && look?.theme?.selector == "pointer") x += 6f
             val fc = if (on) inkOn(0xFFFFFFFF) else ink(0xFF000000)
             if (tallRows && it.sub != null) {
@@ -1250,7 +1271,8 @@ class PodView(val app: MainActivity) : View(app) {
                 else -> { fill.color = fg; c.drawRect(x0, y, x0 + rw, y + font.height, fill); color = bg }
             }
             if (t.selector == "pointer") x += 8f
-            val right = x0 + rw - (if (it.open != null) 8f else 2f)
+            var right = x0 + rw - (if (it.open != null) 8f else 2f)
+            it.marks?.let { m -> val mw = font.width(m); font.draw(c, m, right - mw, y, color); right -= mw + 3f }
             val tw = font.width(it.label)
             c.save(); c.clipRect(x, y, right, y + font.height)
             if (on && tw > right - x) {

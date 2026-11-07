@@ -53,6 +53,7 @@ class MainActivity : Activity() {
         clicker = Clicker()
         pod = PodView(this)
         menus = Menus(this)
+        menus.start()
         styles = Styles(this)
         styles.current?.let { applyStyle(it) }
         setContentView(pod)

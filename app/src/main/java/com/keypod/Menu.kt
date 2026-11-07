@@ -20,6 +20,8 @@ class Item(
     /** a group header: draws ▸ / ▾ instead of the arrow, turning since [toggledAt] */
     val open: Boolean? = null,
     val toggledAt: Long = 0L,
+    /** small marks at the row's right end: ♥ liked, ↓ downloaded */
+    val marks: String? = null,
     val onSelect: () -> Unit,
 )
 
