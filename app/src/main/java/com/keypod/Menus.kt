@@ -448,6 +448,8 @@ class Menus(private val a: MainActivity) {
             Item("Repeat: " + when (ui.repeatMode) { Player.REPEAT_MODE_ALL -> "All"; Player.REPEAT_MODE_ONE -> "One"; else -> "Off" }, arrow = false) {
                 PlayerHub.cycleRepeat(); pod.postDelayed({ refresh() }, 150)
             },
+            Item("Wheel Sensitivity: ${a.controls.sensitivity}") { pod.push(sensitivity()) },
+            Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
             Item("Controls") { pod.push(controlsMenu()) },
             Item("Clicker: " + if (a.controls.clicker) "On" else "Off", arrow = false) { a.controls.clicker = !a.controls.clicker; refresh() },
             Item("Download Only When Charging: " + if (Downloads.chargingOnly.value) "On" else "Off", arrow = false) {
@@ -464,13 +466,27 @@ class Menus(private val a: MainActivity) {
             Item("Detect Layout (found ${c.detected.label})", arrow = false) { c.auto(); refresh(); pod.flash(c.profile.label) },
             Item("Learn Keys") { pod.push(LearnKeys()) },
             Item("Reset Keys" + if (c.learned.isEmpty()) "" else " (${c.learned.size} learned)", arrow = false) { c.learned = emptyMap(); refresh(); pod.flash("Default keys") },
-            Item("Scroll Speed: " + when { c.speed > 1.2f -> "Slow"; c.speed < 0.8f -> "Fast"; else -> "Normal" }, arrow = false) {
-                c.speed = when { c.speed > 1.2f -> 1f; c.speed < 0.8f -> 1.5f; else -> 0.6f }; refresh()
-            },
+            Item("Wheel Sensitivity: ${c.sensitivity}") { pod.push(sensitivity()) },
             Item("Wheel: " + if (c.circular) "Circular" else "Straight", arrow = false) { c.circular = !c.circular; refresh() },
             Item("Invert Scroll: " + if (c.invert) "On" else "Off", arrow = false) { c.invert = !c.invert; refresh() },
             Item("Key Test") { pod.push(KeyTest()) },
         )
+    }
+
+    /** Select sets the level and stays here, so the new feel can be tried on this very list. */
+    private fun sensitivity(): ListScreen = menu("Wheel Sensitivity") {
+        val c = a.controls
+        (1..10).map { n ->
+            val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
+            Item((if (n == c.sensitivity) "\u2713 " else "") + "$n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash("Sensitivity $n") }
+        }.reversed()
+    }.also { it.sel = 10 - a.controls.sensitivity }
+
+    private fun artwork(): ListScreen = menu("Artwork") {
+        val c = a.controls
+        listOf(300 to "Standard", 600 to "High", 1200 to "Maximum").map { (px, name) ->
+            Item((if (px == c.artPx) "\u2713 " else "") + "$name ($px px)", arrow = false) { c.artPx = px; refresh(); pod.invalidate() }
+        }
     }
 
     private fun about(): ListScreen = menu("About") {

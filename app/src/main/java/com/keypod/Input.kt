@@ -102,13 +102,20 @@ fun detectProfile(ctx: Context): Profile {
 class Controls(ctx: Context) {
     private val prefs = ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE)
     val detected = detectProfile(ctx)
+    init { Art.px = ctx.getSharedPreferences("keypod", Context.MODE_PRIVATE).getInt("artPx", 600) }
     var profile: Profile = Profile.entries.firstOrNull { it.name == prefs.getString("profile", null) } ?: detected
         set(v) { field = v; prefs.edit().putString("profile", v.name).apply() }
     var learned: Map<Int, Act> = decodeKeys(prefs.getString("keys", null))
         set(v) { field = v; prefs.edit().putString("keys", encodeKeys(v)).apply() }
     /** Scroll Assist and swipes: screen-pixel distance per wheel tick, as a multiple of a row */
-    var speed: Float = prefs.getFloat("speed", 1f)
-        set(v) { field = v; prefs.edit().putFloat("speed", v).apply() }
+    /** wheel sensitivity 1 (needs big turns) .. 10 (tiny turns), 5 = default */
+    var sensitivity: Int = prefs.getInt("sensitivity", 5)
+        set(v) { field = v.coerceIn(1, 10); prefs.edit().putInt("sensitivity", field).apply() }
+    /** how far the wheel must turn per click, as a multiple of the default; each level is ~1.3x */
+    val speed: Float get() = Math.pow(1.3, (5 - sensitivity).toDouble()).toFloat()
+    /** cover size in pixels for streamed and local art (Settings → Artwork) */
+    var artPx: Int = prefs.getInt("artPx", 600)
+        set(v) { field = v; prefs.edit().putInt("artPx", v).apply(); Art.px = v }
     var invert: Boolean = prefs.getBoolean("invert", false)
         set(v) { field = v; prefs.edit().putBoolean("invert", v).apply() }
     /** turn the wheel by drawing circles (iPod) instead of straight swipes */

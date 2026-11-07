@@ -29,7 +29,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.math.abs
-import kotlin.math.ceil
 
 
 private fun grad(y0: Float, y1: Float, c0: Long, c1: Long) =
@@ -315,11 +314,16 @@ class PodView(val app: MainActivity) : View(app) {
         repeat(abs(m)) { act(if (m > 0) Act.DOWN else Act.UP) }
     }
 
+    private var scrollAcc = 0f
+
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_SCROLL) {
             val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
             if (top is KeyTest) { log("scroll v=%.2f src=0x%x dev=%s".format(v, e.source, e.device?.name)); return true }
-            if (v != 0f) wheel(if (v > 0) -ceil(abs(v)).toInt() else ceil(abs(v)).toInt())
+            // scroll notches count toward clicks at the chosen sensitivity
+            scrollAcc -= v / app.controls.speed
+            val n = scrollAcc.toInt()
+            if (n != 0) { scrollAcc -= n; wheel(n) }
             return true
         }
         return super.onGenericMotionEvent(e)
@@ -610,7 +614,7 @@ class PodView(val app: MainActivity) : View(app) {
         val size = maxOf(w, h) * 1.12f
         fun draw(i: Int, age: Float, alpha: Int) {
             val tr = covers[((i % covers.size) + covers.size) % covers.size]
-            val b = Art.get(app, tr.coverUri, tr.uri, 300) { invalidate() }
+            val b = Art.get(app, tr.coverUri, tr.uri) { invalidate() }
             val dx = -size * 0.1f * (age / 1.4f)
             k.art(c, b, x + dx, tb + (h - size) / 2, x + dx + size, tb + (h - size) / 2 + size, alpha)
         }

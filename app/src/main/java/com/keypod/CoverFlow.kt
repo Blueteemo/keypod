@@ -78,7 +78,7 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
             val x = cx + if (abs(off) <= 1f) off * near else sign(off) * (near + (abs(off) - 1f) * step)
             val sz = size * (1f - 0.12f * abs(clamp))
             val t = albums[i][0]
-            val b = Art.get(v.context, t.coverUri, t.uri, 300) { v.invalidate() }
+            val b = Art.get(v.context, t.coverUri, t.uri, minOf(Art.px, 600)) { v.invalidate() }
             if (i == index && flip > 0f) continue // drawn on top, turning
             if (others <= 2) continue
             k.rotateY(c, -70f * clamp, x, y + sz / 2) {
@@ -88,7 +88,7 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
         if (flip > 0f) {
             // turn round the vertical axis and grow a little; past 90° the back (track list) shows
             val t = albums[index][0]
-            val b = Art.get(v.context, t.coverUri, t.uri, 300) { v.invalidate() }
+            val b = Art.get(v.context, t.coverUri, t.uri, minOf(Art.px, 600)) { v.invalidate() }
             val sz = size * (1f + 0.3f * flip)
             val l = cx - sz / 2; val tp = y + (size - sz) / 2 + size * 0.06f * flip
             if (flip < 0.5f) k.rotateY(c, -180f * flip, cx, tp + sz / 2) { k.reflected(c, b, l, tp, sz, 0xFF0A0B0C.toInt()) }

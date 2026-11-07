@@ -48,6 +48,13 @@ class WheelTest {
         assertEquals("90s Rock, most popular songs", Filters(genre = "Rock", decade = "1990s").label)
     }
 
+    @Test fun coversAskForTheChosenSize() {
+        assertEquals("https://lh3.googleusercontent.com/abc=w600-h600-l90-rj", Art.sized("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", 600))
+        assertEquals("https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj", Art.sized("https://lh3.googleusercontent.com/abc=s60", 1200))
+        assertEquals("https://i.ytimg.com/vi/xyz/sddefault.jpg", Art.sized("https://i.ytimg.com/vi/xyz/hqdefault.jpg?sqp=abc", 600))
+        assertEquals("content://media/1", Art.sized("content://media/1", 600))
+    }
+
     @Test fun profilesMapTheirOwnKeys() {
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.KEYPAD, emptyMap()))
         assertEquals(Act.UP, keyAct(KeyEvent.KEYCODE_2, Profile.SCROLL_ASSIST, emptyMap())) // digit nav works on every layout

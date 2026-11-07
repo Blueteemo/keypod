@@ -61,6 +61,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
 - **Background playback** with lock screen and notification controls; unplugging headphones pauses.
+- **Sharp artwork**: streamed covers are fetched at 600 px (Settings → Artwork: Standard 300,
+  High 600 or Maximum 1200).
 - **Clicker**: the wheel tick sound, switchable in Settings.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
   Settings → Controls → Learn Keys lets you press each button once to teach it any layout.
@@ -77,8 +79,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 | Type / jump to letter | letter keys | letter keys (search) | letter wheel in Search |
 
 Turn the wheel by drawing circles with Scroll Assist (or a finger on the screen): clockwise scrolls
-down, like the iPod's click wheel, 12 clicks per turn; small wobbles are ignored. Too fast or backwards? Settings → Controls →
-Scroll Speed / Invert Scroll; Wheel: Straight goes back to plain up/down swipes.
+down, like the iPod's click wheel, 12 clicks per turn; small wobbles are ignored. Too fast or too slow? Settings → Wheel
+Sensitivity (1–10, applies right away). Settings → Controls → Invert Scroll flips it; Wheel: Straight goes back
+to plain up/down swipes.
 
 The title bar makes room for the camera: on phones with a notch or a hole in the corner it grows
 and moves the title and the battery out of the way.
