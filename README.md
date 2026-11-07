@@ -68,7 +68,9 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   animations. Get Styles lists about 620 iPod Video themes from
   [themes.rockbox.org](https://themes.rockbox.org), most popular first or by year (each year's
   top 30), with previews; pick one to install it. Hold select on a style for **Fit**: Original
-  draws the theme exactly as made (scaled, with bands on screens of another shape); KeyPod
+  draws the theme exactly as made (scaled, with bands on screens of another shape); Fill Screen
+  keeps everything the theme draws but makes it as tall as your screen, adding the room in a few
+  quiet rows of its background (menus get more rows, Now Playing spreads out); KeyPod
   Layout keeps KeyPod's own layout for your screen and camera cutout and dresses it in the
   theme's colours, font, selection bar, background picture, battery and play icons and bar
   pictures. The site has lost its theme files, so KeyPod fetches them from the Internet

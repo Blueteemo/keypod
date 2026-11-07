@@ -494,8 +494,9 @@ class Menus(private val a: MainActivity) {
     private fun styleActions(s: Style): ListScreen = menu(s.name) {
         listOf(
             Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
-            Item("Fit: " + if (a.styles.adapted(s.id)) "KeyPod Layout" else "Original", arrow = false) {
-                a.styles.setAdapted(s.id, !a.styles.adapted(s.id))
+            Item("Fit: " + a.styles.fit(s.id), arrow = false) {
+                val modes = listOf(Styles.ORIGINAL, Styles.FILL, Styles.LAYOUT)
+                a.styles.setFit(s.id, modes[(modes.indexOf(a.styles.fit(s.id)) + 1) % modes.size])
                 if (a.styles.current == s.id) a.applyStyle(s.id)
                 refresh()
             },

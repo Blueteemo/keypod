@@ -42,9 +42,9 @@ class Styles(private val ctx: Context) {
     private fun cfgs(pack: File) = pack.walkTopDown().maxDepth(4)
         .filter { it.isFile && it.extension.equals("cfg", true) && it.parentFile?.name.equals("themes", true) }.toList()
 
-    /** Fit: KeyPod Layout (true) or Original (false, the default) */
-    fun adapted(id: String) = prefs.getBoolean("fit:$id", false)
-    fun setAdapted(id: String, v: Boolean) = prefs.edit().putBoolean("fit:$id", v).apply()
+    /** How a style meets the screen: ORIGINAL (the default), FILL (its frames made taller) or LAYOUT (KeyPod's layout in its parts) */
+    fun fit(id: String): String = prefs.getString("fitmode:$id", null) ?: if (prefs.getBoolean("fit:$id", false)) LAYOUT else ORIGINAL
+    fun setFit(id: String, v: String) = prefs.edit().putString("fitmode:$id", v).apply()
 
     fun find(id: String?) = id?.let { i -> installed().firstOrNull { it.id == i } }
 
@@ -150,6 +150,9 @@ class Styles(private val ctx: Context) {
     }
 
     companion object {
+        const val ORIGINAL = "Original"
+        const val FILL = "Fill Screen"
+        const val LAYOUT = "KeyPod Layout"
         const val AGENT = "KeyPod/${BuildConfig.VERSION_NAME} (Android; Rockbox themes)"
         const val SITE = "https://themes.rockbox.org"
         /** raw archived files (id_), the newest copy Wayback has */
