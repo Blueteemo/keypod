@@ -248,6 +248,9 @@ class MainActivity : Activity() {
     fun importStyle() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+            // opens in Download/KeyPod/Styles, where zips you copy over are easy to find
+            .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
+                android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + Styles.FOLDER.trimEnd('/')))
         runCatching { startActivityForResult(i, IMPORT) }.onFailure { pod.flash("No file picker on this phone") }
     }
 

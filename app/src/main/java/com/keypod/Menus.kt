@@ -558,8 +558,18 @@ class Menus(private val a: MainActivity) {
                     a.applyStyle(s.id); refresh()
                 }
             } +
+            // zips kept in Download/KeyPod/Styles whose style isn't installed (deleted, or KeyPod reinstalled)
+            st.notInstalled().map { (name, uri) ->
+                Item(name.removeSuffix(".zip"), sub = "In your Styles folder \u2013 select to install", arrow = false) {
+                    pod.scope.launch {
+                        val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { st.installSaved(uri, name) } }
+                        r.onFailure { pod.flash(it.message ?: "Install failed") }
+                        r.getOrNull()?.firstOrNull()?.let { a.styleInstalled(it) }
+                    }
+                }
+            } +
             listOf(
-                Item("Import .zip\u2026", arrow = false) { a.importStyle() },
+                Item("Import .zip\u2026", sub = "Opens Download/KeyPod/Styles", arrow = false) { a.importStyle() },
                 Item("Get Styles") { pod.push(getStyles()) },
             )
     }
@@ -678,8 +688,8 @@ class Menus(private val a: MainActivity) {
         get() = prefs.getBoolean("setup_done", false)
         set(v) { prefs.edit().putBoolean("setup_done", v).apply() }
 
-    /** The Welcome flow: phone, keys or wheel, music access, notifications, then the keys to know. */
-    fun startSetup() = pod.push(setupPhone())
+    /** The Welcome flow: KeyPod fading in, then phone, wheel, keys, sounds, style, permissions, tour, keys to know. */
+    fun startSetup() = pod.push(Hello { pod.push(setupPhone()) }.also { it.welcome = true })
 
     private fun finishSetup() {
         setupDone = true
@@ -687,63 +697,108 @@ class Menus(private val a: MainActivity) {
         pod.flash("Enjoy KeyPod")
     }
 
+    /** A Welcome step: a menu that fades in rather than sliding. */
+    private fun step(title: String, build: suspend () -> List<Item>): ListScreen = menu(title, "", build).also { it.welcome = true }
+
     private fun setupPhone(): ListScreen {
         val c = a.controls
         // the real phone, not the build's fallback layout
         val titan = android.os.Build.MANUFACTURER.contains("unihertz", true) && android.os.Build.MODEL.contains("titan", true)
-        return menu("Welcome \u00B7 1/5") {
+        return step("Your Phone \u00B7 1/9") {
             listOf(
                 Item("Which phone is this?", arrow = false) {},
                 Item("Unihertz Titan 2 Elite", sub = if (titan) "Detected \u2013 tuned for it" else "Keyboard and Scroll Assist") {
                     c.profile = Profile.SCROLL_ASSIST; c.circular = true; c.learned = emptyMap()
                     pod.push(setupWheel())
                 },
-                Item("Other Keyboard Phone", sub = "QWERTY keys") { c.profile = Profile.QWERTY; c.learned = emptyMap(); pod.push(setupKeys()) },
-                Item("Other Keypad Phone", sub = "Number keys") { c.profile = Profile.KEYPAD; c.learned = emptyMap(); pod.push(setupKeys()) },
+                Item("Other Keyboard Phone", sub = "QWERTY keys") { c.profile = Profile.QWERTY; c.learned = emptyMap(); pod.push(setupWheel()) },
+                Item("Other Keypad Phone", sub = "Number keys") { c.profile = Profile.KEYPAD; c.learned = emptyMap(); pod.push(setupWheel()) },
                 Item("Skip, Use Defaults", arrow = false) { finishSetup() },
             )
         }.also { it.sel = if (titan) 1 else if (c.detected == Profile.KEYPAD) 3 else 2 }
     }
 
-    /** Titan: turn the Scroll Assist circle on this very list and pick the sensitivity that feels right. */
-    private fun setupWheel(): ListScreen = menu("Scroll Assist \u00B7 2/5") {
+    /** Wheel type and sensitivity, tried out on this very list. */
+    private fun setupWheel(): ListScreen = step("Wheel \u00B7 2/9") {
         val c = a.controls
-        listOf(Item("Continue", sub = "Turn the circle to move up and down") { pod.push(setupMusic()) }) +
-            (10 downTo 1).map { n ->
-                val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
-                Item((if (n == c.sensitivity) "\u2713 " else "") + "Sensitivity $n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash("Sensitivity $n") }
-            }
+        val sa = c.profile == Profile.SCROLL_ASSIST
+        listOf(
+            Item("Continue", sub = if (sa) "Turn the Scroll Assist circle to try the levels" else "Scroll here to try the levels") { pod.push(setupKeybinds()) },
+            Item("Wheel: " + if (c.circular) "Circle" else "Straight Swipe", sub = if (c.circular) "Draw circles, like the iPod's wheel" else "Swipe up and down", arrow = false) { c.circular = !c.circular; refresh() },
+        ) + (10 downTo 1).map { n ->
+            val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
+            Item((if (n == c.sensitivity) "\u2713 " else "") + "Sensitivity $n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash("Sensitivity $n") }
+        }
     }
 
-    private fun setupKeys(): ListScreen = menu("Your Keys \u00B7 2/5") {
+    /** Every action with its key; select one and press a new key for it. */
+    private fun setupKeybinds(): ListScreen = step("Keys \u00B7 3/9") {
+        val c = a.controls
+        listOf(Item("Continue", sub = "Select an action below to give it another key") { pod.push(setupSounds()) }) +
+            LearnKeys.ALL.map { (act, label) ->
+                Item(label, sub = keysFor(act), arrow = false) { pod.push(LearnKeys(listOf(act to label), merge = true).also { it.welcome = true }) }
+            } + listOf(
+                Item("Learn All Keys", sub = "Press each button once") { pod.push(LearnKeys().also { it.welcome = true }) },
+                Item("Reset to Default Keys", arrow = false) { c.learned = emptyMap(); refresh(); pod.flash("Default keys") },
+            )
+    }
+
+    private fun setupSounds(): ListScreen = step("Sound \u00B7 4/9") {
+        val c = a.controls
         listOf(
-            Item("Use the Default Keys", sub = "You can change them later in Settings") { pod.push(setupMusic()) },
-            Item("Learn Keys", sub = "Press each button once") { pod.push(LearnKeys()) },
-            Item("Continue") { pod.push(setupMusic()) },
+            Item("Continue") { pod.push(setupStyle()) },
+            Item("Clicker: " + if (c.clicker) "On" else "Off", sub = "The wheel's tick sound", arrow = false) { c.clicker = !c.clicker; refresh() },
+            Item("Artwork: " + when (c.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }, sub = "Sharper covers use more data", arrow = false) {
+                c.artPx = when (c.artPx) { 300 -> 600; 600 -> 1200; else -> 300 }; refresh()
+            },
         )
     }
 
-    private fun setupMusic(): ListScreen = menu("Music \u00B7 3/5") {
+    private fun setupStyle(): ListScreen = step("Style \u00B7 5/9") {
+        val st = a.styles
+        listOf(
+            Item("Continue", sub = "Using " + (st.find(st.current)?.name ?: "iPod Classic")) { pod.push(setupMusic()) },
+            Item("iPod Classic", sub = "The look you see now", arrow = false) { a.applyStyle(null); refresh() },
+            Item("Get Styles", sub = "Rockbox themes, fitted to your screen") { pod.push(getStyles()) },
+        )
+    }
+
+    private fun setupMusic(): ListScreen = step("Music \u00B7 6/9") {
         listOf(
             Item("Allow Music Access", sub = "To find the songs on your phone") { a.askMusic(); pod.push(setupNotify()) },
             Item("Not Now", arrow = false) { pod.push(setupNotify()) },
         )
     }
 
-    private fun setupNotify(): ListScreen =
-        if (android.os.Build.VERSION.SDK_INT < 33) setupDone()
-        else menu("Notifications \u00B7 4/5") {
+    private fun setupNotify(): Screen =
+        if (android.os.Build.VERSION.SDK_INT < 33) tour()
+        else step("Notifications \u00B7 7/9") {
             listOf(
-                Item("Allow Notifications", sub = "Player controls on the lock screen") { a.askNotifications(); pod.push(setupDone()) },
-                Item("Not Now", arrow = false) { pod.push(setupDone()) },
+                Item("Allow Notifications", sub = "Player controls on the lock screen") { a.askNotifications(); pod.push(tour()) },
+                Item("Not Now", arrow = false) { pod.push(tour()) },
             )
         }
 
+    /** 8/9: what KeyPod can do, one feature a page. */
+    private fun tour(): Screen {
+        val keypad = a.controls.profile == Profile.KEYPAD
+        val blue = 0xFF58C7EF.toInt() to 0xFF2E6FB0.toInt()
+        return Tour(listOf(
+            Tour.Page("\u266B", blue.first, blue.second, "Your Music", "Artists, albums, playlists and Cover Flow,", "sorted the iPod way."),
+            Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), "Stream and Search", "Search YouTube Music as you type, or mix", "filters: 90s + Rock + Most Popular."),
+            Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", "On Now Playing press " + (if (keypad) "1 to like, 3" else "L to like, K") + " to download.", "Liked songs can save themselves on Wi-Fi."),
+            Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), "Radio", "Thousands of live stations by genre or country,", "and a list of the songs you heard."),
+            Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), "Styles", "Dress KeyPod in Rockbox themes,", "fitted to your screen."),
+            Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), "Offline Mode", "Only the music on your phone,", "nothing goes online."),
+            Tour.Page("\u201C", 0xFF7FE0D6.toInt(), 0xFF1F9A8E.toInt(), "Lyrics", "On Now Playing press select twice", "for lyrics that follow the song."),
+        )) { pod.push(setupDone()) }.also { it.welcome = true }
+    }
+
     /** The keys to know on this phone, then Start. */
-    private fun setupDone(): ListScreen = menu("Ready \u00B7 5/5") {
+    private fun setupDone(): ListScreen = step("Ready \u00B7 9/9") {
         val c = a.controls
         val keypad = c.profile == Profile.KEYPAD
-        val scroll = when (c.profile) { Profile.SCROLL_ASSIST -> "Scroll Assist circle"; Profile.QWERTY -> "W / S"; else -> "2 / 8" }
+        val scroll = when { c.profile == Profile.SCROLL_ASSIST -> "Scroll Assist " + if (c.circular) "circle" else "swipe"; c.profile == Profile.QWERTY -> keysFor(Act.UP) + " / " + keysFor(Act.DOWN); else -> "2 / 8" }
         listOf(Item("Start", arrow = false) { finishSetup() }) + listOf(
             "Scroll" to scroll,
             "Select (hold: song menu)" to keysFor(Act.SELECT),

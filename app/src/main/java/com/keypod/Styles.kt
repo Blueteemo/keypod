@@ -81,12 +81,16 @@ class Styles(private val ctx: Context) {
      * Unpacks a theme zip. Paths are checked so a zip can't write outside its folder,
      * and the total size is capped. Returns the styles it contains.
      */
-    fun install(input: InputStream, hint: String): List<Style> {
-        val name = hint.substringAfterLast('/').substringBeforeLast('.').replace(Regex("[^A-Za-z0-9 _.-]"), "_").ifBlank { "theme" }
+    fun install(input: InputStream, hint: String, keep: Boolean = true): List<Style> {
+        val name = packName(hint)
         val tmp = File(ctx.cacheDir, "style-${System.nanoTime()}").apply { mkdirs() }
+        val zipFile = File(ctx.cacheDir, "style-${System.nanoTime()}.zip")
         try {
+            // the zip lands in a file first, so a copy can go to Download/KeyPod/Styles
+            zipFile.outputStream().use { o -> input.copyTo(o) }
+            if (zipFile.length() > MAX_BYTES) throw IllegalArgumentException("Theme is too big")
             var total = 0L
-            ZipInputStream(input.buffered()).use { zip ->
+            ZipInputStream(zipFile.inputStream().buffered()).use { zip ->
                 while (true) {
                     val e = zip.nextEntry ?: break
                     val out = File(tmp, e.name).canonicalFile
@@ -110,11 +114,47 @@ class Styles(private val ctx: Context) {
             var k = 2
             while (target.exists()) target = File(dir, "$name $k").also { k++ }
             if (!tmp.renameTo(target)) { tmp.copyRecursively(target, true); tmp.deleteRecursively() }
+            if (keep) runCatching { keepCopy(zipFile, "$name.zip") }
             return cfgs(target).map { Style("${target.name}/${it.name}", it.nameWithoutExtension, it, target) }
         } finally {
             tmp.deleteRecursively()
+            zipFile.delete()
         }
     }
+
+    private fun packName(hint: String) = hint.substringAfterLast('/').substringBeforeLast('.').replace(Regex("[^A-Za-z0-9 _.-]"), "_").ifBlank { "theme" }
+
+    /** Download/KeyPod/Styles: every installed zip is kept there (Android 10+, no permission needed). */
+    private fun keepCopy(zip: File, fileName: String) {
+        // shortcut: Android 8-9 would need the storage permission to write there, so they keep no copy
+        if (android.os.Build.VERSION.SDK_INT < 29) return
+        if (saved().any { it.first.equals(fileName, true) }) return
+        val cr = ctx.contentResolver
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/zip")
+            put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, FOLDER)
+        }
+        val uri = cr.insert(android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return
+        cr.openOutputStream(uri)?.use { o -> zip.inputStream().use { it.copyTo(o) } }
+    }
+
+    /** The zips KeyPod saved in Download/KeyPod/Styles, by file name. */
+    fun saved(): List<Pair<String, android.net.Uri>> {
+        if (android.os.Build.VERSION.SDK_INT < 29) return emptyList()
+        val out = ArrayList<Pair<String, android.net.Uri>>()
+        val col = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        ctx.contentResolver.query(col, arrayOf(android.provider.MediaStore.MediaColumns._ID, android.provider.MediaStore.MediaColumns.DISPLAY_NAME),
+            "${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} = ?", arrayOf(FOLDER), null)?.use { c ->
+            while (c.moveToNext()) out += c.getString(1) to android.content.ContentUris.withAppendedId(col, c.getLong(0))
+        }
+        return out.sortedBy { it.first.lowercase() }
+    }
+
+    /** Saved zips whose style isn't installed (deleted, or a fresh install of KeyPod). */
+    fun notInstalled() = saved().filter { (n, _) -> !File(dir, packName(n)).exists() }
+
+    fun installSaved(uri: android.net.Uri, name: String) = ctx.contentResolver.openInputStream(uri)!!.use { install(it, name, keep = false) }
 
     /** Fonts a style names that are neither in its zip nor in the font pack. */
     fun missingFonts(s: Style): List<String> = runCatching { load(s).missingFonts.toList() }.getOrDefault(emptyList())
@@ -172,6 +212,7 @@ class Styles(private val ctx: Context) {
     }
 
     companion object {
+        const val FOLDER = "Download/KeyPod/Styles/"
         const val ORIGINAL = "Original"
         const val SAME = "Same as Menus"
         const val ADAPTIVE = "Adaptive"

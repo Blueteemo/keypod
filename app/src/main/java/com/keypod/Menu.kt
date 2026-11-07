@@ -28,7 +28,12 @@ class Item(
 /** Main-menu preview panes, as on the iPod classic (after ipod-classic-js). */
 enum class Preview { ART, NOW, SETTINGS, RADIO, GAMES, SEARCH }
 
-sealed class Screen(val title: String)
+sealed class Screen(val title: String) {
+    /** part of the Welcome steps: fades instead of sliding, rows fade in one after another */
+    var welcome = false
+    /** when it was opened (uptime ms), for those fades */
+    var openedAt = 0L
+}
 
 /** A screen that draws and handles the wheel itself: Cover Flow, games. */
 abstract class Custom(title: String) : Screen(title) {
@@ -86,11 +91,101 @@ class PlayerOptions(val rows: () -> List<Item>) : NowPlaying() {
 class KeyTest : Screen("Key Test") { val log = ArrayList<String>() }
 
 /** Press each key in turn so KeyPod learns this phone's layout. */
-class LearnKeys : Screen("Learn Keys") {
-    val steps = listOf(
-        Act.UP to "Scroll up", Act.DOWN to "Scroll down", Act.SELECT to "Select",
-        Act.BACK to "Menu / back", Act.PLAY to "Play / pause", Act.PREV to "Previous", Act.NEXT to "Next",
-    )
+class LearnKeys(
+    val steps: List<Pair<Act, String>> = ALL,
+    /** true: add these keys to the ones already learned (rebinding one action), false: replace them all */
+    val merge: Boolean = false,
+) : Screen("Learn Keys") {
+    companion object {
+        val ALL = listOf(
+            Act.UP to "Scroll up", Act.DOWN to "Scroll down", Act.SELECT to "Select",
+            Act.BACK to "Menu / back", Act.PLAY to "Play / pause", Act.PREV to "Previous", Act.NEXT to "Next",
+        )
+    }
     var step = 0
     val learned = LinkedHashMap<Int, Act>()
+}
+
+/** The first Welcome page: the KeyPod name fading in slowly, then a prompt. */
+class Hello(private val next: () -> Unit) : Custom("Welcome") {
+    private val start = android.os.SystemClock.uptimeMillis()
+    private val big = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL); textSize = 40f; letterSpacing = 0.04f
+    }
+    private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f }
+    private fun age() = android.os.SystemClock.uptimeMillis() - start
+    override val animating get() = true // the prompt breathes until select is pressed
+    private fun fade(from: Long, ms: Long) = ease(((age() - from) / ms.toFloat()).coerceIn(0f, 1f))
+
+    override fun draw(c: android.graphics.Canvas, v: PodView, k: Skin, w: Float, top: Float, h: Float) {
+        val cy = top + (h - top) * 0.42f
+        val a = fade(200, 1600)
+        big.color = android.graphics.Color.argb((255 * a).toInt(), 20, 20, 24)
+        val name = "KeyPod"
+        c.drawText(name, (w - big.measureText(name)) / 2, cy + 6f * (1f - a), big)
+        val b = fade(1300, 900)
+        line.color = android.graphics.Color.argb((255 * b).toInt(), 110, 115, 122)
+        val sub = "Your music, the iPod way"
+        c.drawText(sub, (w - line.measureText(sub)) / 2, cy + 26f, line)
+        val p = fade(2300, 700)
+        val breathe = 0.65f + 0.35f * kotlin.math.sin((age() / 600.0)).toFloat().let { (it + 1f) / 2f }
+        line.color = android.graphics.Color.argb((255 * p * breathe).toInt(), 42, 105, 211)
+        val go = "Press select to begin"
+        c.drawText(go, (w - line.measureText(go)) / 2, h - 22f, line)
+    }
+
+    override fun act(a: Act, v: PodView) { if (a == Act.SELECT || a == Act.RIGHT) next() }
+}
+
+/** The feature tour: one page per feature, a big drawn icon and two lines fading in. */
+class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom("Features") {
+    class Page(val glyph: String, val c0: Int, val c1: Int, val title: String, val line1: String, val line2: String)
+    var page = 0
+    private var pageAt = android.os.SystemClock.uptimeMillis()
+    private val fill = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    private val icon = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE; textSize = 40f }
+    private val head = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD; textSize = 15f }
+    private val body = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 10.5f }
+    private fun age() = android.os.SystemClock.uptimeMillis() - pageAt
+    override val animating get() = age() < 1400
+    private fun fade(from: Long, ms: Long) = ease(((age() - from) / ms.toFloat()).coerceIn(0f, 1f))
+
+    override fun draw(c: android.graphics.Canvas, v: PodView, k: Skin, w: Float, top: Float, h: Float) {
+        val pg = pages[page]
+        fill.shader = android.graphics.LinearGradient(0f, top, 0f, h, 0xFFFFFFFF.toInt(), 0xFFE9ECF0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        c.drawRect(0f, top, w, h, fill); fill.shader = null
+        val r = minOf(w, h - top) * 0.17f
+        val cx = w / 2; val cy = top + (h - top) * 0.36f
+        // the icon fades in and settles from slightly smaller
+        val a = fade(0, 700)
+        val sc = 0.86f + 0.14f * a
+        c.save(); c.scale(sc, sc, cx, cy)
+        fill.shader = android.graphics.LinearGradient(0f, cy - r, 0f, cy + r, pg.c0, pg.c1, android.graphics.Shader.TileMode.CLAMP)
+        fill.alpha = (255 * a).toInt(); c.drawCircle(cx, cy, r, fill); fill.shader = null; fill.alpha = 255
+        icon.textSize = r * 1.05f; icon.alpha = (255 * a).toInt()
+        val gb = android.graphics.Rect(); icon.getTextBounds(pg.glyph, 0, pg.glyph.length, gb)
+        c.drawText(pg.glyph, cx - icon.measureText(pg.glyph) / 2, cy - gb.exactCenterY(), icon)
+        c.restore()
+        val t = fade(300, 600)
+        head.color = android.graphics.Color.argb((255 * t).toInt(), 20, 20, 24)
+        c.drawText(pg.title, cx - head.measureText(pg.title) / 2, cy + r + 26f + 6f * (1f - t), head)
+        val b = fade(550, 700)
+        body.color = android.graphics.Color.argb((255 * b).toInt(), 90, 95, 102)
+        listOf(pg.line1, pg.line2).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
+        // page dots and how to move on
+        val n = pages.size; val gap = 9f; val x0 = cx - (n - 1) * gap / 2
+        for (i in 0 until n) { fill.color = if (i == page) 0xFF2A69D3.toInt() else 0xFFC4C9D0.toInt(); c.drawCircle(x0 + i * gap, h - 26f, 2.6f, fill) }
+        body.color = 0xFF9AA0A8.toInt(); body.textSize = 9f
+        val hint = if (page == n - 1) "Select to finish" else "Select: next   Menu: skip"
+        c.drawText(hint, cx - body.measureText(hint) / 2, h - 10f, body); body.textSize = 10.5f
+    }
+
+    override fun act(a: Act, v: PodView) {
+        when (a) {
+            Act.DOWN, Act.SELECT, Act.RIGHT, Act.NEXT -> if (page < pages.size - 1) { page++; pageAt = android.os.SystemClock.uptimeMillis() } else done()
+            Act.UP, Act.LEFT, Act.PREV -> if (page > 0) { page--; pageAt = android.os.SystemClock.uptimeMillis() }
+            Act.BACK -> done()
+            else -> {}
+        }
+    }
 }

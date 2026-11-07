@@ -254,7 +254,7 @@ class PodView(val app: MainActivity) : View(app) {
     private val now: NowState? get() = PlayerHub.playback.value
 
     /** A menu change in progress: the old screen slides out while the new one slides in. */
-    private class Slide(val from: Screen, val push: Boolean, val start: Long)
+    private class Slide(val from: Screen, val push: Boolean, val start: Long, val fade: Boolean = false)
     private var slide: Slide? = null
     /** set while drawing whenever something is mid-animation, so the next frame is scheduled */
     private var busy = false
@@ -270,7 +270,8 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     fun push(scr: Screen) {
-        if (stack.isNotEmpty()) slide = Slide(top, true, uptime())
+        scr.openedAt = uptime()
+        if (stack.isNotEmpty()) slide = Slide(top, true, uptime(), fade = scr.welcome || top.welcome)
         stack += scr
         if (scr is ListScreen && scr !is SearchScreen) load(scr)
         invalidate()
@@ -299,15 +300,17 @@ class PodView(val app: MainActivity) : View(app) {
 
     /** Straight back to the main menu (the end of Setup). */
     fun home() {
+        // the Welcome steps fade into the main menu
+        if (stack.size > 1) slide = Slide(top, false, uptime(), fade = true)
         while (stack.size > 1) stack.removeAt(stack.size - 1)
-        slide = null
         (stack.first() as? ListScreen)?.let { load(it) }
         invalidate()
     }
 
     fun back() {
         if (stack.size > 1) {
-            slide = Slide(stack.removeAt(stack.size - 1), false, uptime())
+            val gone = stack.removeAt(stack.size - 1)
+            slide = Slide(gone, false, uptime(), fade = gone.welcome || top.welcome)
             (top as? ListScreen)?.let { if (it !is SearchScreen) load(it) }
             invalidate()
         } else app.moveTaskToBack(true)
@@ -480,7 +483,8 @@ class PodView(val app: MainActivity) : View(app) {
         t.step++
         app.tick()
         if (t.step >= t.steps.size) {
-            app.controls.learned = t.learned.toMap()
+            // rebinding one action keeps the other learned keys; a new key replaces whatever it did before
+            app.controls.learned = if (t.merge) app.controls.learned.filterKeys { it !in t.learned } + t.learned else t.learned.toMap()
             back()
             flash("Keys saved")
         }
@@ -590,7 +594,9 @@ class PodView(val app: MainActivity) : View(app) {
     private fun listW() = if (lw >= lh * 1.2f) lw / 2 else lw * 0.55f
 
     override fun onDraw(c: Canvas) {
-        theme?.let { if (look == null || fitNow().mode != Styles.LAYOUT) { drawThemed(c, it); drawOptions(c); return } }
+        // the Welcome steps always look like KeyPod itself
+        val welcome = top.welcome || slide?.from?.welcome == true
+        theme?.let { if (!welcome && (look == null || fitNow().mode != Styles.LAYOUT)) { drawThemed(c, it); drawOptions(c); return } }
         c.save()
         c.scale(s, s)
         busy = false
@@ -598,8 +604,12 @@ class PodView(val app: MainActivity) : View(app) {
         val sl = slide
         if (sl != null) {
             // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
-            val p = progress(sl.start, 300)
-            if (p >= 1f) { slide = null; drawScreen(c, top) } else {
+            val p = progress(sl.start, if (sl.fade) 500 else 300)
+            if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.fade) {
+                // Welcome: the old step fades out as the new one fades in
+                c.saveLayerAlpha(0f, tb, lw, lh, (255 * (1f - p)).toInt()); drawScreen(c, sl.from); c.restore()
+                c.saveLayerAlpha(0f, tb, lw, lh, (255 * p).toInt()); drawScreen(c, top); c.restore()
+            } else {
                 val dir = if (sl.push) -1f else 1f
                 c.save(); c.clipRect(0f, tb, lw, lh)
                 c.save(); c.translate(dir * lw * p, 0f); drawScreen(c, sl.from); c.restore()
@@ -738,6 +748,9 @@ class PodView(val app: MainActivity) : View(app) {
             if (grow < 1f) busy = true
             if (grow <= 0f) continue
             val y = cursor.also { cursor += rh * grow }
+            // Welcome: rows fade in one after another
+            val rowA = if (t.welcome) (255 * progress(t.openedAt + 200 + i * 90L, 420)).toInt() else 255
+            if (rowA < 255) c.saveLayerAlpha(0f, y, w, y + rh, rowA)
             if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
             val on = idx == t.sel
             if (on) look?.selection(c, 0f, y, rw, y + rh) ?: run {
@@ -782,6 +795,7 @@ class PodView(val app: MainActivity) : View(app) {
             it.open?.let { open -> drawDisclosure(c, rw - 10f, y + rh / 2, open, it.toggledAt, clock, on) }
             if (it.child && !on) { line.color = look?.let { l -> l.fg and 0x00FFFFFF or 0x30000000 } ?: 0xFFE2E5E9.toInt(); c.drawLine(16f, y + rh - 0.5f, rw, y + rh - 0.5f, line) }
             if (grow < 1f) c.restore()
+            if (rowA < 255) c.restore()
         }
         c.restore()
         if (t is SearchScreen && t.keyboard) drawKeyboard(c, t, w)
