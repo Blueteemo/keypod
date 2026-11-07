@@ -69,8 +69,17 @@ class MainActivity : Activity() {
         }
         val perms = if (Build.VERSION.SDK_INT >= 33) arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
         else arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
-        if (checkSelfPermission(perms[0]) == PackageManager.PERMISSION_GRANTED) loadLibrary(true) else { loadLibrary(false); requestPermissions(perms, 1) }
+        when {
+            checkSelfPermission(perms[0]) == PackageManager.PERMISSION_GRANTED -> loadLibrary(true)
+            // first launch: the Welcome steps ask, each with its reason
+            !menus.setupDone -> { loadLibrary(false); menus.startSetup() }
+            else -> { loadLibrary(false); requestPermissions(perms, 1) }
+        }
     }
+
+    private val audioPerm get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    fun askMusic() { if (checkSelfPermission(audioPerm) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(audioPerm), 1) }
+    fun askNotifications() { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }
 
     // the iPod has no status or navigation bar; swipe from an edge to bring them back for a moment
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -91,6 +100,7 @@ class MainActivity : Activity() {
     }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
+        if (code != 1) return
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadLibrary(true)
         else pod.flash("Allow music access to see your songs")
     }

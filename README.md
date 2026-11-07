@@ -89,6 +89,11 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
     selection bar, background picture, battery and play icons and bar pictures.
 - **Wheel speed**: spin slowly for one item per click, faster to move up to four items per click; the speed is read continuously, and input that goes missing (a pause or lost touch events) is skipped rather than made up with a jump.
 - **Clicker**: the wheel tick sound, switchable in Settings.
+- **Welcome steps** on first launch (again any time from Settings → Setup, or skip them): pick
+  your phone (a Unihertz Titan 2 Elite is recognised and gets its tuned setup: Scroll Assist
+  wheel with live sensitivity tuning, camera-aware title bar, split main menu), learn your keys
+  on other keyboard and keypad phones, allow music access and notifications, and see the keys
+  to know.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
   Settings → Controls → Learn Keys lets you press each button once to teach it any layout.
 

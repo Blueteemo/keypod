@@ -297,6 +297,14 @@ class PodView(val app: MainActivity) : View(app) {
 
     fun refreshAll() = stack.forEach { if (it is ListScreen && it !is SearchScreen) load(it) }
 
+    /** Straight back to the main menu (the end of Setup). */
+    fun home() {
+        while (stack.size > 1) stack.removeAt(stack.size - 1)
+        slide = null
+        (stack.first() as? ListScreen)?.let { load(it) }
+        invalidate()
+    }
+
     fun back() {
         if (stack.size > 1) {
             slide = Slide(stack.removeAt(stack.size - 1), false, uptime())

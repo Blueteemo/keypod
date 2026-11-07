@@ -514,6 +514,7 @@ class Menus(private val a: MainActivity) {
             Item("Wheel Sensitivity: ${a.controls.sensitivity}") { pod.push(sensitivity()) },
             Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
             Item("Controls") { pod.push(controlsMenu()) },
+            Item("Setup", sub = "Run the welcome steps again") { startSetup() },
             Item("Clicker: " + if (a.controls.clicker) "On" else "Off", arrow = false) { a.controls.clicker = !a.controls.clicker; refresh() },
             Item("Offline Mode: " + if (NetworkGate.offline.value) "On" else "Off", arrow = false) {
                 NetworkGate.setOffline(!NetworkGate.offline.value)
@@ -671,6 +672,108 @@ class Menus(private val a: MainActivity) {
     }
 
     /** Select sets the level and stays here, so the new feel can be tried on this very list. */
+    // ---------- first-launch setup ----------
+
+    var setupDone: Boolean
+        get() = prefs.getBoolean("setup_done", false)
+        set(v) { prefs.edit().putBoolean("setup_done", v).apply() }
+
+    /** The Welcome flow: phone, keys or wheel, music access, notifications, then the keys to know. */
+    fun startSetup() = pod.push(setupPhone())
+
+    private fun finishSetup() {
+        setupDone = true
+        pod.home()
+        pod.flash("Enjoy KeyPod")
+    }
+
+    private fun setupPhone(): ListScreen {
+        val c = a.controls
+        // the real phone, not the build's fallback layout
+        val titan = android.os.Build.MANUFACTURER.contains("unihertz", true) && android.os.Build.MODEL.contains("titan", true)
+        return menu("Welcome \u00B7 1/5") {
+            listOf(
+                Item("Which phone is this?", arrow = false) {},
+                Item("Unihertz Titan 2 Elite", sub = if (titan) "Detected \u2013 tuned for it" else "Keyboard and Scroll Assist") {
+                    c.profile = Profile.SCROLL_ASSIST; c.circular = true; c.learned = emptyMap()
+                    pod.push(setupWheel())
+                },
+                Item("Other Keyboard Phone", sub = "QWERTY keys") { c.profile = Profile.QWERTY; c.learned = emptyMap(); pod.push(setupKeys()) },
+                Item("Other Keypad Phone", sub = "Number keys") { c.profile = Profile.KEYPAD; c.learned = emptyMap(); pod.push(setupKeys()) },
+                Item("Skip, Use Defaults", arrow = false) { finishSetup() },
+            )
+        }.also { it.sel = if (titan) 1 else if (c.detected == Profile.KEYPAD) 3 else 2 }
+    }
+
+    /** Titan: turn the Scroll Assist circle on this very list and pick the sensitivity that feels right. */
+    private fun setupWheel(): ListScreen = menu("Scroll Assist \u00B7 2/5") {
+        val c = a.controls
+        listOf(Item("Continue", sub = "Turn the circle to move up and down") { pod.push(setupMusic()) }) +
+            (10 downTo 1).map { n ->
+                val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
+                Item((if (n == c.sensitivity) "\u2713 " else "") + "Sensitivity $n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash("Sensitivity $n") }
+            }
+    }
+
+    private fun setupKeys(): ListScreen = menu("Your Keys \u00B7 2/5") {
+        listOf(
+            Item("Use the Default Keys", sub = "You can change them later in Settings") { pod.push(setupMusic()) },
+            Item("Learn Keys", sub = "Press each button once") { pod.push(LearnKeys()) },
+            Item("Continue") { pod.push(setupMusic()) },
+        )
+    }
+
+    private fun setupMusic(): ListScreen = menu("Music \u00B7 3/5") {
+        listOf(
+            Item("Allow Music Access", sub = "To find the songs on your phone") { a.askMusic(); pod.push(setupNotify()) },
+            Item("Not Now", arrow = false) { pod.push(setupNotify()) },
+        )
+    }
+
+    private fun setupNotify(): ListScreen =
+        if (android.os.Build.VERSION.SDK_INT < 33) setupDone()
+        else menu("Notifications \u00B7 4/5") {
+            listOf(
+                Item("Allow Notifications", sub = "Player controls on the lock screen") { a.askNotifications(); pod.push(setupDone()) },
+                Item("Not Now", arrow = false) { pod.push(setupDone()) },
+            )
+        }
+
+    /** The keys to know on this phone, then Start. */
+    private fun setupDone(): ListScreen = menu("Ready \u00B7 5/5") {
+        val c = a.controls
+        val keypad = c.profile == Profile.KEYPAD
+        val scroll = when (c.profile) { Profile.SCROLL_ASSIST -> "Scroll Assist circle"; Profile.QWERTY -> "W / S"; else -> "2 / 8" }
+        listOf(Item("Start", arrow = false) { finishSetup() }) + listOf(
+            "Scroll" to scroll,
+            "Select (hold: song menu)" to keysFor(Act.SELECT),
+            "Back / menu" to keysFor(Act.BACK),
+            "Play / pause" to keysFor(Act.PLAY),
+            "Previous / next" to keysFor(Act.PREV, "Left").let { p -> "$p / " + keysFor(Act.NEXT, "Right") },
+            "Like (Now Playing)" to if (keypad) "1" else "L",
+            "Download (Now Playing)" to if (keypad) "3" else "K",
+        ).map { (what, keys) -> Item(what, sub = keys, arrow = false) {} }
+    }
+
+    /** The keys for [act] on this phone, learned first, without the D-pad and media keys every phone has. */
+    private fun keysFor(act: Act, dpad: String = "D-pad"): String {
+        val c = a.controls
+        val codes = c.learned.filterValues { it == act }.keys + defaultKeys(c.profile).filterValues { it == act }.keys
+        val names = codes.filter { k -> android.view.KeyEvent.keyCodeToString(k).let { !it.contains("DPAD") && !it.contains("MEDIA") && !it.contains("ESCAPE") && !it.contains("NUMPAD") } }
+            .filter { k -> c.profile == Profile.KEYPAD || k !in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 && k != android.view.KeyEvent.KEYCODE_STAR && k != android.view.KeyEvent.KEYCODE_POUND }
+            .map(::keyName).distinct()
+        return names.take(2).joinToString(" or ").ifEmpty { if (dpad == "D-pad") dpad else "D-pad $dpad".lowercase().replaceFirstChar { it.uppercase() } }
+    }
+
+    private fun keyName(code: Int): String = when (code) {
+        android.view.KeyEvent.KEYCODE_DEL -> "Backspace"
+        android.view.KeyEvent.KEYCODE_STAR -> "*"
+        android.view.KeyEvent.KEYCODE_POUND -> "#"
+        android.view.KeyEvent.KEYCODE_SOFT_LEFT -> "Left soft key"
+        android.view.KeyEvent.KEYCODE_SOFT_RIGHT -> "Right soft key"
+        else -> android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    }
+
     private fun sensitivity(): ListScreen = menu("Wheel Sensitivity") {
         val c = a.controls
         (1..10).map { n ->
