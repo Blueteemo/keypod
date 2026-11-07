@@ -13,6 +13,13 @@ class Item(
     val trackId: String? = null,
     /** what the main menu's right pane shows while this row is highlighted */
     val preview: Preview = Preview.ART,
+    /** a row of an expandable group: drawn indented, and grows in from [shownAt] / shrinks away from [hideAt] (uptime ms) */
+    val child: Boolean = false,
+    val shownAt: Long = 0L,
+    val hideAt: Long = 0L,
+    /** a group header: draws ▸ / ▾ instead of the arrow, turning since [toggledAt] */
+    val open: Boolean? = null,
+    val toggledAt: Long = 0L,
     val onSelect: () -> Unit,
 )
 

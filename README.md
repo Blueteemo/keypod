@@ -47,7 +47,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
 - **Streaming and search**: search songs and albums from YouTube Music while you type, open
   artists and albums, play anything straight away.
-- **Search by filters**: combine Genre, Decade, Artist and Most Popular into one list, e.g.
+- **Search by filters**: open Search → Filters (it unfolds in place) and combine Genre, Decade,
+  Artist and Most Popular into one list, e.g.
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
   Music Videos.
 - **Discover**: the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades

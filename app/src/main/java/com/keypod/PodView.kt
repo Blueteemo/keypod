@@ -434,6 +434,18 @@ class PodView(val app: MainActivity) : View(app) {
         c.drawText(e, (w - text.measureText(e)) / 2, y, text)
     }
 
+    /** ▸ that turns into ▾ as its group opens (and back), like a Finder disclosure triangle */
+    private fun drawDisclosure(c: Canvas, cx: Float, cy: Float, open: Boolean, at: Long, clock: Long, on: Boolean) {
+        val p = ease((clock - at) / GROW_MS.toFloat())
+        if (p < 1f) busy = true
+        val deg = 90f * if (open) p else 1f - p
+        c.save(); c.rotate(deg, cx, cy)
+        fill.color = if (on) 0xFFFFFFFF.toInt() else 0xFF6E7681.toInt()
+        val tri = android.graphics.Path().apply { moveTo(cx - 3f, cy - 5f); lineTo(cx + 4f, cy); lineTo(cx - 3f, cy + 5f); close() }
+        c.drawPath(tri, fill)
+        c.restore()
+    }
+
     private fun drawList(c: Canvas, t: ListScreen, w: Float) {
         val y0 = listTop(t)
         if (t is SearchScreen) {
@@ -459,23 +471,35 @@ class PodView(val app: MainActivity) : View(app) {
             items.isEmpty() -> center(c, t.empty, w, mid)
         }
         val playingId = now?.track?.id
-        for (i in 0 until vis) {
+        val clock = uptime()
+        var cursor = y0
+        c.save(); c.clipRect(0f, y0, w, lh)
+        for (i in 0 until vis + 6) {
             val idx = t.top + i
-            if (idx >= items.size) break
+            if (idx >= items.size || cursor >= lh) break
             val it = items[idx]
-            val y = y0 + i * rh
+            // rows of an opening or closing group grow or shrink, pushing the rows below
+            val grow = when {
+                it.hideAt > 0 -> 1f - ease((clock - it.hideAt) / GROW_MS.toFloat())
+                it.shownAt > 0 -> ease((clock - it.shownAt) / GROW_MS.toFloat())
+                else -> 1f
+            }
+            if (grow < 1f) busy = true
+            if (grow <= 0f) continue
+            val y = cursor.also { cursor += rh * grow }
+            if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
             val on = idx == t.sel
             if (on) {
                 fill.shader = grad(y, y + rh, 0xFF3CB8FF, 0xFF347AB5)
                 c.drawRect(0f, y, rw, y + rh, fill)
                 fill.shader = null
             }
-            var x = 6f
+            var x = if (it.child) 16f else 6f
             if (tallRows) {
                 val th = rh - 4f
                 if (it.cover != null || it.audio != null) {
                     k.art(c, Art.get(app, it.cover, it.audio, 96) { invalidate() }, 2f, y + 2f, 2f + th, y + 2f + th)
-                    x = th + 7f
+                    x += th + 1f
                 }
             }
             val right = rw - (if (on && it.arrow) 18f else if (it.trackId != null && it.trackId == playingId) 20f else 8f)
@@ -494,7 +518,11 @@ class PodView(val app: MainActivity) : View(app) {
             } else if (it.trackId != null && it.trackId == playingId) {
                 k.speaker(c, rw - 17f, y + rh / 2, if (on) 0xFFFFFFFF.toInt() else 0xFF797979.toInt())
             }
+            it.open?.let { open -> drawDisclosure(c, rw - 10f, y + rh / 2, open, it.toggledAt, clock, on) }
+            if (it.child && !on) { line.color = 0xFFE2E5E9.toInt(); c.drawLine(16f, y + rh - 0.5f, rw, y + rh - 0.5f, line) }
+            if (grow < 1f) c.restore()
         }
+        c.restore()
         if (t is SearchScreen && t.keyboard) drawKeyboard(c, t, w)
         if (t.loading && items.isNotEmpty()) { small.color = 0xFF8A8A8A.toInt(); c.drawText("\u2026", w - 18f, y0 - 6f, small) }
         if (bar) {

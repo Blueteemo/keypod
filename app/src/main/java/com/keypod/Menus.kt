@@ -269,17 +269,40 @@ class Menus(private val a: MainActivity) {
     /** Search: type, or combine genre + decade + artist + popularity into one list (e.g. top 90s rock hits). */
     private fun searchMenu(): ListScreen = menu("Search") {
         val f = filters
+        val closing = filtersClosedAt != 0L
+        fun row(label: String, arrow: Boolean = true, sub: String? = null, go: () -> Unit) =
+            Item(label, arrow, sub = sub, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt, onSelect = go)
+        val group = if (!filtersOpen) emptyList() else listOf(
+            row("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
+            row("Decade: " + (f.decade ?: "Any")) { pod.push(pick("Decade", DECADES.reversed()) { filters = filters.copy(decade = it) }) },
+            row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
+            row("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
+            row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
+        ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
         listOf(
             Item("Search\u2026", preview = Preview.SEARCH) { pod.push(search()) },
-            Item("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
-            Item("Decade: " + (f.decade ?: "Any")) { pod.push(pick("Decade", DECADES.reversed()) { filters = filters.copy(decade = it) }) },
-            Item("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
-            Item("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
-            Item("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
-            Item("Show Results", sub = f.label) { pod.push(results(filters)) },
-        ) + if (!f.empty) listOf(Item("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
+            Item("Filters", arrow = false, sub = f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
+        ) + group + Item("Show Results") { pod.push(results(filters)) }
     }
 
+    /** the Filters group of Search: open or closed, and when, for the grow/shrink animation */
+    private var filtersOpen = false
+    private var filtersOpenedAt = 0L
+    private var filtersClosedAt = 0L
+    private var filtersToggledAt = 0L
+
+    private fun toggleFilters() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (filtersClosedAt != 0L) return // still shrinking
+        filtersToggledAt = now
+        if (!filtersOpen) {
+            filtersOpen = true; filtersOpenedAt = now; refresh()
+        } else {
+            // shrink the rows first, then drop them
+            filtersClosedAt = now; refresh()
+            pod.postDelayed({ filtersOpen = false; filtersClosedAt = 0L; refresh() }, GROW_MS)
+        }
+    }
     /** A choice list with "Any" on top; picking returns to the filter menu. */
     private fun pick(title: String, options: List<String>, set: (String?) -> Unit): ListScreen = menu(title) {
         (listOf<String?>(null) + options).map { o -> Item(o ?: "Any", arrow = false) { set(o); pod.back() } }
@@ -461,3 +484,6 @@ class Menus(private val a: MainActivity) {
         ).map { Item(it, arrow = false) {} }
     }
 }
+
+/** how long an expanding menu group takes to grow or shrink */
+const val GROW_MS = 220L
