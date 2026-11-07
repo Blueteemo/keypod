@@ -63,6 +63,12 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
 - **Background playback** with lock screen and notification controls; unplugging headphones pauses.
 - **Sharp artwork**: streamed covers are fetched at 600 px (Settings → Artwork: Standard 300,
   High 600 or Maximum 1200).
+- **Rockbox themes** (Settings → Styles): use themes made for Rockbox iPods. KeyPod reads their
+  status bar, menu and Now Playing skins, pictures and bitmap fonts, and keeps its own
+  animations. Get Styles lists the iPod Video themes from
+  [themes.rockbox.org](https://themes.rockbox.org) by popularity. The site only hands out zips to
+  browsers, so picking one opens it in your browser; open the downloaded zip with KeyPod (or use
+  Import .zip) to install it. Themes that need the Rockbox font pack offer to download it.
 - **Clicker**: the wheel tick sound, switchable in Settings.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
   Settings → Controls → Learn Keys lets you press each button once to teach it any layout.
@@ -115,5 +121,7 @@ The look is redrawn after [ipod-classic-js](https://github.com/tvillarete/ipod-c
 GPL-3.0. The playback, streaming, download, lyrics and radio engine is
 [ctify](https://github.com/vladbiber/citfy-android)'s, and the YouTube extractor is
 [Levyra](https://github.com/LUC4N3X/Levyra-deepsound)'s, both GPL-3.0; see [NOTICE](NOTICE).
+The Rockbox theme engine is a Kotlin port of [Rockbox](https://www.rockbox.org)'s skin parser,
+renderer and font loader (GPL-2.0-or-later). Themes belong to their authors.
 Streaming and downloading from YouTube Music is against YouTube's terms; use it at your own risk.
 KeyPod is not affiliated with Apple. iPod is a trademark of Apple Inc.

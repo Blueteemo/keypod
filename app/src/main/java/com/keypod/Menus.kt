@@ -448,6 +448,7 @@ class Menus(private val a: MainActivity) {
             Item("Repeat: " + when (ui.repeatMode) { Player.REPEAT_MODE_ALL -> "All"; Player.REPEAT_MODE_ONE -> "One"; else -> "Off" }, arrow = false) {
                 PlayerHub.cycleRepeat(); pod.postDelayed({ refresh() }, 150)
             },
+            Item("Styles: " + (a.styles.find(a.styles.current)?.name ?: "iPod Classic")) { pod.push(stylesMenu()) },
             Item("Wheel Sensitivity: ${a.controls.sensitivity}") { pod.push(sensitivity()) },
             Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
             Item("Controls") { pod.push(controlsMenu()) },
@@ -470,6 +471,91 @@ class Menus(private val a: MainActivity) {
             Item("Wheel: " + if (c.circular) "Circular" else "Straight", arrow = false) { c.circular = !c.circular; refresh() },
             Item("Invert Scroll: " + if (c.invert) "On" else "Off", arrow = false) { c.invert = !c.invert; refresh() },
             Item("Key Test") { pod.push(KeyTest()) },
+        )
+    }
+
+    // ---------- styles (Rockbox themes) ----------
+
+    private fun stylesMenu(): ListScreen = menu("Styles") {
+        val st = a.styles
+        val cur = st.current
+        listOf(Item((if (cur == null) "\u2713 " else "") + "iPod Classic", arrow = false) { a.applyStyle(null); refresh() }) +
+            st.installed().map { s ->
+                Item((if (s.id == cur) "\u2713 " else "") + s.name, arrow = false, onLong = { pod.push(styleActions(s)) }) {
+                    a.applyStyle(s.id); refresh()
+                }
+            } +
+            listOf(
+                Item("Import .zip\u2026", arrow = false) { a.importStyle() },
+                Item("Get Styles") { pod.push(getStyles()) },
+            )
+    }
+
+    private fun styleActions(s: Style): ListScreen = menu(s.name) {
+        listOf(
+            Item("Use This Style", arrow = false) { pod.back(); a.applyStyle(s.id); refresh() },
+            Item("Delete", arrow = false) {
+                val wasCurrent = a.styles.current == s.id
+                a.styles.delete(s)
+                if (wasCurrent) a.applyStyle(null)
+                pod.back(); refresh(); pod.flash("Deleted ${s.name}")
+            },
+        )
+    }
+
+    /** Themes for the iPod Video screen from themes.rockbox.org, most downloaded first. */
+    private fun getStyles(): ListScreen = menu("Get Styles", "No themes found") {
+        a.styles.siteThemes().map { t ->
+            Item(t.name, sub = "${t.author.ifBlank { "unknown" }}" + (if (t.downloads > 0) " \u00B7 ${t.downloads} downloads" else ""),
+                cover = t.image, onLong = { pod.push(themeInfo(t)) }) { installTheme(t) }
+        }
+    }
+
+    private fun themeInfo(t: SiteTheme): ListScreen = menu(t.name) {
+        val info = listOf(Item("Install", arrow = false) { pod.back(); installTheme(t) }) +
+            listOfNotNull("by ${t.author}", if (t.downloads > 0) "${t.downloads} downloads" else null, t.size.ifBlank { null }?.let { "Size: $it" },
+                if (t.current) "Works with current Rockbox" else "Made for an older Rockbox").map { Item(it, arrow = false) {} }
+        info + wrap(t.description, 34).map { Item(it, arrow = false) {} }
+    }
+
+    private fun wrap(text: String, width: Int): List<String> {
+        val out = ArrayList<String>(); val line = StringBuilder()
+        for (w in text.split(' ')) {
+            if (line.length + w.length + 1 > width && line.isNotEmpty()) { out += line.toString(); line.setLength(0) }
+            if (line.isNotEmpty()) line.append(' ')
+            line.append(w)
+        }
+        if (line.isNotEmpty()) out += line.toString()
+        return out
+    }
+
+    private fun installTheme(t: SiteTheme) {
+        pod.flash("Installing ${t.name}\u2026")
+        pod.scope.launch {
+            val r = runCatching { a.styles.downloadTheme(t) }
+            r.onFailure { e ->
+                if (e is Styles.BrowserNeeded) a.openInBrowser(e.url, "Download it there, then open the zip with KeyPod")
+                else pod.flash(e.message ?: "Install failed")
+            }
+            r.getOrNull()?.firstOrNull()?.let { a.styleInstalled(it) }
+        }
+    }
+
+    /** Offered after installing a style whose fonts come from Rockbox's font pack. */
+    fun fontsPrompt(s: Style): ListScreen = menu("Fonts Needed") {
+        listOf(
+            Item("Download Rockbox Fonts (10 MB)", arrow = false) {
+                pod.back(); pod.flash("Downloading fonts\u2026")
+                pod.scope.launch {
+                    runCatching { a.styles.downloadFontPack() }
+                        .onSuccess { a.applyStyle(s.id); pod.flash("Fonts installed") }
+                        .onFailure { pod.flash(it.message ?: "Font download failed") }
+                }
+            },
+            Item("Use Without", arrow = false) { pod.back() },
+            Item("${s.name} uses fonts from the", arrow = false) {},
+            Item("Rockbox font pack; without it", arrow = false) {},
+            Item("KeyPod uses similar fonts.", arrow = false) {},
         )
     }
 

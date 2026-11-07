@@ -27,6 +27,7 @@ class MainActivity : Activity() {
     lateinit var pod: PodView
     lateinit var controls: Controls
     lateinit var menus: Menus
+    lateinit var styles: Styles
     val app: CtifyApp get() = application as CtifyApp
     private var future: ListenableFuture<MediaController>? = null
     private lateinit var clicker: Clicker
@@ -52,7 +53,10 @@ class MainActivity : Activity() {
         clicker = Clicker()
         pod = PodView(this)
         menus = Menus(this)
+        styles = Styles(this)
+        styles.current?.let { applyStyle(it) }
         setContentView(pod)
+        handleZipIntent(intent)
         pod.requestFocus()
         pod.push(menus.main())
         registerReceiver(battRx, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -180,4 +184,85 @@ class MainActivity : Activity() {
     }
 
     fun tick() { if (controls.clicker) clicker.click() }
+
+    // ---------- styles ----------
+
+    /** Switches to a Rockbox theme (null = iPod Classic); a theme that fails to load falls back. */
+    fun applyStyle(id: String?) {
+        styles.current = id
+        val s = styles.find(id)
+        if (s == null) { pod.theme = null; return }
+        pod.scope.launch {
+            val t = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { styles.load(s) } }
+            t.onSuccess { if (styles.current == id) pod.theme = it }
+            t.onFailure {
+                styles.current = null; pod.theme = null
+                pod.flash("Can't show ${s.name}: ${it.message ?: it.javaClass.simpleName}")
+            }
+        }
+    }
+
+    /** After an install: use the style, and offer the font pack if its fonts are missing. */
+    fun styleInstalled(s: Style) {
+        pod.scope.launch {
+            val missing = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { styles.missingFonts(s) }
+            applyStyle(s.id)
+            (pod.top as? ListScreen)?.let { pod.load(it) }
+            if (missing.isNotEmpty() && !styles.fontPack.isFile) pod.push(menus.fontsPrompt(s)) else pod.flash("Style: ${s.name}")
+        }
+    }
+
+    fun openInBrowser(url: String, msg: String) {
+        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+            .onSuccess { pod.flash(msg) }.onFailure { pod.flash("No browser on this phone") }
+    }
+
+    /** A zip opened with KeyPod (from the browser's downloads or a file manager) installs as a style. */
+    private fun handleZipIntent(i: Intent?) {
+        val uri = when (i?.action) {
+            Intent.ACTION_VIEW -> i.data
+            Intent.ACTION_SEND -> if (android.os.Build.VERSION.SDK_INT >= 33) i.getParcelableExtra(Intent.EXTRA_STREAM, android.net.Uri::class.java)
+                else @Suppress("DEPRECATION") i.getParcelableExtra(Intent.EXTRA_STREAM)
+            else -> null
+        } ?: return
+        i!!.action = null
+        installZip(uri)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleZipIntent(intent)
+    }
+
+    fun importStyle() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/zip", "application/x-zip-compressed", "application/octet-stream"))
+        runCatching { startActivityForResult(i, IMPORT) }.onFailure { pod.flash("No file picker on this phone") }
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION") // the result API needs AndroidX; a plain Activity keeps the app small
+    override fun onActivityResult(code: Int, result: Int, data: Intent?) {
+        super.onActivityResult(code, result, data)
+        val uri = data?.data
+        if (code != IMPORT || result != RESULT_OK || uri == null) return
+        installZip(uri)
+    }
+
+    private fun installZip(uri: android.net.Uri) {
+        val name = contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+            if (c.moveToFirst()) c.getString(0) else null
+        } ?: "theme.zip"
+        pod.flash("Installing $name\u2026")
+        pod.scope.launch {
+            val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                runCatching { contentResolver.openInputStream(uri)!!.use { styles.install(it, name) } }
+            }
+            r.onFailure { pod.flash(it.message ?: "Import failed") }
+            r.getOrNull()?.firstOrNull()?.let { styleInstalled(it) }
+        }
+    }
+
+    companion object {
+        private const val IMPORT = 7
+    }
 }

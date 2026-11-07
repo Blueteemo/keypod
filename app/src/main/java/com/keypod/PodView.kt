@@ -21,6 +21,11 @@ import com.ctify.player.lyrics.Lyrics
 import com.ctify.player.lyrics.LyricsRepository
 import com.ctify.player.player.NowState
 import com.ctify.player.player.PlayerHub
+import android.graphics.Color
+import com.keypod.rockbox.SkinFont
+import com.keypod.rockbox.SkinRenderer
+import com.keypod.rockbox.SkinState
+import com.keypod.rockbox.Theme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -76,6 +81,26 @@ class PodView(val app: MainActivity) : View(app) {
     val k = Skin().apply { defaultArt = android.graphics.BitmapFactory.decodeResource(app.resources, R.drawable.default_artwork) }
 
     init { isFocusable = true; isFocusableInTouchMode = true }
+
+    /** the Rockbox theme in use (Settings → Styles); null draws the iPod Classic look */
+    var theme: Theme? = null
+        set(v) {
+            field = v
+            sbsR = v?.sbs?.let { SkinRenderer(v, it) }
+            wpsR = v?.wps?.let { SkinRenderer(v, it) }
+            invalidate()
+        }
+    private var sbsR: SkinRenderer? = null
+    private var wpsR: SkinRenderer? = null
+    private val skinState = SkinState()
+    /** where the theme is drawn on screen: offset and scale from theme pixels */
+    private var tx = 0f
+    private var ty = 0f
+    private var ts = 1f
+    private var uiRect = Rect()
+    private var nextQueueFor = -2
+    private var uiFont: SkinFont? = null
+
 
     private val now: NowState? get() = PlayerHub.playback.value
 
@@ -356,6 +381,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun tap(x: Float, y: Float) {
+        if (theme != null) return tapThemed(x * s, y * s)
         if (y < tb) return act(Act.BACK)
         when (val t = top) {
             is ListScreen -> {
@@ -383,6 +409,7 @@ class PodView(val app: MainActivity) : View(app) {
     private fun listW() = if (lw >= lh * 1.2f) lw / 2 else lw * 0.55f
 
     override fun onDraw(c: Canvas) {
+        theme?.let { return drawThemed(c, it) }
         c.save()
         c.scale(s, s)
         busy = false
@@ -761,6 +788,394 @@ class PodView(val app: MainActivity) : View(app) {
             c.drawText(keys[idx], kx - text.measureText(keys[idx]) / 2, y + h / 2 + 4.5f, text)
         }
     }
+
+    // ---------- Rockbox themes ----------
+
+    private val sysPaint = Paint().apply { isFilterBitmap = false }
+
+    /** Rockbox's current_activity for %cs: 1 main menu, 2 Now Playing, 6 settings, 8 browsing music. */
+    private fun activity(): Int = when {
+        top is NowPlaying -> 2
+        stack.size == 1 -> 1
+        stack.any { it.title == "Settings" } -> 6
+        else -> 8
+    }
+
+    private fun fillSkinState() {
+        val st = now
+        val k = skinState
+        val tr = st?.track
+        k.title = tr?.title ?: st?.station?.name.orEmpty()
+        k.artist = tr?.artist ?: if (st?.station != null) "Live radio" else ""
+        k.album = tr?.album ?: st?.radioStatus.orEmpty()
+        k.fileName = k.title
+        k.path = tr?.uri.orEmpty()
+        k.codec = when {
+            tr == null -> ""
+            tr.uri.endsWith(".flac", true) -> "FLAC"
+            tr.uri.endsWith(".mp3", true) -> "MP3"
+            tr.uri.endsWith(".ogg", true) || tr.uri.endsWith(".opus", true) -> "Opus"
+            else -> "AAC"
+        }
+        k.elapsedMs = st?.progressMs?.toLong() ?: 0L
+        k.lengthMs = st?.durationMs?.coerceAtLeast(0L) ?: 0L
+        k.status = when { st == null || (tr == null && st.station == null) -> 0; st.isPlaying -> 1; else -> 2 }
+        val ui = PlayerHub.ui.value
+        k.shuffle = ui.shuffle
+        k.repeat = when (ui.repeatMode) { androidx.media3.common.Player.REPEAT_MODE_ALL -> 1; androidx.media3.common.Player.REPEAT_MODE_ONE -> 2; else -> 0 }
+        k.volume = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+        k.volumeMax = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+        k.volumeChangedAt = volumeUntil - 1500
+        k.battery = battery; k.charging = charging; k.plugged = charging
+        k.playlistPos = ui.currentIndex + 1; k.playlistSize = ui.queueIds.size
+        if (nextQueueFor != ui.currentIndex) {
+            nextQueueFor = ui.currentIndex
+            val next = ui.queueIds.getOrNull(ui.currentIndex + 1)?.let { id -> app.app.repository.tracks.value.firstOrNull { it.id == id } }
+            k.nextTitle = next?.title.orEmpty(); k.nextArtist = next?.artist.orEmpty(); k.nextAlbum = next?.album.orEmpty()
+        }
+        k.art = if (st?.track != null || st?.station != null) art() else null
+        k.listTitle = top.title
+        k.activity = activity()
+        k.busy = stack.any { it is ListScreen && it.loading }
+        k.is24h = android.text.format.DateFormat.is24HourFormat(app)
+        k.radio = st?.station != null
+    }
+
+    private fun drawThemed(c: Canvas, t: Theme) {
+        busy = false
+        val clock = uptime()
+        // fit the theme's screen into ours below any camera cutout, keeping its shape
+        var top0 = 0f
+        if (android.os.Build.VERSION.SDK_INT >= 28) rootWindowInsets?.displayCutout?.boundingRects?.forEach { if (it.top <= 4) top0 = maxOf(top0, it.bottom.toFloat()) }
+        ts = minOf(width / t.lcdW.toFloat(), (height - top0) / t.lcdH.toFloat())
+        tx = (width - t.lcdW * ts) / 2
+        ty = top0 + (height - top0 - t.lcdH * ts) / 2
+        fill.shader = null; fill.color = t.bg
+        c.drawRect(0f, 0f, width.toFloat(), height.toFloat(), fill)
+        fillSkinState()
+        c.save()
+        c.translate(tx, ty); c.scale(ts, ts)
+        c.clipRect(0f, 0f, t.lcdW.toFloat(), t.lcdH.toFloat())
+        val sl = slide
+        val wps = wpsR
+        val nowTop = top as? NowPlaying
+        val p = if (sl != null) progress(sl.start, 300) else 1f
+        if (sl != null && p >= 1f) slide = null
+        val wpsMode = wps != null && nowTop != null && nowTop.mode != NowMode.LYRICS
+        if (sl != null && p < 1f && wps != null && (sl.from is NowPlaying) != (top is NowPlaying)) {
+            // Now Playing slides over the menus like a new screen
+            val menu = if (top is NowPlaying) sl.from else top
+            drawMenus(c, t, menu, null, 1f, clock)
+            val x = t.lcdW * if (top is NowPlaying) 1f - p else p
+            c.save(); c.translate(x, 0f)
+            wps.render(c, skinState, clock)
+            c.restore()
+        } else if (wpsMode) {
+            wps!!.render(c, skinState, clock)
+            drawOverlay(c, t, nowTop!!)
+        } else drawMenus(c, t, top, sl?.takeIf { p < 1f }, p, clock)
+        flashMsg?.let { if (uptime() < flashUntil) drawThemedFlash(c, t, it) else flashMsg = null }
+        c.restore()
+        val next = minOf(sbsR?.nextFrame ?: Long.MAX_VALUE, if (wpsMode || (sl != null && wps != null)) wps!!.nextFrame else Long.MAX_VALUE, clock + 1000)
+        if (busy || top is Custom && (top as Custom).animating) postInvalidateOnAnimation()
+        else postInvalidateDelayed((next - clock).coerceIn(16, 1000))
+    }
+
+    /** The status-bar skin with the menu (or any other screen) in its UI viewport. */
+    private fun drawMenus(c: Canvas, t: Theme, scr: Screen, sl: Slide?, p: Float, clock: Long) {
+        val sbs = sbsR
+        var vp = sbs?.render(c, skinState, clock)
+        var font: SkinFont = t.uiFont
+        var fg = t.fg; var bg = t.bg
+        if (vp != null && (vp.w < 60 || vp.h < 30)) {
+            // a theme that hides Rockbox's list and draws its own menu pictures: those only fit
+            // Rockbox's menus, so KeyPod's list takes the whole screen in the theme's colours
+            vp = null
+            fill.color = t.bg; c.drawRect(0f, 0f, t.lcdW.toFloat(), t.lcdH.toFloat(), fill)
+            uiRect.set(0, 0, t.lcdW, t.lcdH)
+            if (lumaGap(fg, bg) < 0.3f) fg = if (lumaGap(t.selText, bg) >= 0.3f) t.selText else if (luma(bg) < 0.5f) Color.WHITE else Color.BLACK
+        } else if (vp != null) {
+            uiRect.set(vp.x, vp.y, vp.x + vp.w, vp.y + vp.h)
+            font = sbs!!.fontOf(vp); fg = vp.fg; bg = vp.bg
+        } else {
+            if (sbs == null) {
+                fill.color = t.bg; c.drawRect(0f, 0f, t.lcdW.toFloat(), t.lcdH.toFloat(), fill)
+                t.backdrop?.let { c.drawBitmap(it, 0f, 0f, sysPaint) }
+            }
+            val ui = t.uiViewport
+            when {
+                ui != null -> uiRect.set(ui[0], ui[1], ui[0] + ui[2], ui[1] + ui[3])
+                sbs == null && t.statusbar == "top" -> { drawStatusBar(c, t, 0f); uiRect.set(0, 8, t.lcdW, t.lcdH) }
+                sbs == null && t.statusbar == "bottom" -> { drawStatusBar(c, t, t.lcdH - 8f); uiRect.set(0, 0, t.lcdW, t.lcdH - 8) }
+                else -> uiRect.set(0, 0, t.lcdW, t.lcdH)
+            }
+        }
+        uiFont = font
+        val w = uiRect.width().toFloat(); val h = uiRect.height().toFloat()
+        // the list clears its area like any Rockbox viewport
+        if (vp != null) sbs!!.clear(c, uiRect.left, uiRect.top, uiRect.width(), uiRect.height(), bg)
+        c.save()
+        c.clipRect(uiRect)
+        c.translate(uiRect.left.toFloat(), uiRect.top.toFloat())
+        if (sl != null) {
+            val dir = if (sl.push) -1f else 1f
+            c.save(); c.translate(dir * w * p, 0f); drawThemedScreen(c, t, sl.from, w, h, font, fg, bg); c.restore()
+            c.save(); c.translate(-dir * w * (1f - p), 0f); drawThemedScreen(c, t, scr, w, h, font, fg, bg); c.restore()
+        } else drawThemedScreen(c, t, scr, w, h, font, fg, bg)
+        c.restore()
+    }
+
+    /** Rockbox's built-in 8 px status bar, for themes without a status-bar skin. */
+    private fun drawStatusBar(c: Canvas, t: Theme, y: Float) {
+        fill.color = t.fg
+        val bx = t.lcdW - 20f
+        fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
+        c.drawRect(bx + 0.5f, y + 1.5f, bx + 16.5f, y + 6.5f, fill)
+        fill.style = Paint.Style.FILL
+        c.drawRect(bx + 17f, y + 3f, bx + 18f, y + 5f, fill)
+        c.drawRect(bx + 2f, y + 3f, bx + 2f + 13f * battery / 100f, y + 5f, fill)
+        if (now?.isPlaying == true) {
+            path.reset(); path.moveTo(2f, y + 1f); path.lineTo(7f, y + 4f); path.lineTo(2f, y + 7f); path.close(); c.drawPath(path, fill)
+        }
+    }
+
+    private fun drawThemedScreen(c: Canvas, t: Theme, scr: Screen, w: Float, h: Float, font: SkinFont, fg: Int, bg: Int) {
+        when (scr) {
+            is ListScreen -> drawThemedList(c, t, scr, w, h, font, fg, bg)
+            is NowPlaying -> drawThemedNow(c, t, scr, w, h, font, fg, bg)
+            else -> {
+                // Cover Flow, games, key screens: the iPod look, inside the theme's menu area
+                val ow = lw; val oh = lh; val otb = tb
+                lw = w; lh = h; tb = 0f
+                drawScreen(c, scr)
+                lw = ow; lh = oh; tb = otb
+            }
+        }
+    }
+
+    private fun themedRowH(t: Theme, font: SkinFont) = font.height + maxOf(0, t.separator)
+
+    private fun drawThemedList(c: Canvas, t: Theme, l: ListScreen, w: Float, h: Float, font: SkinFont, fg: Int, bg: Int) {
+        val rh = themedRowH(t, font).toFloat()
+        var y0 = 0f
+        if (t.sbs?.showsTitle != true) {
+            // the list draws its own title unless the status-bar skin shows it (%Lt)
+            font.draw(c, ellipsize(font, l.title, w), 0f, 0f, fg)
+            y0 += rh
+        }
+        if (l is SearchScreen) {
+            font.draw(c, ellipsize(font, "Search: " + l.query + "_", w, true), 0f, y0, fg)
+            y0 += rh
+        }
+        val items = l.items
+        val vis = maxOf(1, ((h - y0) / rh).toInt())
+        if (l.sel < l.top) l.top = l.sel
+        if (l.sel >= l.top + vis) l.top = l.sel - vis + 1
+        l.top = l.top.coerceIn(0, maxOf(0, items.size - vis))
+        val bar = items.size > vis && t.scrollbar != "off"
+        val sbw = if (bar) t.scrollbarWidth.toFloat() else 0f
+        val x0 = if (bar && t.scrollbar == "left") sbw + 1f else 0f
+        val rw = w - sbw - (if (bar) 1f else 0f)
+        val msg = when {
+            l.error != null -> l.error!!
+            l.loading && items.isEmpty() -> "Loading\u2026"
+            items.isEmpty() -> l.empty
+            else -> null
+        }
+        if (msg != null) {
+            val m = ellipsize(font, msg, w)
+            font.draw(c, m, (w - font.width(m)) / 2, y0 + (h - y0 - font.height) / 2, fg)
+        }
+        val clock = uptime()
+        var cursor = y0
+        c.save(); c.clipRect(0f, y0, w, h)
+        for (i in 0 until vis + 6) {
+            val idx = l.top + i
+            if (idx >= items.size || cursor >= h) break
+            val it = items[idx]
+            val grow = when {
+                it.hideAt > 0 -> 1f - ease((clock - it.hideAt) / GROW_MS.toFloat())
+                it.shownAt > 0 -> ease((clock - it.shownAt) / GROW_MS.toFloat())
+                else -> 1f
+            }
+            if (grow < 1f) busy = true
+            if (grow <= 0f) continue
+            val y = cursor.also { cursor += rh * grow }
+            if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
+            val on = idx == l.sel
+            var color = fg
+            var x = x0 + if (it.child) 8f else 0f
+            if (on) when (t.selector) {
+                "pointer" -> {
+                    fill.color = fg
+                    path.reset(); path.moveTo(x + 1f, y + font.height * 0.25f); path.lineTo(x + 5f, y + font.height / 2f); path.lineTo(x + 1f, y + font.height * 0.75f); path.close()
+                    c.drawPath(path, fill)
+                }
+                "bar (color)" -> { fill.color = t.selStart; c.drawRect(x0, y, x0 + rw, y + font.height, fill); color = t.selText }
+                "bar (gradient)" -> {
+                    fill.shader = LinearGradient(x0, 0f, x0 + rw, 0f, t.selStart, t.selEnd, Shader.TileMode.CLAMP)
+                    c.drawRect(x0, y, x0 + rw, y + font.height, fill); fill.shader = null; color = t.selText
+                }
+                else -> { fill.color = fg; c.drawRect(x0, y, x0 + rw, y + font.height, fill); color = bg }
+            }
+            if (t.selector == "pointer") x += 8f
+            val right = x0 + rw - (if (it.open != null) 8f else 2f)
+            val tw = font.width(it.label)
+            c.save(); c.clipRect(x, y, right, y + font.height)
+            if (on && tw > right - x) {
+                // the highlighted row scrolls when it doesn't fit, as in Rockbox
+                val gap = 30f
+                val off = ((clock / 1000f) * 30f) % (tw + gap)
+                font.draw(c, it.label, x - off, y, color); font.draw(c, it.label, x - off + tw + gap, y, color)
+                busy = true
+            } else font.draw(c, it.label, x, y, color)
+            c.restore()
+            it.open?.let { open ->
+                val p = ease((clock - it.toggledAt) / GROW_MS.toFloat()); if (p < 1f) busy = true
+                c.save(); c.rotate(90f * if (open) p else 1f - p, right + 4f, y + font.height / 2f)
+                fill.color = color
+                path.reset(); path.moveTo(right + 2f, y + font.height / 2f - 3f); path.lineTo(right + 6f, y + font.height / 2f); path.lineTo(right + 2f, y + font.height / 2f + 3f); path.close()
+                c.drawPath(path, fill); c.restore()
+            }
+            if (t.separator > 0) { fill.color = t.separatorColor; c.drawRect(x0, y + font.height, x0 + rw, y + rh, fill) }
+            if (grow < 1f) c.restore()
+        }
+        c.restore()
+        if (bar) {
+            val bx = if (t.scrollbar == "left") 0f else w - sbw
+            val bh = h - y0
+            fill.color = fg
+            fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
+            c.drawRect(bx + 0.5f, y0 + 0.5f, bx + sbw - 0.5f, h - 0.5f, fill)
+            fill.style = Paint.Style.FILL
+            val th = maxOf(4f, (bh - 2f) * vis / items.size)
+            val tyy = y0 + 1f + (bh - 2f - th) * l.top / maxOf(1, items.size - vis)
+            c.drawRect(bx + 1f, tyy, bx + sbw - 1f, tyy + th, fill)
+        }
+        if (l is SearchScreen && l.keyboard) drawThemedKeyboard(c, l, w, h, font, fg, bg)
+    }
+
+    private fun luma(c: Int) = (0.299f * Color.red(c) + 0.587f * Color.green(c) + 0.114f * Color.blue(c)) / 255f
+    private fun lumaGap(a: Int, b: Int) = kotlin.math.abs(luma(a) - luma(b))
+
+    private fun ellipsize(f: SkinFont, s: String, w: Float, keepEnd: Boolean = false): String {
+        if (f.width(s) <= w) return s
+        var t = s
+        while (t.isNotEmpty() && f.width(if (keepEnd) "\u2026$t" else "$t\u2026") > w) t = if (keepEnd) t.drop(1) else t.dropLast(1)
+        return if (keepEnd) "\u2026$t" else "$t\u2026"
+    }
+
+    /** The letter wheel in the theme's colours: one row of letters, the chosen one highlighted. */
+    private fun drawThemedKeyboard(c: Canvas, l: SearchScreen, w: Float, h: Float, font: SkinFont, fg: Int, bg: Int) {
+        val rh = font.height + 4f
+        val y = h - rh + rh * (1f - progress(l.shownAt, 300))
+        fill.color = bg; c.drawRect(0f, y, w, h, fill)
+        fill.color = fg; c.drawRect(0f, y, w, y + 1f, fill)
+        val keys = SearchScreen.KEYS
+        val cell = font.width("W") + 6f
+        val n = (w / cell).toInt() or 1
+        for (j in -(n / 2)..(n / 2)) {
+            val idx = l.key + j
+            if (idx !in keys.indices) continue
+            val kx = w / 2 + j * cell
+            var col = fg
+            if (j == 0) { fill.color = fg; c.drawRect(kx - cell / 2, y + 2f, kx + cell / 2, y + rh, fill); col = bg }
+            font.draw(c, keys[idx], kx - font.width(keys[idx]) / 2, y + 3f, col)
+        }
+    }
+
+    /** Now Playing for themes without a Now Playing skin (and lyrics for all themes). */
+    private fun drawThemedNow(c: Canvas, t: Theme, n: NowPlaying, w: Float, h: Float, font: SkinFont, fg: Int, bg: Int) {
+        val st = now
+        if (st == null || st.track == null && st.station == null) {
+            val m = "Nothing playing"; font.draw(c, m, (w - font.width(m)) / 2, (h - font.height) / 2, fg); return
+        }
+        val rh = font.height.toFloat()
+        if (n.mode == NowMode.LYRICS) {
+            val track = st.track
+            val l = track?.let { tr -> if (lyricsFor == tr.id) lyrics else { lyricsFor = tr.id; lyrics = LyricsRepository.cached(tr); if (lyrics == null) scope.launch { val x = runCatching { LyricsRepository.get(tr) }.getOrDefault(Lyrics.NONE); if (lyricsFor == tr.id) { lyrics = x; invalidate() } }; lyrics } }
+            val rows = when {
+                track == null -> listOf("No lyrics for radio")
+                l == null -> listOf("Loading lyrics\u2026")
+                !l.found -> listOf("No lyrics found")
+                else -> l.synced?.map { it.text } ?: l.plain.orEmpty().lines()
+            }
+            val cur = l?.synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
+            val visible = maxOf(1, (h / rh).toInt())
+            val first = if (cur >= 0) (cur - visible / 2).coerceAtLeast(0) else n.lyricTop.coerceAtMost(maxOf(0, rows.size - visible))
+            for (i in 0 until visible) {
+                val idx = first + i
+                if (idx >= rows.size) break
+                val e = ellipsize(font, rows[idx], w)
+                val y = i * rh
+                if (idx == cur) { fill.color = fg; c.drawRect(0f, y, w, y + rh, fill) }
+                font.draw(c, e, (w - font.width(e)) / 2, y, if (idx == cur) bg else fg)
+            }
+            return
+        }
+        val lines = listOfNotNull(skinState.title, skinState.artist, skinState.album.ifEmpty { null })
+        lines.forEachIndexed { i, s -> font.draw(c, ellipsize(font, s, w), 0f, i * rh, fg) }
+        val by = h - rh * 2
+        val frac = if (skinState.lengthMs > 0) skinState.elapsedMs / skinState.lengthMs.toFloat() else 0f
+        fill.color = fg; fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
+        c.drawRect(0.5f, by + 0.5f, w - 0.5f, by + 6.5f, fill); fill.style = Paint.Style.FILL
+        c.drawRect(1f, by + 1f, 1f + (w - 2f) * frac.coerceIn(0f, 1f), by + 6f, fill)
+        font.draw(c, time(skinState.elapsedMs), 0f, by + 8f, fg)
+        val rem = "-" + time(skinState.lengthMs - skinState.elapsedMs)
+        font.draw(c, rem, w - font.width(rem), by + 8f, fg)
+        drawOverlay(c, t, n, w, h)
+    }
+
+    /** Volume and seek feedback over a Now Playing skin, in the theme's colours. */
+    private fun drawOverlay(c: Canvas, t: Theme, n: NowPlaying, w: Float = t.lcdW.toFloat(), h: Float = t.lcdH.toFloat()) {
+        val vol = uptime() < volumeUntil
+        if (!vol && n.mode != NowMode.SCRUB) return
+        val font = t.uiFont
+        val label = if (vol) "Volume" else "Seek"
+        val frac = if (vol) skinState.volume / maxOf(1, skinState.volumeMax).toFloat() else if (skinState.lengthMs > 0) skinState.elapsedMs / skinState.lengthMs.toFloat() else 0f
+        val bh = font.height + 12f
+        val y = h - bh - 4f
+        fill.color = t.bg; c.drawRect(4f, y, w - 4f, y + bh, fill)
+        fill.color = t.fg; fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
+        c.drawRect(4.5f, y + 0.5f, w - 4.5f, y + bh - 0.5f, fill)
+        val lx = 8f + font.width(label) + 6f
+        c.drawRect(lx + 0.5f, y + bh / 2 - 3.5f, w - 8.5f, y + bh / 2 + 3.5f, fill)
+        fill.style = Paint.Style.FILL
+        c.drawRect(lx + 1f, y + bh / 2 - 3f, lx + 1f + (w - 9f - lx - 1f) * frac.coerceIn(0f, 1f), y + bh / 2 + 3f, fill)
+        font.draw(c, label, 8f, y + 6f, t.fg)
+        if (vol) postInvalidateDelayed(1600)
+    }
+
+    private fun drawThemedFlash(c: Canvas, t: Theme, msg: String) {
+        val font = t.uiFont
+        val e = progress(flashAt, 220)
+        val m = ellipsize(font, msg, t.lcdW - 24f)
+        val w = font.width(m) + 16f; val h = font.height + 10f
+        val l = (t.lcdW - w) / 2; val y = (t.lcdH - h) / 2 + 10f * (1f - e)
+        fill.color = t.bg; c.drawRect(l, y, l + w, y + h, fill)
+        fill.color = t.fg; fill.style = Paint.Style.STROKE; fill.strokeWidth = 1f
+        c.drawRect(l + 0.5f, y + 0.5f, l + w - 0.5f, y + h - 0.5f, fill); fill.style = Paint.Style.FILL
+        font.draw(c, m, l + 8f, y + 5f, t.fg)
+    }
+
+    private fun tapThemed(sx: Float, sy: Float) {
+        val t = theme ?: return
+        val x = (sx - tx) / ts; val y = (sy - ty) / ts
+        val scr = top
+        if (scr is NowPlaying) return act(Act.PLAY)
+        if (y < uiRect.top) return act(Act.BACK)
+        if (scr is ListScreen && uiRect.contains(x.toInt(), y.toInt())) {
+            val font = uiFont ?: t.uiFont
+            val rh = themedRowH(t, font)
+            var y0 = if (theme?.sbs?.showsTitle == true) 0 else rh
+            if (scr is SearchScreen) y0 += rh
+            val ly = y - uiRect.top - y0
+            if (ly < 0) return
+            val i = scr.top + (ly / rh).toInt()
+            if (i < scr.items.size) { scr.sel = i; act(Act.SELECT) }
+        } else if (scr is Custom) act(Act.SELECT)
+    }
+
 
     private fun drawFlash(c: Canvas, msg: String) {
         val w = minOf(lw - 20f, text.measureText(msg) + 24f)
