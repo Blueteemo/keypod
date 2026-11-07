@@ -125,12 +125,10 @@ class Menus(private val a: MainActivity) {
         val online = !NetworkGate.offline.value
         listOfNotNull(
             Item("Music") { pod.push(music()) },
-            if (online) Item("Discover") { pod.push(discover()) } else null,
-            if (online) Item("Search", preview = Preview.SEARCH) { pod.push(searchMenu()) } else null,
+            if (online) Item("Search / Discover", preview = Preview.SEARCH) { pod.push(searchMenu()) } else null,
             if (online) Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) } else null,
             Item("Podcasts", preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
             Item("Movies & TV") { pod.push(moviesMenu()) },
-            Item("Extras", preview = Preview.GAMES) { pod.push(extras()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
             if (st?.track != null || st?.station != null) Item("Now Playing", preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
@@ -160,7 +158,7 @@ class Menus(private val a: MainActivity) {
             Item("Playlists") { pod.push(playlists()) },
             Item("Artists") { pod.push(artists()) },
             Item("Albums") { pod.push(albums("Albums", lib())) },
-            Item("Songs") { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) })) },
+            Item("Songs") { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) }, search = true)) },
             Item("Downloads") { pod.push(downloads()) },
             Item("Music Videos") { pod.push(savedVideos()) },
         )
@@ -191,8 +189,13 @@ class Menus(private val a: MainActivity) {
         all + groups.map { (album, t) -> Item(album, sub = t[0].artist, cover = t[0].coverUri, audio = t[0].uri) { pod.push(songs(album, t)) } }
     }
 
-    private fun songs(title: String, tracks: List<Track>, artist: Boolean = false, clear: Boolean = false): ListScreen = menu(title, "No songs") {
-        trackRows(tracks, artist) + if (clear && tracks.isNotEmpty()) listOf(Item("Clear Playlist", arrow = false) {
+    private fun songs(title: String, tracks: List<Track>, artist: Boolean = false, clear: Boolean = false, search: Boolean = false): ListScreen = menu(title, "No songs") {
+        (if (search && tracks.isNotEmpty()) listOf(Item("Search Songs\u2026", preview = Preview.SEARCH) {
+            pod.push(SearchScreen("Search Songs") { q ->
+                trackRows(tracks.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }, artist = true)
+                    .ifEmpty { listOf(Item("No songs match", arrow = false) {}) }
+            }.also { it.keyboard = a.controls.profile == Profile.KEYPAD })
+        }) else emptyList()) + trackRows(tracks, artist) + if (clear && tracks.isNotEmpty()) listOf(Item("Clear Playlist", arrow = false) {
             repo.removeFromPlaylist(OTG, tracks.map { it.id }); pod.flash("Playlist cleared"); pod.back()
         }) else emptyList()
     }
@@ -309,7 +312,8 @@ class Menus(private val a: MainActivity) {
 
     private fun ytRows(songs: List<YtSong>): List<Item> = trackRows(songs.map { it.toTrack() }, artist = true)
 
-    private fun discover(): ListScreen = menu("Discover") {
+    /** Discover's shelves, under the search rows in Search / Discover. */
+    private fun discoverRows(): List<Item> = run {
         listOf(
             Item("Home") { pod.push(shelf("Home") { YtBrowse.playlists(YtBrowse.browse("FEmusic_home")) }) },
             Item("Charts") { pod.push(shelf("Charts") { YouTubeSource.charts() }) },
@@ -412,7 +416,7 @@ class Menus(private val a: MainActivity) {
     private var filters = Filters()
 
     /** Search: type, or combine genre + decade + artist + popularity into one list (e.g. top 90s rock hits). */
-    private fun searchMenu(): ListScreen = menu("Search") {
+    private fun searchMenu(): ListScreen = menu("Search / Discover") {
         val f = filters
         val closing = filtersClosedAt != 0L
         fun row(label: String, arrow: Boolean = true, sub: String? = null, go: () -> Unit) =
@@ -427,7 +431,7 @@ class Menus(private val a: MainActivity) {
         listOf(
             Item("Search\u2026", preview = Preview.SEARCH) { pod.push(search()) },
             Item("Filters", arrow = false, sub = f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
-        ) + group + Item("Show Results") { pod.push(results(filters)) }
+        ) + group + Item("Show Results") { pod.push(results(filters)) } + discoverRows()
     }
 
     /** the Filters group of Search: open or closed, and when, for the grow/shrink animation */
@@ -838,6 +842,7 @@ class Menus(private val a: MainActivity) {
             Item("Download Only When Charging: " + if (Downloads.chargingOnly.value) "On" else "Off", arrow = false) {
                 Downloads.setChargingOnly(!Downloads.chargingOnly.value); refresh()
             },
+            Item("Extras", sub = "Games") { pod.push(extras()) },
             Item("About") { pod.push(about()) },
         )
     }

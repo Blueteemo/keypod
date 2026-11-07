@@ -51,7 +51,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Artist and Most Popular into one list, e.g.
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
   Music Videos.
-- **Discover**: the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
+- **Songs** has Search Songs… at the top; **Extras** (games) moved to Settings, near the bottom.
+- **Search / Discover** (one menu): search, filters, then the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
   and Moods.
 - **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
 - **Liked Songs and downloads at a glance**: song rows show ♥ for liked and ↓ for downloaded songs.
