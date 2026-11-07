@@ -350,6 +350,10 @@ class Menus(private val a: MainActivity) {
 
     private fun artistOnline(name: String): ListScreen = menu(name, "Nothing found") {
         val local = repo.tracks.value.filter { it.artist.equals(name, true) }
+        // the artist's own page when YouTube Music knows them by this name
+        val ref = runCatching { com.ctify.player.youtube.YtBrowse.searchArtists(name) }.getOrDefault(emptyList())
+            .firstOrNull { it.name.equals(name, true) }
+        if (ref != null) return@menu artistRows(ref, local)
         coroutineScope {
             val songs = async { runCatching { YouTubeSource.search(name) }.getOrDefault(emptyList()).filter { it.artist.contains(name, true) } }
             val albums = async { runCatching { YouTubeSource.searchAlbums(name) }.getOrDefault(emptyList()).filter { it.subtitle.contains(name, true) } }
@@ -361,10 +365,43 @@ class Menus(private val a: MainActivity) {
 
     private fun openAlbum(r: YtPlaylistRef): Unit = pod.push(menu(r.title, "No songs") {
         val al = YouTubeSource.album(r.id)
-        trackRows(al.songs.map { it.toTrack() }, artist = false) + listOf(Item("Download Album", arrow = false) {
-            pod.scope.launch { val n = Downloads.enqueue(al.songs, al); pod.flash("Downloading $n songs") }
-        })
+        listOf(Item("Download Album", sub = "${al.songs.size} songs", arrow = false) {
+            pod.scope.launch { val n = Downloads.enqueue(al.songs, al); pod.flash(if (n > 0) "Downloading $n songs" else "Already downloaded") }
+        }) + trackRows(al.songs.map { it.toTrack() }, artist = false)
     })
+
+    private fun artistPage(ref: com.ctify.player.youtube.YtArtistRef): ListScreen =
+        menu(ref.name, "Nothing found") { artistRows(ref, repo.tracks.value.filter { it.artist.equals(ref.name, true) }) }
+
+    /** Albums, Singles & EPs, Top Songs and Download Discography, from the artist's YouTube Music page. */
+    private suspend fun artistRows(ref: com.ctify.player.youtube.YtArtistRef, local: List<Track>): List<Item> {
+        val ar = com.ctify.player.youtube.YtBrowse.artist(ref)
+        fun releases(title: String, list: List<com.ctify.player.youtube.YtRelease>) = menu(title, "None") {
+            list.map { r -> Item(r.title, sub = r.subtitle, cover = r.thumbnail) { openAlbum(YtPlaylistRef(r.playlistId, r.title, r.subtitle, r.thumbnail)) } }
+        }
+        return listOfNotNull(
+            if (local.isNotEmpty()) Item("On This Phone", sub = "${local.size} songs") { pod.push(albums(ref.name, local)) } else null,
+            if (ar.albums.isNotEmpty()) Item("Albums", sub = "${ar.albums.size} \u00b7 " + listOfNotNull(ar.albums.lastOrNull()?.year, ar.albums.firstOrNull()?.year).distinct().joinToString("\u2013")) { pod.push(releases("Albums", ar.albums)) } else null,
+            if (ar.singles.isNotEmpty()) Item("Singles & EPs", sub = "${ar.singles.size}") { pod.push(releases("Singles & EPs", ar.singles)) } else null,
+            ar.topSongs?.let { id -> Item("Top Songs") { pod.push(menu("Top Songs", "No songs") { ytRows(YouTubeSource.playlistSongs(id)) }) } },
+            if (ar.albums.isNotEmpty()) Item("Download Discography", sub = "All ${ar.albums.size} albums, on Wi-Fi") { pod.push(discography(ref.name, ar.albums)) } else null,
+        )
+    }
+
+    /** Counts the songs first, then asks before downloading every album. */
+    private fun discography(name: String, albums: List<com.ctify.player.youtube.YtRelease>): ListScreen = menu("Download Discography") {
+        val all = coroutineScope { albums.map { r -> async { runCatching { YouTubeSource.album(r.playlistId) }.getOrNull() } }.mapNotNull { it.await() } }
+        val songs = all.sumOf { it.songs.size }
+        listOf(
+            Item("Download $songs Songs", sub = "${all.size} albums by $name", arrow = false) {
+                // shortcut: checks Wi-Fi once when you confirm; the downloads themselves follow Settings' Wi-Fi only switch
+                if (NetworkGate.isMetered()) return@Item pod.flash("Connect to Wi-Fi first")
+                pod.back()
+                pod.scope.launch { val n = all.sumOf { Downloads.enqueue(it.songs, it) }; pod.flash(if (n > 0) "Downloading $n songs" else "Already downloaded") }
+            },
+            Item("Cancel", arrow = false) { pod.back() },
+        ) + all.map { al -> Item(al.title, sub = "${al.songs.size} songs", arrow = false) {} }
+    }
 
     fun search(): SearchScreen = SearchScreen(run = ::searchRows).also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
@@ -476,8 +513,10 @@ class Menus(private val a: MainActivity) {
         return coroutineScope {
             val songs = async { runCatching { YouTubeSource.search(q) } }
             val albums = async { runCatching { YouTubeSource.searchAlbums(q) } }
+            val artists = async { runCatching { com.ctify.player.youtube.YtBrowse.searchArtists(q) }.getOrDefault(emptyList()) }
             val s = songs.await(); val al = albums.await()
             trackRows(local, artist = true) +
+                artists.await().take(3).map { r -> Item(r.name, sub = "Artist \u00b7 ${r.subtitle}", cover = r.thumbnail) { pod.push(artistPage(r)) } } +
                 al.getOrDefault(emptyList()).take(8).map { r -> Item(r.title, sub = "Album \u00b7 ${r.subtitle}", cover = r.thumbnail) { openAlbum(r) } } +
                 ytRows(s.getOrDefault(emptyList())) +
                 listOf(Item("Music Videos for \u201C$q\u201D") { pod.push(menu("Music Videos", "No videos found") { videoRows(Videos.musicVideos(q)) }) }) +

@@ -66,6 +66,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Like, Download, Start Radio and Go to Artist.
 - **Now Playing** with album art, track count and progress. Press select to switch the wheel
   between volume, scrubbing and synced lyrics, like on the iPod.
+- **Artists and discographies**: search shows artists first; an artist page (also Go to Artist)
+  lists all Albums and Singles & EPs from YouTube Music, newest first with their years, plus Top
+  Songs. Every album opens with Download Album; Download Discography counts the songs and asks
+  before fetching every album (Wi-Fi only). Downloads join Music → Albums with their covers.
 - **Back to where you picked it**: Now Playing remembers the menus you started the music or
   episode from; Back walks through them again (episode list, show, your search with its
   results, Podcasts), even if you opened Now Playing from the main menu. Podcasts also keeps
