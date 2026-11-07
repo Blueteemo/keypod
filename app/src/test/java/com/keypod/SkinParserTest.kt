@@ -77,6 +77,13 @@ class SkinParserTest {
         assertEquals("Phil Dennison", t[0].author)
         assertEquals("https://themes.rockbox.org/themes/320x240/teppop/wps-wps.png", t[0].image)
         assertTrue(t[0].current)
+        assertEquals("A&B", Styles.parseFeed("[x]\nname=\"A&amp;B\"\narchive=\"/download.php?themeid=1\"\n")[0].name)
+    }
+
+    @Test fun waybackListMapsThemeFolders() {
+        val m = Styles.parseCdx("http://themes.rockbox.org:80/themes/320x240/iClassic_v1.1/iClassic_v1.1.zip\n" +
+            "http://themes.rockbox.org/themes/320x240/foo/wps.png\n")
+        assertEquals(mapOf("iclassic_v1.1" to "http://themes.rockbox.org:80/themes/320x240/iClassic_v1.1/iClassic_v1.1.zip"), m)
     }
 
     /** Parses every skin under $RB_THEMES (unpacked theme collections); skipped when it isn't set. */

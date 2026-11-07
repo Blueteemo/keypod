@@ -103,14 +103,22 @@ class Styles(private val ctx: Context) {
         if (!tmp.renameTo(fontPack)) error("Couldn't save the fonts")
     }
 
+    /** The site's copy first (in case it comes back), else the Wayback Machine's. */
     suspend fun downloadTheme(t: SiteTheme): List<Style> = withContext(Dispatchers.IO) {
-        val req = NetworkGate.request(downloadUrl(t), Feature.THEMES, Traffic.DOWNLOAD).header("User-Agent", AGENT).build()
-        NetworkGate.client.newCall(req).execute().use { r ->
-            val zip = r.isSuccessful && r.body.contentType()?.subtype?.contains("zip") == true
-            // the site turns automated downloads away; the phone's browser gets the file instead
-            if (!zip) throw BrowserNeeded(downloadUrl(t))
-            install(r.body.byteStream(), t.name)
+        // the archive answers 503 when busy, so it gets a second try
+        for (url in listOfNotNull("$SITE/download.php?themeid=${t.id}", t.archive, t.archive)) {
+            val req = NetworkGate.request(url, Feature.THEMES, Traffic.DOWNLOAD).header("User-Agent", AGENT).build()
+            val got = runCatching {
+                NetworkGate.client.newCall(req).execute().use { r ->
+                    val zip = r.isSuccessful && r.body.contentType()?.subtype?.contains("zip") == true
+                    if (zip) install(r.body.byteStream(), t.name) else null
+                }
+            }
+            got.getOrNull()?.let { return@withContext it }
+            got.exceptionOrNull()?.let { if (it is IllegalArgumentException) throw it } // a bad zip, not a missing one
+            if (url == t.archive) kotlinx.coroutines.delay(2000)
         }
+        error("${t.name} isn't available any more")
     }
 
     /**
@@ -121,22 +129,33 @@ class Styles(private val ctx: Context) {
         fun get(url: String): String {
             val req = NetworkGate.request(url, Feature.THEMES).header("User-Agent", AGENT).build()
             return NetworkGate.client.newCall(req).execute().use { r ->
-                if (!r.isSuccessful) error("themes.rockbox.org answered ${r.code}")
+                if (!r.isSuccessful) error("${r.request.url.host} answered ${r.code}, try again in a minute")
                 r.body.string()
             }
         }
         val feed = parseFeed(get("$SITE/rbutilqt.php?target=ipodvideo&release=4.0&rbutilver=1.5.1"))
         val counts = runCatching { parseSite(get("$SITE/index.php?target=ipodvideo")).associate { it.id to it.downloads } }.getOrDefault(emptyMap())
-        feed.map { it.copy(downloads = counts[it.id] ?: 0) }.sortedByDescending { it.downloads }
+        // the site lost its theme files; the Wayback Machine kept most of them
+        // the Wayback list, saved into the app: the lost files won't come back, and its API rate-limits
+        val zips = parseCdx(ctx.assets.open("rockbox-themes-archive.txt").bufferedReader().readText())
+        feed.mapNotNull { t ->
+            val dir = themeDir(t.image) ?: return@mapNotNull null
+            val zip = zips[dir] ?: return@mapNotNull null
+            t.copy(downloads = counts[t.id] ?: 0, archive = "$WAYBACK$zip", image = t.image?.let { "$WAYBACK$it" })
+        }.sortedByDescending { it.downloads }
     }
-
-    class BrowserNeeded(val url: String) : Exception("Download it in the browser, then open the zip with KeyPod")
-
-    fun downloadUrl(t: SiteTheme) = SITE + (t.archive ?: "/download.php?themeid=${t.id}")
 
     companion object {
         const val AGENT = "KeyPod/${BuildConfig.VERSION_NAME} (Android; Rockbox themes)"
         const val SITE = "https://themes.rockbox.org"
+        /** raw archived files (id_), the newest copy Wayback has */
+        const val WAYBACK = "https://web.archive.org/web/2030id_/"
+
+        private fun themeDir(url: String?) = url?.let { Regex("""/themes/320x240/([^/]+)/""").find(it)?.groupValues?.get(1)?.lowercase() }
+
+        /** Wayback's list of archived theme zips: theme folder -> zip url (the last one listed wins). */
+        fun parseCdx(text: String): Map<String, String> = text.lineSequence().map { it.trim() }
+            .filter { it.lowercase().endsWith(".zip") }.mapNotNull { u -> themeDir(u)?.let { it to u } }.toMap()
         const val FONTS_URL = "https://download.rockbox.org/daily/fonts/rockbox-fonts.zip"
         private const val MAX_BYTES = 60L * 1024 * 1024
 
@@ -151,10 +170,10 @@ class Styles(private val ctx: Context) {
             fun flush() {
                 val id = kv["archive"]?.let { Regex("""themeid=(\d+)""").find(it)?.groupValues?.get(1)?.toInt() }
                 if (sec != null && sec != "error" && sec != "status" && id != null) out += SiteTheme(
-                    id = id, name = kv["name"] ?: sec!!, author = kv["author"].orEmpty(), downloads = 0,
+                    id = id, name = clean(kv["name"] ?: sec!!), author = clean(kv["author"].orEmpty()), downloads = 0,
                     size = kv["size"]?.toLongOrNull()?.let { if (it > 1_000_000) "%.1f MB".format(it / 1e6) else "${it / 1000} kB" }.orEmpty(),
-                    description = kv["about"].orEmpty().trim(), current = !kv["pass_current"].isNullOrBlank(),
-                    image = kv["image"]?.takeIf { it.isNotBlank() }?.let { SITE + it }, archive = kv["archive"],
+                    description = clean(kv["about"].orEmpty()), current = !kv["pass_current"].isNullOrBlank(),
+                    image = kv["image"]?.takeIf { it.isNotBlank() }?.let { SITE + it },
                 )
             }
             for (raw in ini.lineSequence()) {

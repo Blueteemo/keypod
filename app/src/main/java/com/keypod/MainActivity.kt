@@ -212,11 +212,6 @@ class MainActivity : Activity() {
         }
     }
 
-    fun openInBrowser(url: String, msg: String) {
-        runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-            .onSuccess { pod.flash(msg) }.onFailure { pod.flash("No browser on this phone") }
-    }
-
     /** A zip opened with KeyPod (from the browser's downloads or a file manager) installs as a style. */
     private fun handleZipIntent(i: Intent?) {
         val uri = when (i?.action) {

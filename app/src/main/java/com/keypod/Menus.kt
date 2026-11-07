@@ -533,10 +533,7 @@ class Menus(private val a: MainActivity) {
         pod.flash("Installing ${t.name}\u2026")
         pod.scope.launch {
             val r = runCatching { a.styles.downloadTheme(t) }
-            r.onFailure { e ->
-                if (e is Styles.BrowserNeeded) a.openInBrowser(e.url, "Download it there, then open the zip with KeyPod")
-                else pod.flash(e.message ?: "Install failed")
-            }
+            r.onFailure { pod.flash(it.message ?: "Install failed") }
             r.getOrNull()?.firstOrNull()?.let { a.styleInstalled(it) }
         }
     }
