@@ -486,13 +486,18 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private var scrollAcc = 0f
+    private val scrollSpeed = Speed()
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.action == MotionEvent.ACTION_SCROLL) {
             val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
             if (top is KeyTest) { log("scroll v=%.2f src=0x%x dev=%s".format(v, e.source, e.device?.name)); return true }
-            // scroll notches count toward clicks at the chosen sensitivity
-            scrollAcc -= v / app.controls.speed
+            // scroll notches count toward clicks at the chosen sensitivity, faster spins move further;
+            // a burst after lost events is capped and a stale remainder dropped, so nothing jumps
+            val clicks = (-v / app.controls.speed).coerceIn(-2f, 2f)
+            val g = scrollSpeed.feed(clicks, e.eventTime)
+            if (g == 0f) scrollAcc = 0f
+            scrollAcc += clicks * maxOf(1f, g)
             val n = scrollAcc.toInt()
             if (n != 0) { scrollAcc -= n; wheel(n) }
             return true
@@ -516,8 +521,8 @@ class PodView(val app: MainActivity) : View(app) {
                 if (kotlin.math.hypot(e.x - downX, e.y - downY) > slop) moved = true
                 if (moved) {
                     if (top is KeyTest) log("drag %.0f,%.0f".format(e.x, e.y))
-                    else if (app.controls.circular) wheel(circle.feed(e.x, e.y))
-                    else wheel(ticker.feed(lastY - e.y))
+                    else if (app.controls.circular) wheel(circle.feed(e.x, e.y, e.eventTime))
+                    else wheel(ticker.feed(lastY - e.y, e.eventTime))
                     lastY = e.y
                 }
             }

@@ -79,6 +79,7 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
     Colour or stay Off.
   - **KeyPod Layout** keeps KeyPod's own layout and dresses it in the theme's colours, font,
     selection bar, background picture, battery and play icons and bar pictures.
+- **Wheel speed**: spin slowly for one item per click, faster to move up to four items per click; the speed is read continuously, and input that goes missing (a pause or lost touch events) is skipped rather than made up with a jump.
 - **Clicker**: the wheel tick sound, switchable in Settings.
 - **Learns your phone**: KeyPod recognises Titan, keyboard and keypad phones by itself, and
   Settings → Controls → Learn Keys lets you press each button once to teach it any layout.

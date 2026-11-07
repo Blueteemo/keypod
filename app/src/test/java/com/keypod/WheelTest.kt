@@ -39,6 +39,28 @@ class WheelTest {
         assertEquals(0, n)
     }
 
+    @Test fun fasterSpinsGoFurtherSlowOnesStayOneToOne() {
+        // touch events arrive every 16 ms; speed is how far the finger gets between them
+        fun clicks(perEvent: Float, events: Int): Int {
+            val t = Ticker(10f); var time = 0L
+            return (1..events).sumOf { time += 16; t.feed(perEvent, time) }
+        }
+        assertEquals(39, clicks(1f, 400))                   // 6 clicks a second: one item per click
+        val fast = clicks(10f, 40)                           // the same 40 clicks at 60 a second
+        assertTrue("fast spin should move more, got $fast", fast > 100)
+    }
+
+    @Test fun lostInputIsNotMadeUp() {
+        val w = CircleWheel((2 * Math.PI / 12).toFloat(), 5f)
+        w.reset(100f, 20f)
+        var t = 0L
+        val pts = (0..90 step 5).map { d -> val r = Math.toRadians(d.toDouble()); (100 + 80 * Math.cos(r)).toFloat() to (100 + 80 * Math.sin(r)).toFloat() }
+        pts.forEach { t += 16; w.feed(it.first, it.second, t) }
+        // a 400 ms gap, then the finger is a quarter turn further on: no burst of clicks for the jump
+        t += 400
+        assertEquals(0, w.feed(100f + 80f * Math.cos(Math.PI).toFloat(), 100f, t))
+    }
+
     @Test fun filtersBecomeOneSearch() {
         assertEquals("best 90s rock hits", mixQuery(Filters(genre = "Rock", decade = "1990s")))
         assertEquals("best 2000s hits", mixQuery(Filters(decade = "2000s")))
