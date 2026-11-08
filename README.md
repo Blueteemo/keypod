@@ -56,7 +56,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   50s–70s or 90s–2000s (or just one decade). Show Results then mixes every decade in the range,
   and typed searches only give songs released in those years (dated by Apple's music catalog,
   most popular first, played from YouTube; songs on your phone by their year tag).
-- **Songs** has Search Songs… at the top.
+- **Songs**, **Albums**, **Playlists** and **Music Videos** each have a search at the top: your own
+  first, then YouTube Music's results for that kind, and an "All … for" row with the full paged list.
 - **The rest of the iPod library**: Genres, Composers, Compilations, Recently Added (30 days) and
   Smart Playlists (Never Played, Liked Not Played Lately, Most Played, and a list per decade),
   read from your songs' tags.

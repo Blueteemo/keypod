@@ -59,8 +59,8 @@ internal fun Menus.artistOnline(name: String): ListScreen = menu(name, "Nothing 
         .firstOrNull { it.name.equals(name, true) }
     if (ref != null) return@menu artistRows(ref, local)
     coroutineScope {
-        val songs = async { runCatching { YouTubeSource.search(name) }.getOrDefault(emptyList()).filter { it.artist.contains(name, true) } }
-        val albums = async { runCatching { YouTubeSource.searchAlbums(name) }.getOrDefault(emptyList()).filter { it.subtitle.contains(name, true) } }
+        val songs = async { runCatching { YtSearch.songs(name).items }.getOrDefault(emptyList()).filter { it.artist.contains(name, true) } }
+        val albums = async { runCatching { YtSearch.albums(name).items }.getOrDefault(emptyList()).filter { it.subtitle.contains(name, true) } }
         (if (local.isNotEmpty()) listOf(Item("On This Phone") { pod.push(albums(name, local)) }) else emptyList()) +
             albums.await().map { r -> albumItem(r, "Album \u00b7 ${r.subtitle}") } +
             ytRows(songs.await())
@@ -157,13 +157,24 @@ internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
         mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back() } }
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
-internal fun Menus.results(f: Filters): ListScreen = menu(f.label.replaceFirstChar { it.uppercase() }, "Nothing found") {
-    when (f.kind) {
-        // songs come from the best playlists for each decade (a range gets fewer per decade)
-        Kind.SONGS -> perDecade(f, { it.videoId }) { d -> hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (f.decades.size > 1) 4 else 6) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
-        Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YtSearch.albums(mixQuery(f, d)).items }.map { r -> albumItem(r, r.subtitle) }
-        Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> YtSearch.playlists(mixQuery(f, d)).items }.map { p -> playlistItem(p) }
-        Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> YtSearch.videos(mixQuery(f, d)).items })
+internal fun Menus.results(f: Filters): ListScreen {
+    val title = f.label.replaceFirstChar { it.uppercase() }
+    // one decade (or none): albums, playlists and videos are full paged lists with More…
+    if (f.decades.size <= 1) when (f.kind) {
+        Kind.ALBUMS -> return albumsFor(title, mixQuery(f))
+        Kind.PLAYLISTS -> return playlistsFor(title, mixQuery(f))
+        Kind.VIDEOS -> return songsFor(title, mixQuery(f), videos = true)
+        Kind.SONGS -> {}
+    }
+    return menu(title, "Nothing found") {
+        when (f.kind) {
+            // songs come from the best playlists for each decade (a range gets fewer per decade)
+            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (f.decades.size > 1) 4 else 6) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
+            // a range: each decade's first page, in turns
+            Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YtSearch.albums(mixQuery(f, d)).items }.map { r -> albumItem(r, r.subtitle) }
+            Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> YtSearch.playlists(mixQuery(f, d)).items }.map { p -> playlistItem(p) }
+            Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> YtSearch.videos(mixQuery(f, d)).items })
+        }
     }
 }
 
@@ -212,11 +223,17 @@ internal fun Menus.downloadVideo(v: YtSong) {
 
 
 internal fun Menus.savedVideos(): ListScreen = menu("Music Videos", "No saved videos \u2013 hold select on a video to download it") {
-    Videos.saved(a).map { (name, uri) ->
-        Item(name, arrow = false) {
-            a.startActivity(android.content.Intent(a, VideoActivity::class.java).setData(uri).putExtra(VideoActivity.EXTRA_TITLE, name))
-        }
-    }
+    val saved = Videos.saved(a)
+    listOf(Item("Search Music Videos\u2026", preview = Preview.SEARCH) {
+        pod.push(kindSearch("Search Music Videos") { q ->
+            saved.filter { it.first.contains(q, true) }.map { (name, uri) -> savedVideoItem(name, uri) } +
+                videoRows(YtSearch.videos(q).items.take(15)) + Item("All Music Videos for \u201C$q\u201D") { pod.push(songsFor("Music Videos", q, videos = true)) }
+        })
+    }) + saved.map { (name, uri) -> savedVideoItem(name, uri) }
+}
+
+internal fun Menus.savedVideoItem(name: String, uri: android.net.Uri) = Item(name, arrow = false) {
+    a.startActivity(android.content.Intent(a, VideoActivity::class.java).setData(uri).putExtra(VideoActivity.EXTRA_TITLE, name))
 }
 
 internal suspend fun Menus.searchRows(q: String): List<Item> {

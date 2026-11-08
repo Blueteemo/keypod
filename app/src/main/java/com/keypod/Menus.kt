@@ -193,6 +193,7 @@ class Menus(internal val a: MainActivity) {
     internal fun playlists(): ListScreen = menu("Playlists") {
         val lists = com.ctify.player.data.PlaylistRecency.order(repo.playlists.value)
         listOfNotNull(
+            Item("Search Playlists\u2026", preview = Preview.SEARCH) { pod.push(playlistSearch()) },
             Item("New Playlist\u2026") { pod.push(namePrompt("New Playlist", "") { n -> repo.createPlaylist(n); com.ctify.player.data.PlaylistRecency.touch(n); pod.back(); refresh(); pod.flash("Made $n \u2013 hold select on songs to add them") }) },
             lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; refresh(); pod.flash("Restored") } },
             Item(OTG, onLong = { pod.push(actions(OTG, { lib(repo.playlistTracks(OTG)) })) }) { pod.push(songs(OTG, emptyList(), clear = true, playlist = OTG)) },
@@ -230,7 +231,8 @@ class Menus(internal val a: MainActivity) {
 
     internal fun albums(title: String, tracks: List<Track>): ListScreen = menu(title, "No music found") {
         val groups = tracks.groupBy { it.album }.toSortedMap(compareBy(::sortKey))
-        val all = if (title != "Albums" && groups.size > 1) listOf(Item("All Songs") { pod.push(songs(title, tracks.sortedBy { sortKey(it.title) })) }) else emptyList()
+        val all = if (title != "Albums" && groups.size > 1) listOf(Item("All Songs") { pod.push(songs(title, tracks.sortedBy { sortKey(it.title) })) })
+            else if (title == "Albums") listOf(Item("Search Albums\u2026", preview = Preview.SEARCH) { pod.push(albumSearch(tracks)) }) else emptyList()
         all + groups.map { (album, t) ->
             Item(album, sub = t[0].artist, cover = t[0].coverUri, audio = t[0].uri, onLong = { pod.push(actions(album, { t }, artist = t[0].artist)) }) { pod.push(songs(album, t)) }
         }

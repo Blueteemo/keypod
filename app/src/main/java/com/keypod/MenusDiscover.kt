@@ -143,3 +143,18 @@ internal suspend fun Menus.onlineRows(q: String, local: List<com.ctify.player.da
             Item("Movies & TV for $quoted") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
         ) + if (s == null && al == null) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
 }
+
+/** A search box for one kind (albums, playlists, videos): what's on the phone first, then online. */
+internal fun Menus.kindSearch(title: String, run: suspend (String) -> List<Item>) =
+    SearchScreen(title) { q -> run(q).ifEmpty { listOf(Item("Nothing found", arrow = false) {}) } }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+
+internal fun Menus.albumSearch(mine: List<com.ctify.player.data.Track>) = kindSearch("Search Albums") { q ->
+    mine.filter { it.album.contains(q, true) || it.artist.contains(q, true) }.groupBy { it.album }.map { (album, t) ->
+        Item(album, sub = t[0].artist, cover = t[0].coverUri, audio = t[0].uri, onLong = { pod.push(actions(album, { t }, artist = t[0].artist)) }) { pod.push(songs(album, t)) }
+    } + YtSearch.albums(q).items.take(15).map { albumItem(it, it.subtitle) } + Item("All Albums for \u201C$q\u201D") { pod.push(albumsFor("Albums", q)) }
+}
+
+internal fun Menus.playlistSearch() = kindSearch("Search Playlists") { q ->
+    repo.playlists.value.filter { it.name.contains(q, true) }.map { p -> Item(p.name, sub = "${p.trackIds.size} songs", onLong = { pod.push(playlistActions(p.name)) }) { pod.push(songs(p.name, emptyList(), playlist = p.name)) } } +
+        YtSearch.playlists(q).items.take(15).map { playlistItem(it) } + Item("All Playlists for \u201C$q\u201D") { pod.push(playlistsFor("Playlists", q)) }
+}
