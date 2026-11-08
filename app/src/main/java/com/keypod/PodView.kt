@@ -269,10 +269,11 @@ class PodView(val app: MainActivity) : View(app) {
     private var flipNone = false
     private val cam = android.graphics.Camera()
     private val camM = android.graphics.Matrix()
-    private val flipPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     /** where the cover sits on screen (selected row's thumbnail, or Now Playing's art): the flip starts there */
     private val flipFrom = RectF()
     private val artAt = RectF()
+    /** how far Now Playing's cover is turned (it faces the text on wide screens), so the flip starts and lands at that angle */
+    private var artTurn = 0f
     private var slide: Slide? = null
     /** set while drawing whenever something is mid-animation, so the next frame is scheduled */
     private var busy = false
@@ -645,7 +646,7 @@ class PodView(val app: MainActivity) : View(app) {
         val sl = slide
         if (sl != null) {
             // both screens move together, 0.3 s like ipod-classic-js; the split main menu goes as one piece
-            val p = progress(sl.start, if (sl.flip && theme == null) 620 else if (sl.fade) 500 else 300)
+            val p = progress(sl.start, if (sl.flip && theme == null) 500 else if (sl.fade) 500 else 300)
             if (p >= 1f) { slide = null; drawScreen(c, top) } else if (sl.flip && theme != null) {
                 // with a style (KeyPod Layout too) the menu fades in, no flip
                 val q = if (sl.push) p else 1f - p
@@ -688,9 +689,11 @@ class PodView(val app: MainActivity) : View(app) {
         // Now Playing may have moved on to another song while the menu was open: flip back onto its cover
         val card = (if (under is NowPlaying) art() else null) ?: saved
         // the cover itself lifts off, so its place (and Now Playing's reflection) is left empty
+        val onNow = under is NowPlaying
         from?.takeIf { it.width() > 1f }?.let { r ->
-            fill.shader = null; fill.color = Color.WHITE
-            c.drawRect(r.left - 1f, r.top - 1f, r.right + 1f, r.bottom + if (under is NowPlaying) r.height() * 0.25f else 1f, fill)
+            fill.shader = null; fill.color = look?.bg ?: Color.WHITE
+            // Skin.reflected's floor is 0.3 of the cover tall
+            c.drawRect(r.left - 1f, r.top - 1f, r.right + 1f, r.bottom + if (onNow) r.height() * 0.3f + 1f else 1f, fill)
         }
         fill.shader = null; fill.color = Color.argb((110 * minOf(1f, p * 2f)).toInt(), 0, 0, 0)
         c.drawRect(0f, tb, lw, lh, fill)
@@ -710,15 +713,16 @@ class PodView(val app: MainActivity) : View(app) {
             val s = src.width() + (side - src.width()) * m
             val mx = src.centerX() + (cx - src.centerX()) * m; val my = src.centerY() + (cy - src.centerY()) * m
             val r = RectF(mx - s / 2, my - s / 2, mx + s / 2, my + s / 2)
-            turnedAt(90f * q, mx, my) {
-                fill.color = 0x55000000; c.drawRoundRect(RectF(r.left + 2f, r.top + 3f, r.right + 2f, r.bottom + 3f), 6f, 6f, fill)
-                if (card != null) { c.save(); c.clipRect(r); c.drawBitmap(card, null, r, flipPaint); c.restore() }
-                else {
-                    fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, 0xFF8FA6C8.toInt(), 0xFF3C5A8A.toInt(), Shader.TileMode.CLAMP)
-                    c.drawRoundRect(r, 6f, 6f, fill); fill.shader = null
-                    text.color = Color.WHITE; val old = text.textSize; text.textSize = s * 0.45f
-                    c.drawText("\u266B", cx - text.measureText("\u266B") / 2, cy + s * 0.16f, text); text.textSize = old
+            val base = if (onNow) artTurn else 0f
+            turnedAt(base + (90f - base) * q, mx, my) {
+                // drawn exactly as the screen draws the cover (same crop, same default picture), so it
+                // leaves and lands without a jump; Now Playing's reflection goes with it and fades as it lifts
+                if (onNow && m < 1f) {
+                    c.saveLayerAlpha(r.left, r.bottom, r.right, r.bottom + s * 0.3f, (255 * (1f - m)).toInt())
+                    k.reflected(c, card, r.left, r.top, s, look?.bg ?: Color.WHITE)
+                    c.restore()
                 }
+                k.art(c, card, r.left, r.top, r.right, r.bottom)
             }
         } else {
             val q = (p - 0.5f) / 0.5f
@@ -1024,7 +1028,7 @@ class PodView(val app: MainActivity) : View(app) {
             // art turned 35° towards the text with its reflection, as on the iPod classic
             val a = minOf(lh * 0.48f, lw * 0.4f)
             val ay = tb + 24f
-            artAt.set(12f, ay, 12f + a, ay + a)
+            artAt.set(12f, ay, 12f + a, ay + a); artTurn = 25f * e - 60f * (1f - e)
             k.rotateY(c, 25f * e - 60f * (1f - e), 12f + a / 2, ay + a / 2) { k.reflected(c, art, 12f, ay, a, floor, (255 * (0.3f + 0.7f * e)).toInt()) }
             val tx = 22f + a + 24f * (1f - e); val tw = lw - 22f - a - 8f
             val lh2 = maxOf(17f, (look?.font?.height ?: 0) + 3f)
@@ -1053,7 +1057,7 @@ class PodView(val app: MainActivity) : View(app) {
             val extraH = extra?.let { (if (it.first != null) lh2 + 4f else 0f) + if (it.second.isNotEmpty()) 15f + it.second.size * 14f + 6f else 0f } ?: 0f
             val a = minOf(lw - 40f, (by0 - 8f - tb - 22f - 14f - 3 * lh2 - extraH) / 1.2f).coerceAtLeast(minOf(lw - 60f, (lh - tb) * 0.3f))
             val ay = tb + 22f
-            artAt.set((lw - a) / 2, ay, (lw + a) / 2, ay + a)
+            artAt.set((lw - a) / 2, ay, (lw + a) / 2, ay + a); artTurn = -70f * (1f - e)
             k.rotateY(c, -70f * (1f - e), lw / 2, ay + a / 2) { k.reflected(c, art, (lw - a) / 2, ay, a, floor) }
             lines.forEachIndexed { i, s ->
                 say(c, s, lw / 2, ay + a * 1.2f + 14f + i * lh2, if (i == 0) text else k.thin, if (i == 0) ink(0xFF000000) else ink(0xFF636567, dim = true), lw - 16f, center = true)
