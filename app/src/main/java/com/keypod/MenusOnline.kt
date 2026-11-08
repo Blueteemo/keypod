@@ -119,9 +119,19 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
     val closing = filtersClosedAt != 0L
     fun row(label: String, arrow: Boolean = true, sub: String? = null, go: () -> Unit) =
         Item(label, arrow, sub = sub, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt, onSelect = go)
-    val group = if (!filtersOpen) emptyList() else listOf(
+    val group = if (!filtersOpen) emptyList() else listOfNotNull(
         row("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
-        row("Years: " + (f.scope ?: "Any")) { pod.push(decadePick()) },
+        // select steps through the decades in place: From, then (once set) To
+        row("From: " + (f.decade?.let(::shortDecade) ?: "Any"), arrow = false) {
+            val i = f.decade?.let { DECADES.indexOf(it) } ?: -1
+            val from = DECADES.getOrNull(i + 1)
+            filters = filters.copy(decade = from, decadeTo = f.decadeTo?.takeIf { from != null && it > from }); refresh()
+        },
+        if (f.decade != null) row("To: " + shortDecade(f.decadeTo ?: f.decade), arrow = false) {
+            val later = DECADES.filter { it > f.decade }
+            val i = f.decadeTo?.let { later.indexOf(it) } ?: -1
+            filters = filters.copy(decadeTo = later.getOrNull(i + 1)); refresh()
+        } else null,
         row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
         row("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
         row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
@@ -178,21 +188,6 @@ internal fun Menus.results(f: Filters): ListScreen {
     }
 }
 
-/** Decade: pick where it starts, then where it ends (the same one for just that decade). */
-internal fun Menus.decadePick(): ListScreen = menu("From") {
-    listOf(Item("Any Time", arrow = false) { filters = filters.copy(decade = null, decadeTo = null); pod.back() }) +
-        DECADES.map { from ->
-            Item(shortDecade(from)) {
-                pod.push(menu("${shortDecade(from)} to") {
-                    DECADES.filter { it >= from }.map { to ->
-                        Item(if (to == from) "Just the ${shortDecade(from)}" else "${shortDecade(from)}\u2013${shortDecade(to)}", arrow = false) {
-                            filters = filters.copy(decade = from, decadeTo = to.takeIf { it != from }); pod.back(); pod.back()
-                        }
-                    }
-                })
-            }
-        }
-}
 
 // ---------- music videos ----------
 

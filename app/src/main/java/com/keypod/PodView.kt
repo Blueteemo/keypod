@@ -683,8 +683,15 @@ class PodView(val app: MainActivity) : View(app) {
      * and turns over (0..0.5), and its back, the [menu], turns the rest of the way while growing to
      * fill the screen (0.5..1). Run backwards when the menu closes.
      */
-    private fun drawFlip(c: Canvas, under: Screen, menu: Screen, card: Bitmap?, from: RectF?, p: Float) {
+    private fun drawFlip(c: Canvas, under: Screen, menu: Screen, saved: Bitmap?, from: RectF?, p: Float) {
         drawScreen(c, under)
+        // Now Playing may have moved on to another song while the menu was open: flip back onto its cover
+        val card = (if (under is NowPlaying) art() else null) ?: saved
+        // the cover itself lifts off, so its place (and Now Playing's reflection) is left empty
+        from?.takeIf { it.width() > 1f }?.let { r ->
+            fill.shader = null; fill.color = Color.WHITE
+            c.drawRect(r.left - 1f, r.top - 1f, r.right + 1f, r.bottom + if (under is NowPlaying) r.height() * 0.25f else 1f, fill)
+        }
         fill.shader = null; fill.color = Color.argb((110 * minOf(1f, p * 2f)).toInt(), 0, 0, 0)
         c.drawRect(0f, tb, lw, lh, fill)
         val cx = lw / 2; val cy = tb + (lh - tb) / 2

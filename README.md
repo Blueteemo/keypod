@@ -52,8 +52,8 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   Music Videos. Songs come from the best playlists made for that mix, taken in turns, with video
   titles cleaned up ("Artist - Song [Official Video]" becomes Song by Artist): hundreds of songs,
   not a handful.
-- **Years** (Search / Discover → Filters → Years): pick where it starts and where it ends, e.g.
-  50s–70s or 90s–2000s (or just one decade). Show Results then mixes every decade in the range,
+- **Years** (Search / Discover → Filters): From and To rows right in the filters; select steps
+  through the decades in place, e.g. From 50s To 70s, or From 90s To 2000s. Show Results then mixes every decade in the range,
   and typed searches only give songs released in those years (dated by Apple's music catalog,
   most popular first, played from YouTube; songs on your phone by their year tag).
 - **Songs**, **Albums**, **Playlists** and **Music Videos** each have a search at the top: your own
