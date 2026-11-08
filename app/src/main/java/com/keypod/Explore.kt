@@ -98,3 +98,23 @@ fun parseDated(json: String): List<Dated> {
         Dated(o.optString("trackName").ifBlank { return@mapNotNull null }, o.optString("artistName"), year, o.optLong("trackTimeMillis"))
     }.distinctBy { (it.artist + "|" + it.title.substringBefore(" (")).lowercase() }
 }
+
+private val VIDEO_TAGS = Regex("\\s*[(\\[][^)\\]]*(official|video|lyric|audio|visuali[sz]er|\\bhd\\b|\\b4k\\b)[^)\\]]*[)\\]]", RegexOption.IGNORE_CASE)
+
+/**
+ * Videos in people's playlists are named like "Charlie Puth - Light Switch [Official Video]" and
+ * uploaded by "CharliePuthVEVO": this makes them "Light Switch" by "Charlie Puth".
+ */
+fun cleanSong(title: String, artist: String): Pair<String, String> {
+    val channel = artist.removeSuffix(" - Topic").removeSuffix("VEVO").removeSuffix("Vevo").trim()
+    var t = title.replace(VIDEO_TAGS, "").trim()
+    var a = channel.ifBlank { artist }
+    val dash = t.indexOf(" - ").takeIf { it > 0 } ?: t.indexOf(" \u2013 ").takeIf { it > 0 }
+    if (dash != null) {
+        val left = t.substring(0, dash).trim(); val right = t.substring(dash + 3).trim()
+        val squash = { x: String -> x.lowercase().filter { it.isLetterOrDigit() } }
+        if (artist.endsWith("VEVO", true) || squash(left).contains(squash(a)) || squash(a).contains(squash(left))) { a = left; t = right }
+        else if (squash(right) == squash(a)) t = left // "In The End - Linkin Park"
+    }
+    return t to a
+}

@@ -26,7 +26,7 @@ internal object YtBrowse {
     suspend fun browse(browseId: String, params: String? = null): JSONObject =
         post("browse", browseId) { put("browseId", browseId); params?.let { put("params", it) } }
 
-    private suspend fun post(endpoint: String, what: String, fill: JSONObject.() -> Unit): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+    internal suspend fun post(endpoint: String, what: String, fill: JSONObject.() -> Unit): JSONObject = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
         val browseId = what
         val session = runCatching { YtSession.current() }.getOrNull()
         val client = JSONObject()
@@ -118,7 +118,7 @@ internal object YtBrowse {
     }.distinctBy { it.id }
 
     /** Every object under a key named [key], depth first. */
-    private fun collect(node: Any?, key: String, out: MutableList<JSONObject> = ArrayList()): List<JSONObject> {
+    internal fun collect(node: Any?, key: String, out: MutableList<JSONObject> = ArrayList()): List<JSONObject> {
         when (node) {
             is JSONObject -> node.keys().forEach { k ->
                 val v = node.opt(k)
@@ -129,14 +129,14 @@ internal object YtBrowse {
         return out
     }
 
-    private fun text(o: JSONObject?): String? {
+    internal fun text(o: JSONObject?): String? {
         if (o == null) return null
         o.optString("simpleText").takeIf { it.isNotBlank() }?.let { return it }
         val runs = o.optJSONArray("runs") ?: return null
         return (0 until runs.length()).joinToString("") { runs.optJSONObject(it)?.optString("text").orEmpty() }.takeIf { it.isNotBlank() }
     }
 
-    private fun thumb(o: JSONObject): String? {
+    internal fun thumb(o: JSONObject): String? {
         val arr = findArray(o, "thumbnails") ?: return null
         return arr.optJSONObject(arr.length() - 1)?.optString("url")?.takeIf { it.isNotBlank() }
     }

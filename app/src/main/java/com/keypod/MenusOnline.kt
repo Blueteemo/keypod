@@ -13,6 +13,7 @@ import com.ctify.player.youtube.YouTubeSource
 import com.ctify.player.youtube.YtBrowse
 import com.ctify.player.youtube.YtPlaylistRef
 import com.ctify.player.youtube.YtSong
+import com.ctify.player.youtube.YtSearch
 import com.ctify.player.net.NetworkGate
 import com.ctify.player.youtube.download.DownloadState
 import com.ctify.player.youtube.download.Downloads
@@ -27,33 +28,16 @@ import kotlinx.coroutines.launch
 internal fun Menus.ytRows(songs: List<YtSong>): List<Item> = trackRows(songs.map { it.toTrack() }, artist = true)
 
 /** Discover's shelves, under the search rows in Search / Discover. */
-internal fun Menus.discoverRows(): List<Item> = run {
-    listOf(
-        Item("Home") { pod.push(shelf("Home") { YtBrowse.playlists(YtBrowse.browse("FEmusic_home")) }) },
-        Item("Charts") { pod.push(shelf("Charts") { YouTubeSource.charts() }) },
-        Item("Genres") {
-            pod.push(menu("Genres") {
-                GENRES.map { g ->
-                    Item(g) {
-                        pod.push(menu(g) {
-                            Kind.entries.map { k -> Item("Top ${k.label}") { pod.push(results(Filters(genre = g, kind = k))) } } +
-                                DECADES.reversed().map { d -> Item("${shortDecade(d)} $g") { pod.push(results(Filters(genre = g, decade = d))) } }
-                        })
-                    }
-                }
-            })
-        },
-        Item("Decades") {
-            pod.push(menu("Decades") {
-                DECADES.reversed().map { d -> Item("Hits of the ${shortDecade(d)}") { pod.push(results(Filters(decade = d))) } }
-            })
-        },
-        Item("Moods") {
-            pod.push(menu("Moods & Genres") {
-                YouTubeSource.moodsAndGenres().map { c -> Item(c.title) { pod.push(shelf(c.title) { YouTubeSource.categoryPlaylists(c) }) } }
-            })
-        },
-    )
+internal fun Menus.discoverRows(): List<Item> = listOf(
+    Item("Genres & Moods") { pod.push(genresAndMoods()) },
+    Item("Charts") { pod.push(shelf("Charts") { YouTubeSource.charts() }) },
+    Item("Decades") { pod.push(menu("Decades") { decadeHits() }) },
+    Item("New Albums") { pod.push(menu("New Albums", "Nothing new") { YtSearch.albumRows(YtBrowse.browse("FEmusic_new_releases_albums")).map { albumItem(it, it.subtitle) } }) },
+    Item("Home") { pod.push(shelf("Home") { YtBrowse.playlists(YtBrowse.browse("FEmusic_home")) }) },
+)
+
+internal fun Menus.decadeHits() = DECADES.reversed().map { d ->
+    Item("Hits of the ${shortDecade(d)}") { pod.push(hitsMenu("Hits of the ${shortDecade(d)}") { hitsFor("${shortDecade(d)} hits") }) }
 }
 
 internal fun Menus.shelf(title: String, get: suspend () -> List<YtPlaylistRef>) = menu(title, "Nothing here") {
@@ -175,10 +159,11 @@ internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
 
 internal fun Menus.results(f: Filters): ListScreen = menu(f.label.replaceFirstChar { it.uppercase() }, "Nothing found") {
     when (f.kind) {
-        Kind.SONGS -> ytRows(perDecade(f, { it.videoId }) { d -> YouTubeSource.search(mixQuery(f, d)) })
-        Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YouTubeSource.searchAlbums(mixQuery(f, d)) }.map { r -> albumItem(r, r.subtitle) }
-        Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> Videos.playlists(mixQuery(f, d)) }.map { p -> playlistItem(p) }
-        Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> Videos.musicVideos(mixQuery(f, d)) })
+        // songs come from the best playlists for each decade (a range gets fewer per decade)
+        Kind.SONGS -> perDecade(f, { it.videoId }) { d -> hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (f.decades.size > 1) 4 else 6) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
+        Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YtSearch.albums(mixQuery(f, d)).items }.map { r -> albumItem(r, r.subtitle) }
+        Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> YtSearch.playlists(mixQuery(f, d)).items }.map { p -> playlistItem(p) }
+        Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> YtSearch.videos(mixQuery(f, d)).items })
     }
 }
 
@@ -241,32 +226,10 @@ internal suspend fun Menus.searchRows(q: String): List<Item> {
     val info = if (years != null) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { Library.info(a) } else emptyMap()
     val local = repo.tracks.value.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }
         .filter { years == null || info[it.id]?.year?.let { y -> y in years } == true }.take(25)
-    return coroutineScope {
-        val songs = async {
-            runCatching {
-                if (years == null) YouTubeSource.search(q)
-                // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
-                else datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId }
-            }
-        }
-        val albums = async { runCatching { YouTubeSource.searchAlbums(q) } }
-        val artists = async { runCatching { com.ctify.player.youtube.YtBrowse.searchArtists(q) }.getOrDefault(emptyList()) }
-        val s = songs.await(); val al = albums.await()
-        // with a Years scope the songs are what was asked for, so they come first
-        (if (f != null) listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false) {}) + trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) else trackRows(local, artist = true)) +
-            artists.await().take(3).map { r -> Item(r.name, sub = "Artist \u00b7 ${r.subtitle}", cover = r.thumbnail, onLong = {
-                pod.push(actions(r.name, { com.ctify.player.youtube.YtBrowse.artist(r).topSongs?.let { id -> YouTubeSource.playlistSongs(id).map { it.toTrack() } }.orEmpty() }))
-            }) { pod.push(artistPage(r)) } } +
-            al.getOrDefault(emptyList()).take(8).map { r -> albumItem(r, "Album \u00b7 ${r.subtitle}") } +
-            (if (f == null) ytRows(s.getOrDefault(emptyList())) else emptyList()) +
-            listOf(Item("Music Videos for \u201C$q\u201D") { pod.push(menu("Music Videos", "No videos found") { videoRows(Videos.musicVideos(q)) }) }) +
-            // the rest of KeyPod, one row each so a song search stays quick
-            listOf(
-                Item("Podcasts for \u201C$q\u201D") { pod.push(menu("Podcasts", "No shows found") { showRows(Podcasts.search(q)) }) },
-                Item("Radio Stations for \u201C$q\u201D") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
-                Item("Audiobooks for \u201C$q\u201D") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
-                Item("Movies & TV for \u201C$q\u201D") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
-            ) +
-            if (s.isFailure && al.isFailure) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
-    }
+    if (years == null) return onlineRows(q, local)
+    // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
+    val s = runCatching { coroutineScope { datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId } } }
+    return listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false) {}) +
+        trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) +
+        listOf(Item("Everything for \u201C$q\u201D", sub = "Without the years") { pod.push(menu("Search", "Nothing found") { onlineRows(q, emptyList()) }) })
 }

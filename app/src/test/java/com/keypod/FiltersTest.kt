@@ -25,4 +25,13 @@ class FiltersTest {
             {"trackName":"No date","artistName":"X"}]}"""
         assertEquals(listOf(Dated("Somebody To Love", "Queen", 1976, 296000)), parseDated(j))
     }
+
+    @Test fun videoTitles() {
+        assertEquals("Light Switch" to "Charlie Puth", cleanSong("Charlie Puth - Light Switch [Official Video]", "Charlie Puth"))
+        assertEquals("Wood" to "Taylor Swift", cleanSong("Taylor Swift - Wood (Lyric Video)", "Taylor Swift"))
+        assertEquals("Hawaiian Roller Coaster Ride" to "Disney", cleanSong("Hawaiian Roller Coaster Ride (From \"Lilo & Stitch\"/Official Video)", "DisneyVEVO").let { it.first to it.second })
+        assertEquals("Creep" to "Radiohead", cleanSong("Creep", "Radiohead"))
+        assertEquals("In The End" to "Linkin Park", cleanSong("In The End - Linkin Park", "Linkin Park"))
+        assertEquals("Up - Down" to "Band", cleanSong("Up - Down", "Band"))
+    }
 }

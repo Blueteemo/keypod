@@ -43,12 +43,15 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   letter wheel and messages slide up.
 - **Your music library**: Artists, Albums, Songs, Playlists, Liked Songs, Recently Played and
   Top 25 Most Played, sorted the iPod way ("The Cure" sits under C).
-- **Streaming and search**: search songs and albums from YouTube Music while you type, open
-  artists and albums, play anything straight away.
+- **Streaming and search**: YouTube Music's own search while you type: a few of your songs, the
+  top artists, the top songs and albums, then All Songs, All Albums, Playlists and Music Videos
+  for the same words, each a full list that keeps going with More… at the end.
 - **Search by filters**: open Search → Filters (it unfolds in place) and combine Genre, Decade,
   Artist and Most Popular into one list, e.g.
   90s + Rock + Most Popular gives the top rock hits of the 90s, as Songs, Albums, Playlists or
-  Music Videos.
+  Music Videos. Songs come from the best playlists made for that mix, taken in turns, with video
+  titles cleaned up ("Artist - Song [Official Video]" becomes Song by Artist): hundreds of songs,
+  not a handful.
 - **Years** (Search / Discover → Filters → Years): pick where it starts and where it ends, e.g.
   50s–70s or 90s–2000s (or just one decade). Show Results then mixes every decade in the range,
   and typed searches only give songs released in those years (dated by Apple's music catalog,
@@ -98,8 +101,10 @@ Pick the build for your phone (they all recognise the keys by themselves, the bu
   never used. Songs, albums, discographies, liked songs, episodes, films and music videos wait
   for Wi-Fi, start by themselves, and stop if the phone falls back to mobile data. The same
   screen lists what is waiting, downloading and saved.
-- **Search / Discover** (one menu): search, filters, then the Home feed, Charts, 79 Genres (top songs per genre and per decade), Decades
-  and Moods.
+- **Search / Discover** (one menu, built like Levyra's): Search…, Filters, then Genres & Moods
+  (YouTube Music's own pages: each has Top Songs drawn from its best playlists, its featured and
+  community playlists, albums, and a By Decade list; More Genres has 79 more styles), Charts,
+  Decades, New Albums and Home.
 - **Downloads**: save a song, an album or a whole playlist as tagged files for offline listening.
 - **Liked Songs and downloads at a glance**: song rows show ♥ for liked and ↓ for downloaded songs.
   On Now Playing press **L** to like the song (a heart shows in the title bar) and **K** to
