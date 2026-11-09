@@ -29,16 +29,20 @@ data class Filters(
     val artist: String? = null,
     val popular: Boolean = true,
     val kind: Kind = Kind.SONGS,
+    /** decades picked one by one (any mix, e.g. 60s and 90s); when set it wins over [decade]..[decadeTo] */
+    val picked: List<String>? = null,
 ) {
     val empty get() = genre == null && decade == null && artist == null
 
     /** One-line summary for the menu, like "90s Rock, most popular songs". */
     /** every decade asked for, oldest first; empty for any time */
-    val decades get() = decade?.let { from -> DECADES.filter { it >= from && it <= (decadeTo ?: from) } }.orEmpty()
+    val decades get() = picked?.sorted() ?: decade?.let { from -> DECADES.filter { it >= from && it <= (decadeTo ?: from) } }.orEmpty()
 
-    val scope get() = decade?.let { shortDecade(it) + (decadeTo?.takeIf { it != decade }?.let { "\u2013" + shortDecade(it) } ?: "") }
+    val scope get() = picked?.takeIf { it.isNotEmpty() }?.sorted()?.joinToString(", ") { shortDecade(it) }
+        ?: decade?.let { shortDecade(it) + (decadeTo?.takeIf { it != decade }?.let { "\u2013" + shortDecade(it) } ?: "") }
 
     /** release years the scope covers, for songs on the phone */
+    // shortcut: picked decades with gaps (60s, 90s) still match phone songs from the years between; fine for a rough filter
     fun years() = decades.takeIf { it.isNotEmpty() }?.let { it.first().take(4).toInt()..(it.last().take(4).toInt() + 9) }
 
     val label get() = listOfNotNull(artist, scope, genre).joinToString(" ").ifBlank { "All" } +

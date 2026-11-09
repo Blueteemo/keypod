@@ -28,6 +28,10 @@ class Item(
     val why: String? = null,
     /** a section title: drawn small and grey, the wheel skips it */
     val header: Boolean = false,
+    /** values chosen in place: select starts choosing, the wheel cycles them inside the row, select keeps one, back cancels */
+    val choices: List<String>? = null,
+    val choice: Int = 0,
+    val onChoose: ((Int) -> Unit)? = null,
     val onSelect: () -> Unit,
 )
 
@@ -62,6 +66,9 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
     var empty = "Empty"
     /** called when the cursor nears the last row: the list loads more */
     var onEnd: (() -> Unit)? = null
+    /** the row whose value is being chosen in place (-1: none), and the value showing in it */
+    var cycling = -1
+    var cycleAt = 0
     /** tabs over the list (search engines, Help's phones); left / right switch them */
     var tabs: List<String> = emptyList()
     var tab = 0

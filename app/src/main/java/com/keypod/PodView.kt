@@ -468,6 +468,7 @@ class PodView(val app: MainActivity) : View(app) {
         }
         when (val t = top) {
             is SearchScreen if t.keyboard -> keyboard(t, a)
+            is ListScreen if t.cycling >= 0 -> cycle(t, a)
             is ListScreen if t.tabs.isNotEmpty() && (a == Act.LEFT || a == Act.RIGHT) -> switchTab(t, if (a == Act.RIGHT) 1 else -1)
             is ListScreen -> when (a) {
                 Act.UP -> move(t, -1)
@@ -535,6 +536,7 @@ class PodView(val app: MainActivity) : View(app) {
         if (t.error != null) return load(t)
         val it = t.items.getOrNull(t.sel) ?: return
         if (!it.enabled) { it.why?.let(::toast); return }
+        it.choices?.let { c -> if (c.isNotEmpty()) { t.cycling = t.sel; t.cycleAt = it.choice.coerceIn(0, c.size - 1); app.tick(); return } }
         it.onSelect()
     }
 
@@ -571,6 +573,21 @@ class PodView(val app: MainActivity) : View(app) {
         runSearch(t, 450)
         invalidate()
         return true
+    }
+
+    /** choosing a row's value in place: the wheel cycles, select keeps it, back leaves it as it was */
+    private fun cycle(t: ListScreen, a: Act) {
+        val it = t.items.getOrNull(t.cycling)
+        val c = it?.choices
+        if (it == null || c.isNullOrEmpty()) { t.cycling = -1; return }
+        when (a) {
+            Act.UP, Act.LEFT -> { t.cycleAt = (t.cycleAt - 1 + c.size) % c.size; app.tick() }
+            Act.DOWN, Act.RIGHT -> { t.cycleAt = (t.cycleAt + 1) % c.size; app.tick() }
+            Act.SELECT -> { val i = t.cycleAt; t.cycling = -1; it.onChoose?.invoke(i) }
+            Act.BACK -> t.cycling = -1
+            Act.PLAY -> PlayerHub.togglePlay()
+            else -> {}
+        }
     }
 
     /** types [q] into the search box and runs it (recent searches, See All) */
@@ -1000,8 +1017,20 @@ class PodView(val app: MainActivity) : View(app) {
                 val fh = look?.font?.height?.toFloat() ?: 12f
                 say(c, it.label, x, y + rh / 2 - 1.5f - maxOf(0f, fh - 12f) / 2, text, fc, right - x)
                 say(c, it.sub, x, y + rh / 2 + 10.5f + maxOf(0f, fh - 12f) / 2, k.thin, if (on) inkOn(0xFFE6F2FF) else ink(0xFF646464, dim = true), right - x)
+            } else if (idx == t.cycling && it.choices != null) {
+                // choosing: the value sits between arrows and changes as the wheel turns
+                val v = it.choices.getOrNull(t.cycleAt).orEmpty()
+                val name = it.label.substringBefore(": ") + ": "
+                say(c, name, x, y + rh / 2 + 4.5f, text, fc, right - x)
+                val vx = x + (look?.font?.width(name) ?: text.measureText(name))
+                say(c, "\u2039 $v \u203A", vx, y + rh / 2 + 4.5f, text, fc, right - vx - 10f)
+                line.color = fc; line.strokeWidth = 1.5f
+                val ax = rw - 9f; val cy = y + rh / 2
+                c.drawLine(ax - 3f, cy - 3f, ax, cy - 6f, line); c.drawLine(ax, cy - 6f, ax + 3f, cy - 3f, line)
+                c.drawLine(ax - 3f, cy + 3f, ax, cy + 6f, line); c.drawLine(ax, cy + 6f, ax + 3f, cy + 3f, line)
+                line.strokeWidth = 1f
             } else say(c, it.label, x, y + rh / 2 + 4.5f, text, fc, right - x)
-            if (on && it.arrow && it.enabled) {
+            if (on && it.arrow && it.enabled && idx != t.cycling) {
                 // the iPod classic shows the arrow only on the highlighted row
                 line.color = inkOn(0xFFFFFFFF); line.strokeWidth = 2f
                 val cx = rw - 9f; val cy = y + rh / 2

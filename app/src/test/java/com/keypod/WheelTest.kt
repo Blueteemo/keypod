@@ -88,6 +88,14 @@ class WheelTest {
         assertEquals("90s Rock, most popular songs", Filters(genre = "Rock", decade = "1990s").label)
     }
 
+    @Test fun pickedDecadesMix() {
+        val f = Filters(genre = "Rock", decade = "1960s", picked = listOf("1990s", "1960s"))
+        assertEquals(listOf("1960s", "1990s"), f.decades)
+        assertEquals("60s, 90s", f.scope)
+        assertEquals("rnb", tagFor("R&B"))
+        assertEquals("shoegaze", tagFor("Shoegaze"))
+    }
+
     @Test fun coversAskForTheChosenSize() {
         assertEquals("https://lh3.googleusercontent.com/abc=w600-h600-l90-rj", Art.sized("https://lh3.googleusercontent.com/abc=w120-h120-l90-rj", 600))
         assertEquals("https://lh3.googleusercontent.com/abc=w1200-h1200-l90-rj", Art.sized("https://lh3.googleusercontent.com/abc=s60", 1200))

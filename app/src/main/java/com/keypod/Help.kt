@@ -39,7 +39,8 @@ object Help {
                 "A genre (or mood or decade) has Play, Shuffle, then its Songs, Artists and Albums. Each list starts with the best known and gets more niche the further you scroll; more loads as you go. " +
                 "Genres starts with Genre Roulette, a genre picked at random, and More Genres lists hundreds of styles A to Z.\n\n" +
                 "An artist has Play, Popular Songs, Albums (their own releases, no compilations), Similar Artists and their genre. " +
-                "Mix by Genre & Years combines a genre, years (e.g. 70s to 90s) or an artist into one list of songs or albums."),
+                "Mix by Genre & Years combines a genre, decades or an artist into one list of songs or albums. Genre, Artist and Show are chosen right in their row: select, turn the wheel to cycle the names, select to keep one (menu leaves it as it was). " +
+                "Artist offers the best known artists of the chosen genre, then Type a Name. Years opens a list where you tick as many decades as you like."),
         Topic("Radio", "radio",
             "Thousands of live stations from around the world. Random Station tunes into any station at all. " +
                 "Browse Favorites, Recently Played, Popular, Genres and Countries. Hold select on a station to like it. Songs heard on the radio are kept in Heard on Radio."),

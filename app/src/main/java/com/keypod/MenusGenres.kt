@@ -22,6 +22,9 @@ val MAIN_GENRES = listOf(
     "Funk" to "funk", "Disco" to "disco", "Ambient" to "ambient", "Lo-Fi" to "lo-fi", "K-Pop" to "k-pop",
     "J-Pop" to "j-pop", "Soundtrack" to "soundtrack", "Singer-Songwriter" to "singer-songwriter", "Experimental" to "experimental",
 )
+/** the Last.fm tag for a genre name: the main families' own tags, else the name itself */
+fun tagFor(genre: String) = MAIN_GENRES.firstOrNull { it.first.equals(genre, true) }?.second ?: genre.lowercase()
+
 val MOODS = listOf(
     "Chill" to "chill", "Happy" to "happy", "Sad" to "sad", "Romantic" to "romantic", "Energetic" to "energetic",
     "Party" to "party", "Workout" to "workout", "Relaxing" to "relaxing", "Melancholic" to "melancholic", "Dreamy" to "dreamy",

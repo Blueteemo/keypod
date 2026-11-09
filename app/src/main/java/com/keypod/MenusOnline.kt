@@ -120,20 +120,14 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
     fun row(label: String, arrow: Boolean = true, sub: String? = null, go: () -> Unit) =
         Item(label, arrow, sub = sub, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt, onSelect = go)
     val group = if (!filtersOpen) emptyList() else listOfNotNull(
-        row("Genre: " + (f.genre ?: "Any")) { pod.push(pick("Genre", GENRES) { filters = filters.copy(genre = it) }) },
-        // select steps through the decades in place: From, then (once set) To
-        row("From: " + (f.decade?.let(::shortDecade) ?: "Any"), arrow = false) {
-            val i = f.decade?.let { DECADES.indexOf(it) } ?: -1
-            val from = DECADES.getOrNull(i + 1)
-            filters = filters.copy(decade = from, decadeTo = f.decadeTo?.takeIf { from != null && it > from }); refresh()
-        },
-        if (f.decade != null) row("To: " + shortDecade(f.decadeTo ?: f.decade), arrow = false) {
-            val later = DECADES.filter { it > f.decade }
-            val i = f.decadeTo?.let { later.indexOf(it) } ?: -1
-            filters = filters.copy(decadeTo = later.getOrNull(i + 1)); refresh()
-        } else null,
-        row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
-        row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
+        // Genre, Artist and Show are chosen in place: select, turn the wheel, select
+        Item("Genre: " + (f.genre ?: "Any"), arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
+            choices = genreChoices, choice = f.genre?.let { genreChoices.indexOf(it) }?.coerceAtLeast(0) ?: 0,
+            onChoose = { i -> filters = filters.copy(genre = genreChoices[i].takeIf { i > 0 }, artist = null); refresh() }) {},
+        row("Years: " + (f.scope ?: "Any"), sub = "Pick one or more decades") { pod.push(decadePicker()) },
+        artistRow(f),
+        Item("Show: " + f.kind.label, arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
+            choices = Kind.entries.map { it.label }, choice = f.kind.ordinal, onChoose = { i -> filters = filters.copy(kind = Kind.entries[i]); refresh() }) {},
         // ctify's YouTube filters, for typed searches too
         row("Hide Live Versions: " + if (SearchPrefs.hideLive) "On" else "Off", arrow = false) { SearchPrefs.hideLive = !SearchPrefs.hideLive; refresh() },
         row("Hide Remixes: " + if (SearchPrefs.hideRemixes) "On" else "Off", arrow = false) { SearchPrefs.hideRemixes = !SearchPrefs.hideRemixes; refresh() },
@@ -164,6 +158,37 @@ internal fun Menus.pick(title: String, options: List<String>, set: (String?) -> 
 }
 
 /** Type an artist; your own artists that match are offered first. */
+private val genreChoices = listOf("Any") + MAIN_GENRES.map { it.first } + GENRES.filter { g -> MAIN_GENRES.none { it.first.equals(g, true) } }.sorted()
+
+/** Artist in place: the best known artists of the chosen genre (or of all music), then typing a name */
+private suspend fun Menus.artistRow(f: Filters): Item {
+    val names = runCatching {
+        (if (f.genre != null) com.ctify.player.lastfm.LastFm.tagArtists(tagFor(f.genre), 1, 60) else com.ctify.player.lastfm.LastFm.globalArtists()).map { it.name }
+    }.getOrDefault(emptyList())
+    val choices = listOf("Any") + listOfNotNull(f.artist?.takeIf { it !in names }) + names + "Type a Name\u2026"
+    return Item("Artist: " + (f.artist ?: "Any"), arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
+        choices = choices, choice = f.artist?.let { choices.indexOf(it) }?.coerceAtLeast(0) ?: 0,
+        onChoose = { i ->
+            when (i) {
+                0 -> { filters = filters.copy(artist = null); refresh() }
+                choices.size - 1 -> pod.push(artistPrompt())
+                else -> { filters = filters.copy(artist = choices[i]); refresh() }
+            }
+        }) {}
+}
+
+/** Years: tick any decades (select toggles), Any Time clears them. */
+internal fun Menus.decadePicker(): ListScreen = menu("Years") {
+    val on = filters.decades.toSet()
+    listOf(Item((if (on.isEmpty()) "\u2713 " else "") + "Any Time", arrow = false) { filters = filters.copy(decade = null, decadeTo = null, picked = null); refresh() }) +
+        DECADES.reversed().map { d ->
+            Item((if (d in on) "\u2713 " else "") + shortDecade(d), arrow = false) {
+                val next = (if (d in on) on - d else on + d).sorted()
+                filters = filters.copy(decade = next.firstOrNull(), decadeTo = null, picked = next.ifEmpty { null }); refresh()
+            }
+        } + Item("Done") { pod.back() }
+}
+
 internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
     val mine = repo.tracks.value.map { it.artist }.distinct().filter { it.contains(q, true) }.sortedBy(::sortKey).take(20)
     listOf(Item("Use \u201C$q\u201D", arrow = false) { filters = filters.copy(artist = q); pod.back() }) +
@@ -185,7 +210,7 @@ internal fun Menus.results(f: Filters): ListScreen {
 
 /** the tags to ask for: "90s rock", else the decade or the genre alone; an artist means their own songs */
 private fun mixTags(f: Filters, d: String?): List<String> {
-    val dec = d?.let(::shortDecade)?.lowercase(); val g = f.genre?.lowercase()
+    val dec = d?.let(::shortDecade)?.lowercase(); val g = f.genre?.let(::tagFor)
     return listOfNotNull(if (dec != null && g != null) "$dec $g" else null, dec, g).ifEmpty { listOf("pop") }
 }
 
