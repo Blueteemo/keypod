@@ -27,13 +27,15 @@ import kotlinx.coroutines.launch
 
 internal fun Menus.ytRows(songs: List<YtSong>): List<Item> = trackRows(songs.map { it.toTrack() }, artist = true)
 
-/** Discover's shelves, under the search rows in Search / Discover. */
+/** Browsing, under the search rows: lists anyone can pick from, nothing chosen for you. */
 internal fun Menus.discoverRows(): List<Item> = listOf(
+    head("Browse"),
+    Item("Charts", sub = "Top songs, albums and playlists now") { pod.push(charts()) },
     Item("Genres & Moods") { pod.push(genresAndMoods()) },
-    Item("Charts") { pod.push(shelf("Charts") { YouTubeSource.charts() }) },
-    Item("Decades") { pod.push(menu("Decades") { decadeHits() }) },
-    Item("New Albums") { pod.push(menu("New Albums", "Nothing new") { YtSearch.albumRows(YtBrowse.browse("FEmusic_new_releases_albums")).map { albumItem(it, it.subtitle) } }) },
-    Item("Home") { pod.push(shelf("Home") { YtBrowse.playlists(YtBrowse.browse("FEmusic_home")) }) },
+    Item("Decades", sub = "The hits of each decade") { pod.push(menu("Decades") { decadeHits() }) },
+    Item("New Releases") { pod.push(menu("New Releases", "Nothing new") { YtSearch.albumRows(YtBrowse.browse("FEmusic_new_releases_albums")).map { albumItem(it, it.subtitle) } }) },
+    Item("Live & Rare Recordings", sub = "Concerts, netlabels, 78s (Internet Archive)") { pod.push(liveAndRare()) },
+    Item("Independent Artists", sub = "Their own uploads (Audius)") { pod.push(independent()) },
 )
 
 internal fun Menus.decadeHits() = DECADES.reversed().map { d ->
@@ -140,9 +142,9 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
         row("Hide Covers: " + if (SearchPrefs.hideCovers) "On" else "Off", arrow = false) { SearchPrefs.hideCovers = !SearchPrefs.hideCovers; refresh() },
     ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
     listOf(
-        Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" }, preview = Preview.SEARCH) { pod.push(search()) },
-        Item("Filters", arrow = false, sub = f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
-    ) + group + Item("Show Results") { pod.push(results(filters)) } + discoverRows()
+        Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" } ?: "Songs, artists, albums, videos and more", preview = Preview.SEARCH) { pod.push(search()) },
+        Item("Mix by Genre & Years", arrow = false, sub = if (f.empty) "e.g. 90s rock, most popular" else f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
+    ) + group + (if (filtersOpen || !f.empty) listOf(Item("Show the Mix", sub = f.label) { pod.push(results(filters)) }) else emptyList()) + discoverRows()
 }
 
 

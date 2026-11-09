@@ -2,7 +2,6 @@ package com.keypod
 
 import com.ctify.player.youtube.YtPage
 import com.ctify.player.youtube.YtSong
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 // ---------- Deezer's catalogue, played from YouTube Music ----------
@@ -49,16 +48,6 @@ internal fun Menus.catalogGenres(): ListScreen = menu("Charts by Genre") {
             })
         }
     }
-}
-
-// ---------- recommendations from what you play ----------
-
-/** the artists you play and like most, for "because you like" shelves */
-internal suspend fun Menus.favouriteArtists(n: Int = 6): List<String> {
-    val played = repo.mostPlayed(60).first().map { it.artist }
-    val liked = repo.favoriteTracks().map { it.artist }
-    return (played + liked).filter { it.isNotBlank() && !it.equals("Unknown", true) && it != "YouTube" }
-        .groupingBy { it }.eachCount().entries.sortedByDescending { it.value }.map { it.key }.take(n)
 }
 
 // ---------- files straight from the web: Archive and Audius ----------

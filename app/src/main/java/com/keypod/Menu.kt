@@ -26,6 +26,8 @@ class Item(
     val enabled: Boolean = true,
     /** said in a popup when a disabled row is selected (also greys its text) */
     val why: String? = null,
+    /** a section title: drawn small and grey, the wheel skips it */
+    val header: Boolean = false,
     val onSelect: () -> Unit,
 )
 

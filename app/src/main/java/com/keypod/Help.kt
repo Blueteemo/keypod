@@ -31,25 +31,22 @@ object Help {
         Topic("Liking and Downloading", null,
             "Press L (or 1 on a keypad) anywhere to like the song that's playing; a heart pops up. Press it again to unlike. Liked songs are in Music \u2192 Playlists \u2192 Liked Songs.\n\n" +
                 "Press K (or 3) to download the song that's playing. Downloads keep playing with no signal and show in Music \u2192 Downloads."),
-        Topic("Search and Engines", "search",
-            "Search looks in one place at a time, chosen under the search box: All, YouTube Music, Catalogue, YouTube, Audius, Archive, This Phone, Radio, Podcasts, Audiobooks or Movies & TV. " +
-                "Pick one before you type (it's remembered), or switch with left and right.\n\n" +
-                "All mixes YouTube Music, your phone, the catalogue's artists, Audius and the Archive. Catalogue searches Deezer's ranked catalogue (artist radios, similar artists, charts) and plays each song from YouTube Music. " +
-                "Audius has independent artists' own uploads, sometimes as their original file. Archive has live concerts, netlabels and old records, often saved as FLAC. YouTube finds every upload: live sets, rare songs and talks. " +
-                "Filters & Years in Search / Discover can hide live versions, remixes and covers."),
-        Topic("Discover", "discover",
-            "Search / Discover opens on shelves: radios and artists picked from what you play and like, Quick Picks, Charts, Top Songs, Charts by Genre, Popular Playlists, Top Albums, New Albums, Audius, Archive recordings, Moods & Genres and Hits by Decade. " +
-                "The wheel moves card by card along a shelf and on to the next one; left and right (or the first letter of a shelf) jump between shelves. " +
-                "Each shelf ends with See All for the full list.\n\n" +
-                "Filters & Years mixes genre, years (e.g. 70s to 90s), artist and Most Popular into one list."),
+        Topic("Search", "search",
+            "Type what you're looking for. All shows the best match first, then a few songs, artists, albums, music videos and playlists, each with See All. " +
+                "Left and right switch to one kind: Songs, Artists, Albums, Playlists, Videos, Podcasts, Radio, Audiobooks, Movies & TV or On Phone.\n\n" +
+                "Before you type, your recent searches are listed. Songs also lists independent artists, and Albums live recordings. " +
+                "If a song isn't found, Songs \u2192 Every YouTube Upload finds live sets and rare uploads. Mix by Genre & Years can hide live versions, remixes and covers."),
+        Topic("Browse", "discover",
+            "Under Search: Charts (top songs, by genre, albums, playlists), Genres & Moods, Decades, New Releases, Live & Rare Recordings and Independent Artists. Nothing is picked for you.\n\n" +
+                "Mix by Genre & Years combines genre, years (e.g. 70s to 90s), artist and Most Popular into one list."),
         Topic("Radio", "radio",
             "Thousands of live stations from around the world. Random Station tunes into any station at all. " +
-                "Shelves show your Favorites, Recently Played, Popular, Trending and stations by style. Hold select on a station to like it. Songs heard on the radio are kept in Heard on Radio."),
+                "Browse Favorites, Recently Played, Popular, Genres and Countries. Hold select on a station to like it. Songs heard on the radio are kept in Heard on Radio."),
         Topic("Podcasts", "podcasts",
             "Search covers Apple's directory and the open fyyd directory, and YouTube Podcasts finds shows on YouTube. Add Show by Address takes any feed link, private ones too.\n\n" +
                 "Subscribe from a show's menu to see its New Episodes. Episodes remember where you stopped, and can be sped up without changing the voice. Chapters and transcripts show when a show offers them."),
         Topic("Movies & TV", "movies",
-            "Free films, old TV and cartoons from the Internet Archive are on the shelves; search also looks through everything the Archive holds and full uploads on YouTube. " +
+            "Free films, old TV and cartoons from the Internet Archive; search also looks through everything the Archive holds and full uploads on YouTube. " +
                 "Add-ons add more catalogues. Hold select on a title to download it."),
         Topic("Audiobooks and Books", "books",
             "Music \u2192 Audiobooks has LibriVox, every audiobook on the Internet Archive and YouTube Audiobooks. Free Ebooks are read right on the screen: the wheel scrolls, select turns the page, and your place is kept."),
@@ -61,7 +58,7 @@ object Help {
             "Make playlists in Music \u2192 Playlists, and add to them from any hold menu. In a playlist, hold select on a song to move it or take it out (Undo is offered). " +
                 "Up Next on Now Playing's hold menu shows what plays after this song."),
         Topic("Styles", "styles",
-            "Settings \u2192 Styles changes the look: the iPod classic, or Rockbox themes you get from Get Styles (the list grows as you scroll). Styles keep plain menus without moving shelves."),
+            "Settings \u2192 Styles changes the look: the iPod classic, or Rockbox themes you get from Get Styles (the list grows as you scroll)."),
         Topic("Sound", null,
             "Bass, treble, balance, an equalizer with presets, ReplayGain and effects are in Settings \u2192 Sound, or from Now Playing's hold menu."),
         Topic("Widget, Car and Backup", null,
@@ -89,6 +86,16 @@ object Help {
     )
 
     fun topics(tab: Int) = if (tab == 1) UNIHERTZ else KEYPOD
+}
+
+/** A value that glides to where it's sent (ease-out), for smooth scrolling. */
+internal class Glide {
+    private var from = 0f
+    private var to = 0f
+    private var at = 0L
+    fun now(): Float { val p = ((SystemClock.uptimeMillis() - at) / 240f).coerceIn(0f, 1f); return from + (to - from) * ease(p) }
+    fun go(v: Float) { if (v == to) return; from = now(); to = v; at = SystemClock.uptimeMillis() }
+    val moving get() = SystemClock.uptimeMillis() - at < 260
 }
 
 /** One Help page: its picture, then the text; the wheel scrolls. */

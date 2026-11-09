@@ -541,17 +541,14 @@ class PodView(val app: MainActivity) : View(app) {
     fun longSelect() {
         flipAsked = uptime()
         if (top is NowPlaying) flipFrom.set(artAt)
-        (top as? ShelfScreen)?.let { flipFrom.set(it.cardRect) }
         flipCard = when (val t = top) {
             is ListScreen -> t.items.getOrNull(t.sel)?.let { if (it.cover != null || it.audio != null) Art.get(app, it.cover, it.audio, 300) { invalidate() } ?: Art.get(app, it.cover, it.audio, 96) { invalidate() } else null }
             is NowPlaying -> art()
-            is ShelfScreen -> t.holdArt(this)
             else -> null
         }
         when (val t = top) {
             is ListScreen -> t.items.getOrNull(t.sel)?.onLong?.invoke()
             is NowPlaying -> app.menus.nowActions()
-            is ShelfScreen -> t.hold()
             else -> {}
         }
     }
@@ -559,7 +556,6 @@ class PodView(val app: MainActivity) : View(app) {
     /** Letters: type into search, else jump to the first row with that letter. */
     fun letter(c: Char): Boolean {
         if (top is NowPlaying && top !is PlayerOptions) return false
-        (top as? ShelfScreen)?.let { it.jump(c, this); invalidate(); return true }
         val t = top as? ListScreen ?: return false
         if (t is SearchScreen) { t.query.append(c); runSearch(t, 450); invalidate(); return true }
         val i = t.items.indexOfFirst { sortKey(it.label).startsWith(c.lowercaseChar()) }
@@ -577,17 +573,21 @@ class PodView(val app: MainActivity) : View(app) {
         return true
     }
 
+    /** types [q] into the search box and runs it (recent searches, See All) */
+    fun searchFor(t: SearchScreen, q: String) { t.query.setLength(0); t.query.append(q); t.keyboard = false; runSearch(t, 0); invalidate() }
+
     private fun runSearch(t: SearchScreen, wait: Long) {
         searchJob?.cancel()
         val q = t.query.toString().trim()
-        if (q.isEmpty()) { t.items = t.idle(); t.ran = ""; t.loading = false; t.error = null; return }
+        if (q.isEmpty()) { t.items = t.idle(); t.sel = t.items.indexOfFirst { !it.header }.coerceAtLeast(0); t.ran = ""; t.loading = false; t.error = null; return }
         searchJob = scope.launch {
             delay(wait)
             t.loading = true; t.error = null; invalidate()
             try {
                 val rows = withContext(Dispatchers.IO) { t.run(q) }
                 t.items = if (app.controls.profile == Profile.KEYPAD) listOf(Item("Edit Search\u2026", arrow = false, preview = Preview.SEARCH) { t.keyboard = true }) + rows else rows
-                t.ran = t.query.toString(); t.sel = 0; t.top = 0
+                t.ran = t.query.toString(); t.top = 0
+                t.sel = t.items.indexOfFirst { !it.header }.coerceAtLeast(0)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
@@ -621,7 +621,10 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun move(t: ListScreen, d: Int) {
-        val n = (t.sel + d).coerceIn(0, maxOf(0, t.items.size - 1))
+        // section titles are passed over
+        var n = (t.sel + d).coerceIn(0, maxOf(0, t.items.size - 1))
+        while (t.items.getOrNull(n)?.header == true && n + d in t.items.indices) n += d
+        if (t.items.getOrNull(n)?.header == true) n = t.sel
         if (n != t.sel) { t.sel = n; app.tick() }
         // lists that keep going fetch their next page a few rows before the end
         if (d > 0 && t.sel >= t.items.size - 4) t.onEnd?.invoke()
@@ -953,6 +956,14 @@ class PodView(val app: MainActivity) : View(app) {
             val rowA = if (t.welcome) (255 * progress(t.openedAt + 200 + i * 90L, 420)).toInt() else 255
             if (rowA < 255) c.saveLayerAlpha(0f, y, w, y + rh, rowA)
             if (grow < 1f) { c.save(); c.clipRect(0f, y, w, y + rh * grow); c.translate(0f, -rh * (1f - grow)) }
+            if (it.header) {
+                // a section title: small grey capitals on a faint band
+                if (look == null) { fill.color = 0xFFF2F4F7.toInt(); c.drawRect(0f, y, rw, y + rh, fill) }
+                say(c, it.label.uppercase(), 6f, y + rh / 2 + 4f, small, ink(0xFF8A9098, dim = true), rw - 12f)
+                if (grow < 1f) c.restore()
+                if (rowA < 255) c.restore()
+                continue
+            }
             val on = idx == t.sel
             if (on) flipFrom.set(2f, y + 2f, 2f + rh - 4f, y + rh - 2f)
             if (on && !it.enabled && look == null) {
@@ -1045,7 +1056,7 @@ class PodView(val app: MainActivity) : View(app) {
         t.tab = (t.tab + d + n) % n; t.onTab?.invoke(t.tab); app.tick()
         when {
             t !is SearchScreen -> { t.sel = 0; t.top = 0; load(t) }
-            t.query.isBlank() -> { t.items = t.idle(); t.sel = t.tab + 1 }
+            t.query.isBlank() -> { t.items = t.idle(); t.sel = t.items.indexOfFirst { !it.header }.coerceAtLeast(0) }
             else -> { t.ran = ""; runSearch(t, 0) }
         }
     }

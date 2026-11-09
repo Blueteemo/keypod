@@ -150,10 +150,10 @@ class Menus(internal val a: MainActivity) {
         listOfNotNull(
             Item("Music") { pod.push(music()) },
             // offline these stay in place, greyed, and say why
-            Item("Search / Discover", preview = Preview.SEARCH, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(discoverHome()) },
-            Item("Radio", preview = Preview.RADIO, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(radioHome()) },
-            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(if (online) podcastsHome() else podcastsMenu()) },
-            Item("Movies & TV") { pod.push(if (online) moviesHome() else moviesMenu()) },
+            Item("Search / Discover", preview = Preview.SEARCH, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(searchMenu()) },
+            Item("Radio", preview = Preview.RADIO, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(radioMenu()) },
+            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
+            Item("Movies & TV") { pod.push(moviesMenu()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
             if (st?.track != null || st?.station != null) Item("Now Playing", preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
