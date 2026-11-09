@@ -321,12 +321,13 @@ class PlaybackController(
         }
         if (index < 0 || index >= player.mediaItemCount) return
         player.seekTo(index, 0L)
+        recover()
         player.play()
     }
 
     private fun next() {
         if (radio.active) radio.next()
-        else if (PlayerHub.reverseOn.value) reverseStep(+1) else player.seekToNext()
+        else if (PlayerHub.reverseOn.value) reverseStep(+1) else { player.seekToNext(); recover() }
     }
 
     private fun previous() {
@@ -334,6 +335,12 @@ class PlaybackController(
         if (PlayerHub.reverseOn.value) { reverseStep(-1); return }
         // After 5s of playback, the back arrow restarts the current track instead of skipping back.
         if (player.currentPosition > 5000) player.seekTo(0) else player.seekToPrevious()
+        recover()
+    }
+
+    /** after a stream failed the player sits idle with the error, and seeking alone doesn't load anything: start it again */
+    private fun recover() {
+        if (player.playbackState == Player.STATE_IDLE && player.mediaItemCount > 0) { player.prepare(); player.play() }
     }
 
     private fun seekTo(ms: Long) {

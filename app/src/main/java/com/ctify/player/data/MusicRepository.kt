@@ -89,7 +89,8 @@ class MusicRepository private constructor(private val appContext: Context, datab
         val device = if (includeDevice) runCatching { scanDevice() }.getOrDefault(emptyList()).filter { it.uri !in ytUris && it.id !in ytDevIds } else emptyList()
         val all = youtube + loadStreamTracks() + imported + demo + device
         synchronized(byId) {
-            val streamed = byId.values.filter { it.id.startsWith(STREAM_PREFIX) }
+            // songs played from the web aren't in the library: keep them findable, or their queue stops at the next song
+            val streamed = byId.values.filter { t -> WEB_PREFIXES.any { t.id.startsWith(it) } }
             byId.clear()
             streamed.forEach { byId[it.id] = it }
             all.forEach { byId[it.id] = it }
@@ -619,6 +620,8 @@ class MusicRepository private constructor(private val appContext: Context, datab
 
     companion object {
         private const val STREAM_PREFIX = "yts_"
+        /** streamed YouTube songs, podcast episodes, Audius, Archive music and LibriVox chapters */
+        private val WEB_PREFIXES = listOf(STREAM_PREFIX, com.keypod.Podcasts.PREFIX, com.keypod.Direct.AUDIUS, com.keypod.Direct.ARCHIVE, com.keypod.Books.LV)
         private const val MAX_PLAYS = 5000
         private fun ytCover(videoId: String) = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
         @Volatile private var instance: MusicRepository? = null
