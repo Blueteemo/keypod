@@ -69,14 +69,16 @@ fun Menus.search(): SearchScreen {
 
 /** Live concerts, netlabels and old records from the Internet Archive. */
 internal fun Menus.liveAndRare(): ListScreen = menu("Live & Rare Recordings") {
-    listOf(Item("Search Recordings\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search Recordings") { q -> archiveRows(Direct.archiveAlbums(q)) }) }) +
+    listOf(Item("Search Recordings\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search Recordings") { q -> archiveRows(Direct.archiveAlbums(q)) + Item("More\u2026") { pod.push(archivePages("Recordings: $q", q, null)) } }) }) +
         Direct.ARCHIVE_SHELVES.map { (n, c) -> Item(n) { pod.push(musicArchive(n, c)) } }
 }
 
-internal fun Menus.independent(): ListScreen = menu("Independent Artists", "Nothing here") {
-    listOf(Item("Search Audius\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search Audius") { q -> audiusRows(Direct.audiusSearch(q)) }) }, head("Trending")) +
-        audiusRows(Direct.audiusTrending())
-}
+internal fun Menus.independent(): ListScreen =
+    endless<com.ctify.player.data.Track>("Independent Artists", { it.id }, { p -> Direct.audiusTrending(page = p) }) { l ->
+        listOf(Item("Search Audius\u2026", preview = Preview.SEARCH) {
+            pod.push(kindSearch("Search Audius") { q -> audiusRows(Direct.audiusSearch(q)) + Item("More\u2026") { pod.push(endless<com.ctify.player.data.Track>("Audius: $q", { it.id }, { p -> Direct.audiusSearch(q, p) }) { audiusRows(it) }) } })
+        }, head("Trending")) + audiusRows(l)
+    }
 
 /** Radio's dice: any working station from anywhere, then Now Playing. */
 internal fun Menus.randomStation() {

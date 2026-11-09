@@ -47,8 +47,8 @@ object LastFm {
     suspend fun artistAlbums(artist: String): List<Album> = albums(list(call("artist.getTopAlbums", "artist" to artist, "limit" to "40", "autocorrect" to "1"), "topalbums", "album"))
 
     /** songs whose name matches, the most listened first */
-    suspend fun searchTracks(q: String): List<Song> =
-        list(call("track.search", "track" to q, "limit" to "50").optJSONObject("results") ?: JSONObject(), "trackmatches", "track")
+    suspend fun searchTracks(q: String, page: Int = 1): List<Song> =
+        list(call("track.search", "track" to q, "limit" to "50", "page" to "$page").optJSONObject("results") ?: JSONObject(), "trackmatches", "track")
             .sortedByDescending { it.optString("listeners").toLongOrNull() ?: 0L }
             .mapNotNull { t -> t.optString("artist").takeIf { it.isNotBlank() }?.let { Song(t.getString("name"), it) } }
 
@@ -56,11 +56,12 @@ object LastFm {
     suspend fun tagCovers(tag: String): List<String> =
         list(call("tag.getTopAlbums", "tag" to tag, "limit" to "8"), "albums", "album").mapNotNull { image(it) }
 
-    suspend fun similar(artist: String): List<Artist> =
-        artists(list(call("artist.getSimilar", "artist" to artist, "limit" to "20", "autocorrect" to "1"), "similarartists", "artist"))
+    /** closest first; Last.fm has no pages here, so callers page through one long list */
+    suspend fun similar(artist: String, limit: Int = 20): List<Artist> =
+        artists(list(call("artist.getSimilar", "artist" to artist, "limit" to "$limit", "autocorrect" to "1"), "similarartists", "artist"))
 
-    suspend fun artistTracks(artist: String): List<Song> =
-        songs(list(call("artist.getTopTracks", "artist" to artist, "limit" to "30", "autocorrect" to "1"), "toptracks", "track"))
+    suspend fun artistTracks(artist: String, page: Int = 1, limit: Int = 30): List<Song> =
+        songs(list(call("artist.getTopTracks", "artist" to artist, "limit" to "$limit", "page" to "$page", "autocorrect" to "1"), "toptracks", "track"))
 
     /** The artist's most used tag that is a genre, for "Go to genre". */
     suspend fun artistTopTag(artist: String): String? =

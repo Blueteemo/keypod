@@ -63,13 +63,13 @@ object Catalog {
         return YtPage(hits(o.items()), (i + 25).takeIf { o.has("next") }?.toString())
     }
     /** albums by real artists: compilations and "Various Artists" left out */
-    suspend fun albums(q: String) = refs(get("search/album?q=${enc(q)}&limit=25").items()
+    suspend fun albums(q: String, index: Int = 0) = refs(get("search/album?q=${enc(q)}&limit=25&index=$index").items()
         .filter { it.optString("record_type") != "compile" && it.optJSONObject("artist")?.optString("name")?.equals("Various Artists", true) != true }) { it.optJSONObject("artist")?.optString("name").orEmpty() }
-    suspend fun artists(q: String) = refs(get("search/artist?q=${enc(q)}&limit=10").items()) { "${it.optLong("nb_fan")} fans" }
+    suspend fun artists(q: String, index: Int = 0) = refs(get("search/artist?q=${enc(q)}&limit=25&index=$index").items()) { "${it.optLong("nb_fan")} fans" }
     suspend fun playlists(q: String) = refs(get("search/playlist?q=${enc(q)}&limit=25").items()) { "${it.optInt("nb_tracks")} songs" }
 
     suspend fun related(artist: Long) = refs(get("artist/$artist/related?limit=25").items()) { "${it.optLong("nb_fan")} fans" }
-    suspend fun artistTop(artist: Long) = hits(get("artist/$artist/top?limit=50").items())
+    suspend fun artistTop(artist: Long, index: Int = 0) = hits(get("artist/$artist/top?limit=${if (index == 0) 50 else 25}&index=$index").items())
     /** a mix of the artist and others like them */
     suspend fun artistRadio(artist: Long) = hits(get("artist/$artist/radio?limit=60").items())
     suspend fun album(id: Long): List<Hit> {

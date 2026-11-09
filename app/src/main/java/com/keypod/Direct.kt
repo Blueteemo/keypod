@@ -39,13 +39,13 @@ object Direct {
     private var host: String? = null
     private suspend fun audius(): String = host ?: JSONObject(get("https://api.audius.co")).getJSONArray("data").getString(0).also { host = it }
 
-    suspend fun audiusSearch(q: String): List<Track> {
+    suspend fun audiusSearch(q: String, page: Int = 1): List<Track> {
         val h = audius()
-        return parseAudius(get("$h/v1/tracks/search?query=${enc(q)}&app_name=KeyPod"), h)
+        return parseAudius(get("$h/v1/tracks/search?query=${enc(q)}&limit=25&offset=${(page - 1) * 25}&app_name=KeyPod"), h)
     }
-    suspend fun audiusTrending(genre: String? = null): List<Track> {
+    suspend fun audiusTrending(genre: String? = null, page: Int = 1): List<Track> {
         val h = audius()
-        return parseAudius(get("$h/v1/tracks/trending?app_name=KeyPod" + (genre?.let { "&genre=" + enc(it) } ?: "")), h)
+        return parseAudius(get("$h/v1/tracks/trending?limit=25&offset=${(page - 1) * 25}&app_name=KeyPod" + (genre?.let { "&genre=" + enc(it) } ?: "")), h)
     }
 
     internal fun parseAudius(json: String, h: String): List<Track> {
@@ -67,13 +67,13 @@ object Direct {
         "Old Time Radio" to "oldtimeradio", "Community Audio" to "opensource_audio",
     )
 
-    suspend fun archiveAlbums(text: String?, collection: String? = null, rows: Int = 60): List<Books.AudioBook> = withContext(Dispatchers.IO) {
+    suspend fun archiveAlbums(text: String?, collection: String? = null, rows: Int = 60, page: Int = 1): List<Books.AudioBook> = withContext(Dispatchers.IO) {
         val q = buildString {
             append("mediatype:audio AND ")
             append(collection?.let { "collection:$it" } ?: "collection:(etree OR netlabels OR georgeblood OR opensource_audio OR audio_music)")
             text?.let { val t = it.replace(Regex("[():\"]"), " "); append(" AND (title:($t) OR creator:($t))") }
         }
-        val url = "https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=$rows&output=json"
+        val url = "https://archive.org/advancedsearch.php?q=${enc(q)}&fl[]=identifier&fl[]=title&fl[]=creator&fl[]=downloads&sort[]=downloads+desc&rows=$rows&page=$page&output=json"
         Books.parseAudiobooks(get(url), nobody = "Unknown Artist")
     }
 

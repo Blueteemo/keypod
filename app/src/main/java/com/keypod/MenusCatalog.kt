@@ -22,9 +22,9 @@ internal fun Menus.catalogArtistItem(r: Catalog.Ref) = Item(r.title, sub = "Arti
 /** An artist: their hits, a radio of them and similar artists, the artists fans also like. */
 internal fun Menus.catalogArtist(id: Long, name: String): ListScreen = menu(name) {
     listOf(
-        Item("Top Songs", onLong = { pod.push(actions("$name Top Songs", { Catalog.playable(Catalog.artistTop(id)).map { it.toTrack() } })) }) { pod.push(hitList("$name Top Songs") { Catalog.artistTop(id) }) },
+        Item("Top Songs", onLong = { pod.push(actions("$name Top Songs", { Catalog.playable(Catalog.artistTop(id)).map { it.toTrack() } })) }) { pod.push(hitPaged("$name Top Songs") { n -> val i = n?.toInt() ?: 0; Catalog.artistTop(id, i).let { YtPage(it, (i + 25).takeIf { _ -> it.isNotEmpty() }?.toString()) } }) },
         Item("$name Radio", sub = "Them and artists like them") { pod.push(hitList("$name Radio") { Catalog.artistRadio(id) }) },
-        Item("Similar Artists") { pod.push(menu("Like $name", "None found") { Catalog.related(id).map { catalogArtistItem(it) } }) },
+        Item("Similar Artists") { pod.push(endless<Catalog.Ref>("Like $name", { it.id }, { p -> chunk(Catalog.related(id), p) }) { l -> l.map { catalogArtistItem(it) } }) },
         Item("Albums & Singles", sub = "On YouTube Music") { pod.push(artistOnline(name)) },
     )
 }
@@ -62,10 +62,13 @@ internal fun Menus.archiveRows(list: List<Books.AudioBook>) = list.map { b ->
     }
 }
 
-internal fun Menus.musicArchive(title: String, collection: String?) = menu(title, "Nothing found") {
-    listOf(Item("Search\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search $title") { q -> archiveRows(Direct.archiveAlbums(q, collection)) }) }) +
-        archiveRows(Direct.archiveAlbums(null, collection))
-}
+/** Archive recordings, most downloaded first, the next 40 as you scroll */
+internal fun Menus.archivePages(title: String, q: String?, collection: String?): ListScreen =
+    endless<Books.AudioBook>(title, { it.id }, { p -> Direct.archiveAlbums(q, collection, rows = 40, page = p) }) { l ->
+        (if (q == null) listOf(Item("Search\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search $title") { s -> archiveRows(Direct.archiveAlbums(s, collection)) + Item("More\u2026") { pod.push(archivePages("$title: $s", s, collection)) } }) }) else emptyList()) + archiveRows(l)
+    }
+
+internal fun Menus.musicArchive(title: String, collection: String?) = archivePages(title, null, collection)
 
 internal fun Menus.audiusRows(list: List<com.ctify.player.data.Track>) =
     listHead(list) + trackRows(list, artist = true).map { r -> if (Direct.hasLossless(list.first { it.id == r.trackId })) Item(r.label, arrow = false, sub = r.sub + " \u00b7 Original file", cover = r.cover, audio = r.audio, trackId = r.trackId, onLong = r.onLong, onSelect = r.onSelect) else r }

@@ -195,16 +195,16 @@ internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
         mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back() } }
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
-/** The mix: real songs or albums for the genre and years (Last.fm tags like "90s rock"), each decade in turns. */
+/** The mix: real songs or albums for the genre and years (Last.fm tags like "90s rock"), each decade in turns, endless. */
 internal fun Menus.results(f: Filters): ListScreen {
     val title = f.label.replaceFirstChar { it.uppercase() }
-    val range = f.decades.size > 1
-    return menu(title, "Nothing found") {
-        when (f.kind) {
-            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> Catalog.playable(mixSongs(f, d).take(if (range) 15 else 40).map(::Song)) }
-                .let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
-            Kind.ALBUMS -> perDecade(f, { (it.artist + "|" + it.name).lowercase() }) { d -> mixAlbums(f, d) }.map { fmAlbumItem(it) }
+    return when (f.kind) {
+        Kind.SONGS -> endless<YtSong>(title, { it.videoId }, { p -> perDecade(f, { it.videoId }) { d -> Catalog.playable(mixSongs(f, d, p).map(::Song)) } }) { l ->
+            listHead(l.map { t -> t.toTrack() }) + ytRows(l)
         }
+        Kind.ALBUMS -> endless<com.ctify.player.lastfm.LastFm.Album>(title, { (it.artist + "|" + it.name).lowercase() }, { p ->
+            perDecade(f, { (it.artist + "|" + it.name).lowercase() }) { d -> mixAlbums(f, d, p) }
+        }) { l -> l.map { fmAlbumItem(it) } }
     }
 }
 
@@ -214,15 +214,22 @@ private fun mixTags(f: Filters, d: String?): List<String> {
     return listOfNotNull(if (dec != null && g != null) "$dec $g" else null, dec, g).ifEmpty { listOf("pop") }
 }
 
-private suspend fun mixSongs(f: Filters, d: String?): List<com.ctify.player.lastfm.LastFm.Song> {
-    f.artist?.let { return com.ctify.player.lastfm.LastFm.artistTracks(it) }
-    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagTracks(t) }.getOrNull()?.takeIf { it.size >= 10 }?.let { return it }
+/** the first tag with enough songs decides; later pages keep using it so the list doesn't jump between tags */
+private val mixTagUsed = HashMap<String, String>()
+
+private suspend fun mixSongs(f: Filters, d: String?, page: Int): List<com.ctify.player.lastfm.LastFm.Song> {
+    f.artist?.let { return com.ctify.player.lastfm.LastFm.artistTracks(it, page, 25) }
+    val key = "s|" + mixTags(f, d).joinToString()
+    mixTagUsed[key]?.let { return runCatching { com.ctify.player.lastfm.LastFm.tagTracks(it, page, 25) }.getOrDefault(emptyList()) }
+    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagTracks(t, page, 25) }.getOrNull()?.takeIf { it.size >= 10 }?.let { mixTagUsed[key] = t; return it }
     return emptyList()
 }
 
-private suspend fun mixAlbums(f: Filters, d: String?): List<com.ctify.player.lastfm.LastFm.Album> {
-    f.artist?.let { return com.ctify.player.lastfm.LastFm.artistAlbums(it) }
-    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagAlbums(t) }.getOrNull()?.takeIf { it.size >= 5 }?.let { return it }
+private suspend fun mixAlbums(f: Filters, d: String?, page: Int): List<com.ctify.player.lastfm.LastFm.Album> {
+    f.artist?.let { return if (page == 1) com.ctify.player.lastfm.LastFm.artistAlbums(it) else emptyList() }
+    val key = "a|" + mixTags(f, d).joinToString()
+    mixTagUsed[key]?.let { return runCatching { com.ctify.player.lastfm.LastFm.tagAlbums(it, page, 30) }.getOrDefault(emptyList()) }
+    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagAlbums(t, page, 30) }.getOrNull()?.takeIf { it.size >= 5 }?.let { mixTagUsed[key] = t; return it }
     return emptyList()
 }
 

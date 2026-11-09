@@ -34,6 +34,22 @@ val TAG_DECADES = listOf("2020s", "2010s", "2000s", "90s", "80s", "70s", "60s", 
 
 internal fun Song(s: LastFm.Song) = Catalog.Hit(s.title, s.artist, "", null, 0L, 0L)
 
+/**
+ * A list that never ends while there's more: page 1 first, the next page added as you near the bottom,
+ * rows already shown not repeated. Stops when a page brings nothing new.
+ */
+internal fun <T> Menus.endless(title: String, key: (T) -> Any, load: suspend (Int) -> List<T>, rows: (List<T>) -> List<Item>): ListScreen {
+    val seen = HashSet<Any>()
+    return paged<T>(title, "Nothing found", { n ->
+        val page = n?.toInt() ?: 1
+        val fresh = load(page).filter { seen.add(key(it)) }
+        YtPage(fresh, (page + 1).takeIf { fresh.isNotEmpty() }?.toString())
+    }, rows)
+}
+
+/** one long list served a page at a time (for sources without pages, like similar artists) */
+internal fun <T> chunk(all: List<T>, page: Int, size: Int = 25) = all.drop((page - 1) * size).take(size)
+
 /** Last.fm songs, matched to YouTube Music 25 at a time as you scroll */
 internal fun Menus.songPages(title: String, load: suspend (Int) -> List<LastFm.Song>) =
     paged<YtSong>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(Catalog.playable(l.map(::Song)), (page + 1).takeIf { l.size >= 25 }?.toString()) }) {
@@ -78,9 +94,9 @@ internal fun Menus.fmArtist(name: String): ListScreen = menu(name) {
     val tag = runCatching { LastFm.artistTopTag(name) }.getOrNull()
     listOfNotNull(
         Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.artistTracks(name) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
-        Item("Popular Songs") { pod.push(hitList("$name Popular Songs") { LastFm.artistTracks(name).map(::Song) }) },
+        Item("Popular Songs") { pod.push(songPages("$name Popular Songs") { p -> LastFm.artistTracks(name, p, 25) }) },
         Item("Albums") { pod.push(menu("$name Albums", "None found") { artistAlbums(name) }) },
-        Item("Similar Artists") { pod.push(menu("Like $name", "None found") { LastFm.similar(name).map { fmArtistItem(it.name, it.image) } }) },
+        Item("Similar Artists", sub = "Closest first") { pod.push(artistPages("Like $name") { p -> chunk(LastFm.similar(name, 250), p, 30) }) },
         tag?.let { t -> Item("More ${t.replaceFirstChar { it.uppercase() }}", sub = "Their genre") { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
     )
 }
@@ -108,21 +124,26 @@ internal fun Menus.decades(): ListScreen = menu("Decades") { TAG_DECADES.map { d
 /** Search, one list: artists, songs and albums of real artists (no videos, uploads or compilations), then your phone. */
 internal suspend fun Menus.musicSearch(q: String): List<Item> = coroutineScope {
     val artists = async { runCatching { Catalog.artists(q).filter { !it.title.equals("Various Artists", true) } }.getOrDefault(emptyList()) }
-    val songs = async { runCatching { Catalog.playable(LastFm.searchTracks(q).take(12).map(::Song)) }.getOrDefault(emptyList()) }
+    val songs = async { runCatching { Catalog.playable(LastFm.searchTracks(q).take(10).map(::Song)) }.getOrDefault(emptyList()) }
     val albums = async { runCatching { Catalog.albums(q) }.getOrDefault(emptyList()) }
     val mine = lib().filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.distinctBy { (it.artist + "|" + it.title).lowercase() }
     val ar = artists.await(); val s = songs.await(); val al = albums.await()
     fun section(title: String, rows: List<Item>) = if (rows.isEmpty()) emptyList() else listOf(head(title)) + rows
     val quoted = "\u201C$q\u201D"
-    section("Artists", ar.take(4).map { a -> fmArtistItem(a.title, a.cover) }) +
-        section("Songs", ytRows(s) + listOfNotNull(if (s.size >= 10) Item("More Songs\u2026") { pod.push(songPages("Songs: $q") { p -> if (p == 1) LastFm.searchTracks(q) else emptyList() }) } else null)) +
-        section("Albums", al.take(6).map { catalogAlbumItem(it) }) +
+    // each section ends with More…: an endless list of that kind
+    section("Artists", ar.take(4).map { a -> fmArtistItem(a.title, a.cover) } + Item("More Artists\u2026") {
+        pod.push(endless<Catalog.Ref>("Artists: $q", { it.id }, { p -> Catalog.artists(q, (p - 1) * 25).filter { !it.title.equals("Various Artists", true) } }) { l -> l.map { a -> fmArtistItem(a.title, a.cover) } })
+    }) +
+        section("Songs", ytRows(s) + Item("More Songs\u2026") { pod.push(songPages("Songs: $q") { p -> LastFm.searchTracks(q, p) }) }) +
+        section("Albums", al.take(6).map { catalogAlbumItem(it) } + Item("More Albums\u2026") {
+            pod.push(endless<Catalog.Ref>("Albums: $q", { it.id }, { p -> Catalog.albums(q, (p - 1) * 25) }) { l -> l.map { catalogAlbumItem(it) } })
+        }) +
         section("On Your Phone", trackRows(mine.take(5), artist = true) + listOfNotNull(if (mine.size > 5) Item("All ${mine.size} on Your Phone") { pod.push(songs("On Your Phone", mine)) } else null)) +
         listOf(head("Also Search"),
             Item("Podcasts for $quoted") { pod.push(menu("Podcasts", "No shows found") { showRows(Podcasts.search(q)) }) },
             Item("Radio Stations for $quoted") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
             Item("Audiobooks for $quoted") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
             Item("Movies & TV for $quoted") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
-            Item("Live & Rare Recordings for $quoted") { pod.push(menu("Recordings", "Nothing found") { archiveRows(Direct.archiveAlbums(q)) }) },
+            Item("Live & Rare Recordings for $quoted") { pod.push(archivePages("Recordings: $q", q, null)) },
         )
 }
