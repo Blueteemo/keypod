@@ -80,9 +80,7 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
         val part = files.fetch(item) { isStopped || item.videoId in Downloads.cancelled }
         val cover = files.cover(item)
         val genre = item.genre?.let { Genre.of(it)?.label ?: it }
-        val tagged = files.tag(
-            files.remux(part),
-            M4aTags(
+        val tags = M4aTags(
                 title = item.title,
                 artist = item.artist,
                 album = item.album ?: "",
@@ -93,8 +91,8 @@ class DownloadWorker(context: Context, params: WorkerParameters) : CoroutineWork
                 genre = genre ?: "",
                 comment = "https://music.youtube.com/watch?v=${item.videoId}",
                 cover = cover,
-            ),
-        )
+            )
+        val tagged = if (files.flac) files.toFlac(part, tags) else files.tag(files.remux(part), tags)
         val uri = files.save(tagged, item)
         val trackId = "yt_${item.videoId}"
         files.keepCover(item.videoId, cover)

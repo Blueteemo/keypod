@@ -37,6 +37,7 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
         Item("Wheel Sensitivity: ${a.controls.sensitivity}") { pod.push(sensitivity()) },
         Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
         Item("Controls") { pod.push(controlsMenu()) },
+        Item("Help", sub = "Every feature explained, with pictures") { pod.push(helpMenu()) },
         Item("Setup", sub = "Run the welcome steps again") { startSetup() },
         Item("Clicker: " + if (a.controls.clicker) "On" else "Off", arrow = false) { a.controls.clicker = !a.controls.clicker; refresh() },
         Item("Offline Mode: " + if (NetworkGate.offline.value) "On" else "Off", arrow = false) {
@@ -46,6 +47,14 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
         },
         Item("Audio Quality: " + Videos.AUDIO_QUALITIES.first { it.first == Videos.audioItag(a) }.second, sub = "Streaming and song downloads, when YouTube has it", arrow = false) {
             val q = Videos.AUDIO_QUALITIES; Videos.setAudioItag(a, q[(q.indexOfFirst { it.first == Videos.audioItag(a) } + 1) % q.size].first); refresh()
+        },
+        Item("Download Quality: " + Quality.label(a).substringBefore(" ("), sub = "How saved songs are made") {
+            pod.push(menu("Download Quality") {
+                Quality.DOWNLOAD.map { (v, label) ->
+                    Item((if (v == Quality.download(a)) "\u2713 " else "") + label, arrow = false,
+                        sub = if (v == -1) "Same sound as the source, never squeezed again" else null) { Quality.setDownload(a, v); pod.back(); refresh() }
+                }
+            })
         },
         Item("Sound", sub = "Bass, treble, equalizer, effects") { pod.push(soundMenu()) },
         Item("Sleep Timer: " + (com.ctify.player.player.SleepTimer.endsAt.value?.let { if (it == com.ctify.player.player.SleepTimer.END_OF_TRACK) "End of Song" else "${((it - System.currentTimeMillis()) / 60_000) + 1} min left" } ?: "Off")) { pod.push(sleepMenu()) },
@@ -144,27 +153,29 @@ internal fun Menus.fitItems(s: Style, player: Boolean, onChange: (() -> Unit)? =
     return listOf(head) + more
 }
 
-/** Most Popular, then one list per year with that year's 30 most downloaded themes. */
+/** Most Popular, then one list per year; each list loads more themes as you scroll. */
 internal fun Menus.getStyles(): ListScreen = menu("Get Styles", "No themes found") {
     val all = a.styles.siteThemes()
-    listOf(Item("Most Popular", sub = "${all.size} themes") { pod.push(themeList("Most Popular", all)) }) +
+    listOf(Item("Most Popular") { pod.push(themeList("Most Popular", all)) }) +
         all.filter { it.year > 0 }.groupBy { it.year }.toSortedMap(compareByDescending { it }).map { (y, ts) ->
-            Item("$y", sub = "${minOf(30, ts.size)} themes") { pod.push(themeList("$y", ts.take(30))) }
+            Item("$y") { pod.push(themeList("$y", ts)) }
         }
 }
 
-internal fun Menus.themeList(title: String, themes: List<SiteTheme>): ListScreen = menu(title, "No themes found") {
-    themes.map { t ->
-        Item(t.name, sub = "${t.author.ifBlank { "unknown" }}" + (if (t.downloads > 0) " \u00B7 ${t.downloads} downloads" else ""),
-            cover = t.image, onLong = { pod.push(themeInfo(t)) }) { installTheme(t) }
+/** 30 themes at a time, the next 30 added as you scroll down (each row loads a preview picture) */
+internal fun Menus.themeList(title: String, themes: List<SiteTheme>): ListScreen =
+    paged<SiteTheme>(title, "No themes found", { from -> val i = from?.toInt() ?: 0; com.ctify.player.youtube.YtPage(themes.drop(i).take(30), (i + 30).takeIf { it < themes.size }?.toString()) }) { shown ->
+        shown.map { t ->
+            Item(t.name, sub = t.author.ifBlank { "unknown" } + (if (t.downloads > 0) " \u00B7 ${t.downloads} downloads" else ""),
+                cover = t.image, onLong = { pod.push(themeInfo(t)) }) { installTheme(t) }
+        }
     }
-}
 
 internal fun Menus.themeInfo(t: SiteTheme): ListScreen = menu(t.name) {
     val info = listOf(Item("Install", arrow = false) { pod.back(); installTheme(t) }) +
         listOfNotNull("by ${t.author}", if (t.downloads > 0) "${t.downloads} downloads" else null, t.size.ifBlank { null }?.let { "Size: $it" },
-            if (t.current) "Works with current Rockbox" else "Made for an older Rockbox").map { Item(it, arrow = false) {} }
-    info + wrap(t.description, 34).map { Item(it, arrow = false) {} }
+            if (t.current) "Works with current Rockbox" else "Made for an older Rockbox").map { Item(it, arrow = false, enabled = false) {} }
+    info + wrap(t.description, 34).map { Item(it, arrow = false, enabled = false) {} }
 }
 
 internal fun Menus.wrap(text: String, width: Int): List<String> {
@@ -199,9 +210,9 @@ fun Menus.fontsPrompt(s: Style): ListScreen = menu("Fonts Needed") {
             }
         },
         Item("Use Without", arrow = false) { pod.back() },
-        Item("${s.name} uses fonts from the", arrow = false) {},
-        Item("Rockbox font pack; without it", arrow = false) {},
-        Item("KeyPod uses similar fonts.", arrow = false) {},
+        Item("${s.name} uses fonts from the", arrow = false, enabled = false) {},
+        Item("Rockbox font pack; without it", arrow = false, enabled = false) {},
+        Item("KeyPod uses similar fonts.", arrow = false, enabled = false) {},
     )
 }
 
@@ -227,7 +238,7 @@ internal fun Menus.setupPhone(): ListScreen {
     val titan = android.os.Build.MANUFACTURER.contains("unihertz", true) && android.os.Build.MODEL.contains("titan", true)
     return step("Your Phone \u00B7 1/9") {
         listOf(
-            Item("Which phone is this?", arrow = false) {},
+            Item("Which phone is this?", arrow = false, enabled = false) {},
             Item("Unihertz Titan 2 Elite", sub = if (titan) "Detected \u2013 tuned for it" else "Keyboard and Scroll Assist") {
                 c.profile = Profile.SCROLL_ASSIST; c.circular = true; c.learned = emptyMap()
                 pod.push(setupWheel())
@@ -333,7 +344,7 @@ internal fun Menus.setupDone(): ListScreen = step("Ready \u00B7 9/9") {
         "Like" to keysFor(Act.LIKE, ""),
         "Download" to keysFor(Act.DOWNLOAD, ""),
         "Options (forgot a key?)" to "Hold " + keysFor(Act.BACK),
-    ).map { (what, keys) -> Item(what, sub = keys, arrow = false) {} }
+    ).map { (what, keys) -> Item(what, sub = keys, arrow = false, enabled = false) {} }
 }
 
 /** The keys for [act] on this phone, learned first, without the D-pad and media keys every phone has. */
@@ -378,7 +389,7 @@ internal fun Menus.about(): ListScreen = menu("About") {
         "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}",
         "Android ${android.os.Build.VERSION.RELEASE}",
         "GPL-3.0 \u00b7 engine from ctify",
-    ).map { Item(it, arrow = false) {} }
+    ).map { Item(it, arrow = false, enabled = false) {} }
 }
 
 internal fun Menus.sleepMenu(): ListScreen = menu("Sleep Timer") {
@@ -400,8 +411,8 @@ internal fun Menus.listenBrainzMenu(): ListScreen = menu("ListenBrainz") {
                 }
             })
         },
-        Item("Your listens show on your", arrow = false) {},
-        Item("ListenBrainz page (free).", arrow = false) {},
+        Item("Your listens show on your", arrow = false, enabled = false) {},
+        Item("ListenBrainz page (free).", arrow = false, enabled = false) {},
     ) else listOf(
         Item("Sending: " + if (s.sending) "On" else "Off", sub = "As ${s.user}" + if (s.queued > 0) " \u00b7 ${s.queued} waiting" else "", arrow = false) { lb.setSending(!s.sending); refresh() },
         Item("Disconnect", arrow = false) { lb.disconnect(); refresh() },

@@ -105,10 +105,9 @@ internal fun Menus.discography(name: String, albums: List<com.ctify.player.youtu
             pod.scope.launch { pod.flash(queued(all.sumOf { Downloads.enqueue(it.songs, it) })) }
         },
         Item("Cancel", arrow = false) { pod.back() },
-    ) + all.map { al -> Item(al.title, sub = "${al.songs.size} songs", arrow = false) {} }
+    ) + all.map { al -> Item(al.title, sub = "${al.songs.size} songs", arrow = false, enabled = false) {} }
 }
 
-fun Menus.search(): SearchScreen = SearchScreen(run = ::searchRows).also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 // ---------- search by filters ----------
 
@@ -135,6 +134,10 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
         row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
         row("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
         row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
+        // ctify's YouTube filters, for typed searches too
+        row("Hide Live Versions: " + if (SearchPrefs.hideLive) "On" else "Off", arrow = false) { SearchPrefs.hideLive = !SearchPrefs.hideLive; refresh() },
+        row("Hide Remixes: " + if (SearchPrefs.hideRemixes) "On" else "Off", arrow = false) { SearchPrefs.hideRemixes = !SearchPrefs.hideRemixes; refresh() },
+        row("Hide Covers: " + if (SearchPrefs.hideCovers) "On" else "Off", arrow = false) { SearchPrefs.hideCovers = !SearchPrefs.hideCovers; refresh() },
     ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
     listOf(
         Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" }, preview = Preview.SEARCH) { pod.push(search()) },
@@ -179,7 +182,8 @@ internal fun Menus.results(f: Filters): ListScreen {
     return menu(title, "Nothing found") {
         when (f.kind) {
             // songs come from the best playlists for each decade (a range gets fewer per decade)
-            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (f.decades.size > 1) 4 else 6) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
+            // songs come from YouTube Music's and Deezer's best playlists for each decade, taken in turns
+            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> catalogMix(f, d) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
             // a range: each decade's first page, in turns
             Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YtSearch.albums(mixQuery(f, d)).items }.map { r -> albumItem(r, r.subtitle) }
             Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> YtSearch.playlists(mixQuery(f, d)).items }.map { p -> playlistItem(p) }
@@ -190,6 +194,20 @@ internal fun Menus.results(f: Filters): ListScreen {
 
 
 // ---------- music videos ----------
+
+/** one decade's songs from both sources: YouTube Music playlists and the catalogue's (Deezer's) playlists or artist hits */
+private suspend fun catalogMix(f: Filters, d: String?): List<YtSong> = coroutineScope {
+    val range = f.decades.size > 1
+    val yt = async { runCatching { hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (range) 4 else 6) }.getOrDefault(emptyList()) }
+    val dz = async {
+        runCatching {
+            val songs = if (f.artist != null && d == null) Catalog.findArtist(f.artist)?.let { Catalog.artistTop(it) }.orEmpty()
+                else Catalog.playlists(mixQuery(f, d)).take(2).flatMap { Catalog.playlist(it.id).items }
+            Catalog.playable(songs.let { if (f.popular) it.sortedByDescending { h -> h.rank } else it }.take(if (range) 15 else 30))
+        }.getOrDefault(emptyList())
+    }
+    interleave(listOf(yt.await(), dz.await()))
+}
 
 internal fun Menus.videoRows(list: List<YtSong>): List<Item> = list.map { v ->
     Item(v.title, arrow = false, sub = v.artist, cover = v.thumbnail, onLong = { pod.push(videoActions(v)) }) { playVideo(v) }
@@ -241,7 +259,7 @@ internal suspend fun Menus.searchRows(q: String): List<Item> {
     if (years == null) return onlineRows(q, local)
     // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
     val s = runCatching { coroutineScope { datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId } } }
-    return listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false) {}) +
+    return listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false, enabled = false) {}) +
         trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) +
         listOf(Item("Everything for \u201C$q\u201D", sub = "Without the years") { pod.push(menu("Search", "Nothing found") { onlineRows(q, emptyList()) }) })
 }

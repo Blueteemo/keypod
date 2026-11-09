@@ -20,6 +20,21 @@ internal object YtReel {
     private val userAgent get() = "com.google.android.youtube/$CLIENT_VERSION (Linux; U; Android 15; ${YtRuntime.gl}) gzip"
 
     fun resolve(videoId: String): YtStream {
+        val (player, identity, cpn) = request(videoId)
+        return try {
+            YtClients.streamFrom(player, videoId, "android_reel", null, true, identity, cpn)
+        } catch (e: YtPlayabilityException) {
+            throw e
+        } catch (e: java.io.IOException) {
+            // audio-only formats come as SABR now; the progressive MP4 still has a plain URL
+            muxed(player, videoId, identity, cpn) ?: throw e
+        }
+    }
+
+    /** The progressive MP4 (360p picture and sound in one file): the one video YouTube still serves as a plain URL. */
+    fun progressive(videoId: String): YtStream? = request(videoId).let { (player, identity, cpn) -> muxed(player, videoId, identity, cpn) }
+
+    private fun request(videoId: String): Triple<JSONObject, StreamIdentity, String> {
         val visitorData = visitor()
         val cpn = nonce(16)
         val body = JSONObject()
@@ -29,15 +44,7 @@ internal object YtReel {
         val url = "https://youtubei.googleapis.com/youtubei/v1/reel/reel_item_watch?prettyPrint=false&t=${nonce(12)}&id=$videoId&\$fields=playerResponse"
         val root = post(url, body)
         val player = root.optJSONObject("playerResponse") ?: throw YtParseException("android_reel: no playerResponse")
-        val identity = StreamIdentity("ANDROID", "3", userAgent, videoId)
-        return try {
-            YtClients.streamFrom(player, videoId, "android_reel", null, true, identity, cpn)
-        } catch (e: YtPlayabilityException) {
-            throw e
-        } catch (e: java.io.IOException) {
-            // audio-only formats come as SABR now; the progressive MP4 still has a plain URL
-            muxed(player, videoId, identity, cpn) ?: throw e
-        }
+        return Triple(player, StreamIdentity("ANDROID", "3", userAgent, videoId), cpn)
     }
 
     private fun muxed(player: JSONObject, videoId: String, identity: StreamIdentity, cpn: String): YtStream? {

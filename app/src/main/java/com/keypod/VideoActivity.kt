@@ -12,9 +12,8 @@ import android.widget.FrameLayout
 import android.widget.TextView
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
-import androidx.media3.datasource.okhttp.OkHttpDataSource
-import com.ctify.player.net.Feature
-import com.ctify.player.net.NetworkGate
+import com.ctify.player.youtube.sabr.SabrDataSource
+import com.ctify.player.youtube.sabr.SabrStreamSpec
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MergingMediaSource
 import androidx.media3.exoplayer.source.ProgressiveMediaSource
@@ -76,10 +75,9 @@ class VideoActivity : Activity() {
                         // separate picture and sound files, played together
                         // each file needs the headers of the client that found it
                         fun source(st: com.ctify.player.youtube.YtStream) = ProgressiveMediaSource.Factory(
-                            OkHttpDataSource.Factory(NetworkGate.mediaClient)
-                                .setDefaultRequestProperties(st.headers() + (NetworkGate.FEATURE_HEADER to Feature.YOUTUBE.key)),
+                            Videos.mediaHttp(st).let { if (SabrStreamSpec.isSabrUri(st.url)) SabrDataSource.Factory(it) else it },
                         ).createMediaSource(MediaItem.fromUri(st.url))
-                        player.setMediaSource(MergingMediaSource(source(v), source(a)))
+                        player.setMediaSource(if (v === a) source(v) else MergingMediaSource(source(v), source(a)))
                         player.prepare(); player.play()
                     }
                     .onFailure { label.text = it.message ?: "Can't play this video"; label.alpha = 1f }

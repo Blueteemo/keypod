@@ -88,8 +88,24 @@ object YtClients {
     /** [video]: a picture-only H.264 track of at most 720p instead of the audio (KeyPod music videos). */
     /** preferred audio itag (141 = AAC 256k, 140 = 128k, 139 = 48k); null = the best there is */
     @Volatile var audioItag: Int? = null
+    /** Settings → Download Quality's format for saved songs (null: same as streaming) */
+    @Volatile var downloadItag: Int? = null
 
-    suspend fun resolve(videoId: String, p: ClientProfile, video: Boolean = false, maxHeight: Int = 720): YtStream {
+    suspend fun resolve(videoId: String, p: ClientProfile, video: Boolean = false, maxHeight: Int = 720, pick: Int? = audioItag): YtStream {
+        val (root, tokens) = player(videoId, p)
+        return streamFrom(root, videoId, p.key + if (tokens != null) "+token" else "", tokens?.streaming, p.isWeb, StreamIdentity(p.clientName, p.headerName, p.userAgent, videoId), video = video, maxHeight = maxHeight, pick = pick)
+    }
+
+    /** A music video from one player request: the plain picture URL (null if none) and the SABR picture + sound (null if not offered). */
+    suspend fun video(videoId: String, p: ClientProfile, maxHeight: Int): Pair<YtStream?, Pair<YtStream, YtStream>?> {
+        val (root, tokens) = player(videoId, p)
+        val identity = StreamIdentity(p.clientName, p.headerName, p.userAgent, videoId)
+        val via = p.key + if (tokens != null) "+token" else ""
+        val plain = if (maxHeight > 1080) null else runCatching { streamFrom(root, videoId, via, tokens?.streaming, p.isWeb, identity, video = true, maxHeight = maxHeight) }.getOrNull()
+        return plain to com.ctify.player.youtube.sabr.sabrStreams(root, videoId, via, identity, p.clientVersion, maxHeight, tokens?.streaming)
+    }
+
+    private suspend fun player(videoId: String, p: ClientProfile): Pair<JSONObject, PoTokens?> {
         val session = YtSession.current()
         val tokens = when (p.poToken) {
             PoTokenUse.NONE -> null
@@ -119,7 +135,7 @@ object YtClients {
             r.body.string()
         }
         val root = try { JSONObject(text) } catch (e: JSONException) { throw YtParseException("${p.key}: player response is not JSON", e) }
-        return streamFrom(root, videoId, p.key + if (tokens != null) "+token" else "", tokens?.streaming, p.isWeb, StreamIdentity(p.clientName, p.headerName, p.userAgent, videoId), video = video, maxHeight = maxHeight)
+        return root to tokens
     }
 
     /** Picks the best audio format of a player response and builds its URL. */
@@ -133,6 +149,7 @@ object YtClients {
         cpn: String? = null,
         video: Boolean = false,
         maxHeight: Int = 720,
+        pick: Int? = audioItag,
     ): YtStream {
         root.optJSONObject("responseContext")?.optString("visitorData")?.takeIf { it.isNotBlank() }?.let(YtSession::observeVisitorData)
         val play = root.optJSONObject("playabilityStatus")
@@ -146,7 +163,7 @@ object YtClients {
         val formats = streaming.optJSONArray("adaptiveFormats") ?: throw YtParseException("$via: no adaptiveFormats")
         val audio = (0 until formats.length()).mapNotNull { formats.optJSONObject(it) }
             .filter { if (video) it.optString("mimeType").startsWith("video/mp4") && "avc1" in it.optString("mimeType") && it.optInt("height") <= maxHeight else it.optString("mimeType").startsWith("audio/") }
-            .sortedByDescending { if (video) it.optInt("height") else score(it) }
+            .sortedByDescending { if (video) it.optInt("height") else score(it, pick) }
         if (audio.isEmpty()) throw YtParseException("$via: no audio formats")
         val duration = details?.optString("lengthSeconds")?.toLongOrNull()?.times(1000L) ?: 0L
         var decodeError: String? = null
@@ -204,12 +221,12 @@ object YtClients {
     }
 
     /** M4A first (itag 141, 140, 139), then Opus, then by bitrate. */
-    private fun score(f: JSONObject): Int {
+    private fun score(f: JSONObject, chosen: Int?): Int {
         val mime = f.optString("mimeType").lowercase()
         val mp4 = if (mime.contains("mp4")) 3_000_000 else 0
         val itag = when (f.optInt("itag")) { 141 -> 700_000; 140 -> 560_000; 251 -> 300_000; 139 -> 120_000; else -> 0 }
         // a chosen quality wins when YouTube offers it; otherwise the usual order
-        val pick = if (audioItag != null && f.optInt("itag") == audioItag) 10_000_000 else 0
+        val pick = if (chosen != null && f.optInt("itag") == chosen) 20_000_000 else 0
         return pick + mp4 + itag + f.optInt("bitrate") / 2
     }
 

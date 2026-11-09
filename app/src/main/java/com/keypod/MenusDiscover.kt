@@ -13,25 +13,28 @@ import kotlinx.coroutines.launch
 
 // ---------- search and discovery, after Levyra: YouTube Music's own sections, paged, and its genre pages ----------
 
-/** A list that keeps going: "More…" at the end fetches the next page into the same list. */
-private fun <T> Menus.paged(title: String, empty: String, load: suspend (String?) -> YtPage<T>, rows: (List<T>) -> List<Item>): ListScreen {
+/** A list that keeps going: scrolling near the end fetches the next page into the same list. */
+internal fun <T> Menus.paged(title: String, empty: String, load: suspend (String?) -> YtPage<T>, rows: (List<T>) -> List<Item>): ListScreen {
     val got = ArrayList<T>()
     var next: String? = null
     var started = false
     var busy = false
-    return menu(title, empty) {
-        if (!started) { val p = load(null); got += p.items; next = p.next; started = true }
-        rows(got) + listOfNotNull(next?.let { token ->
-            Item(if (busy) "Loading\u2026" else "More\u2026", arrow = false) {
-                if (busy) return@Item
-                busy = true; refresh()
-                pod.scope.launch {
-                    runCatching { load(token) }.onSuccess { p -> got += p.items; next = p.next }.onFailure { pod.flash("Couldn't load more") }
-                    busy = false; refresh()
-                }
-            }
-        })
+    lateinit var screen: ListScreen
+    fun more() {
+        val token = next ?: return
+        if (busy) return
+        busy = true
+        pod.scope.launch {
+            runCatching { load(token) }.onSuccess { p -> got += p.items; next = p.next }.onFailure { pod.flash("Couldn't load more") }
+            busy = false; pod.load(screen)
+        }
     }
+    screen = menu(title, empty) {
+        if (!started) { val p = load(null); got += p.items; next = p.next; started = true }
+        rows(got) + listOfNotNull(next?.let { Item("Loading more\u2026", arrow = false) { more() } })
+    }
+    screen.onEnd = ::more
+    return screen
 }
 
 internal fun Menus.songsFor(title: String, q: String, videos: Boolean = false) =
@@ -141,12 +144,12 @@ internal suspend fun Menus.onlineRows(q: String, local: List<com.ctify.player.da
             Item("Radio Stations for $quoted") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
             Item("Audiobooks for $quoted") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
             Item("Movies & TV for $quoted") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
-        ) + if (s == null && al == null) listOf(Item("Online search failed", arrow = false) {}) else emptyList()
+        ) + if (s == null && al == null) listOf(Item("Online search failed", arrow = false, enabled = false) {}) else emptyList()
 }
 
 /** A search box for one kind (albums, playlists, videos): what's on the phone first, then online. */
 internal fun Menus.kindSearch(title: String, run: suspend (String) -> List<Item>) =
-    SearchScreen(title) { q -> run(q).ifEmpty { listOf(Item("Nothing found", arrow = false) {}) } }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
+    SearchScreen(title) { q -> run(q).ifEmpty { listOf(Item("Nothing found", arrow = false, enabled = false) {}) } }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 internal fun Menus.albumSearch(mine: List<com.ctify.player.data.Track>) = kindSearch("Search Albums") { q ->
     mine.filter { it.album.contains(q, true) || it.artist.contains(q, true) }.groupBy { it.album }.map { (album, t) ->

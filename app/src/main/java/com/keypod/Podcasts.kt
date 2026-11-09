@@ -166,7 +166,18 @@ object Podcasts {
 
     suspend fun search(q: String): List<Show> = withContext(Dispatchers.IO) {
         if (usesIndex) indexShows(index("search/byterm?q=${enc(q)}&max=60").optJSONArray("feeds"))
-        else appleShows(JSONObject(get("https://itunes.apple.com/search?media=podcast&limit=50&country=${lang.country}&term=${enc(q)}")).optJSONArray("results"))
+        else kotlinx.coroutines.coroutineScope {
+            // Apple's directory plus fyyd's open one (over a million feeds, many Apple doesn't list)
+            val apple = async { runCatching { appleShows(JSONObject(get("https://itunes.apple.com/search?media=podcast&limit=50&country=${lang.country}&term=${enc(q)}")).optJSONArray("results")) }.getOrDefault(emptyList()) }
+            val open = async { runCatching { fyydShows(JSONObject(get("https://api.fyyd.de/0.2/search/podcast?term=${enc(q)}&count=40")).optJSONArray("data")) }.getOrDefault(emptyList()) }
+            (apple.await() + open.await()).distinctBy { it.feedUrl.trimEnd('/').substringAfter("://").lowercase() }
+        }
+    }
+
+    fun fyydShows(a: JSONArray?): List<Show> = (0 until (a?.length() ?: 0)).mapNotNull { i ->
+        val o = a!!.getJSONObject(i)
+        val feed = o.optString("xmlURL").ifBlank { return@mapNotNull null }
+        Show(o.optString("title"), o.optString("author"), feed, o.optString("imgURL").ifBlank { null })
     }
 
     /** The most popular shows for the chosen language, optionally in one category. */

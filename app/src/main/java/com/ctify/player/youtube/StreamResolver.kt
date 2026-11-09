@@ -25,14 +25,15 @@ object StreamResolver {
     }
     private val inFlight = ConcurrentHashMap<String, CompletableDeferred<YtStream>>()
 
-    private fun clientProvider(p: ClientProfile) = Provider<Resolve>(p.key, "InnerTube ${p.clientName} ${p.clientVersion}") { id ->
+    private fun clientProvider(p: ClientProfile, download: Boolean = false) = Provider<Resolve>(p.key, "InnerTube ${p.clientName} ${p.clientVersion}") { id ->
+        val pick = if (download) YtClients.downloadItag ?: YtClients.audioItag else YtClients.audioItag
         try {
-            YtClients.resolve(id, p).also { probe(it); YtSession.resetFailures() }
+            YtClients.resolve(id, p, pick = pick).also { probe(it); YtSession.resetFailures() }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
             if (!YtSession.rotateIfNeeded(e)) throw e
-            YtClients.resolve(id, p).also { probe(it) }
+            YtClients.resolve(id, p, pick = pick).also { probe(it) }
         }
     }
 
@@ -57,7 +58,7 @@ object StreamResolver {
     val chain = chainOf("YouTube streams", listOf(reelProvider) + clientProviders + extractorProvider)
 
     /** Downloads try the audio-only M4A clients first for better quality, then the same fallbacks. */
-    val downloadChain = chainOf("YouTube downloads", clientProviders + reelProvider + extractorProvider)
+    val downloadChain = chainOf("YouTube downloads", YtClients.ORDER.map { clientProvider(it, download = true) } + reelProvider + extractorProvider)
 
     /** Diagnostics class when the whole chain failed. */
     fun classify(e: Throwable?, status: Int?): String = when {

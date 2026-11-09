@@ -1,6 +1,7 @@
 package com.keypod
 
 import com.ctify.player.data.Track
+import com.ctify.player.youtube.YtSearch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -88,9 +89,15 @@ internal fun Menus.audiobooksMenu(): ListScreen = menu("Audiobooks") {
     val books = mine.groupBy { it.album }
     listOfNotNull(
         if (online) Item("LibriVox", sub = "20,000 free audiobooks") { pod.push(libriVoxMenu()) } else null,
+        if (online) Item("Internet Archive", sub = "Every audiobook the Archive holds, not only LibriVox") {
+            pod.push(kindSearch("Search the Archive") { q -> audioBookRows(Books.audiobooks(text = q, rows = 100, collection = "audio_bookspoetry")) })
+        } else null,
+        if (online) Item("YouTube Audiobooks", sub = "Full books read on YouTube") {
+            pod.push(kindSearch("YouTube Audiobooks") { q -> listOf(Item("All results for \u201C$q\u201D") { pod.push(paged<com.ctify.player.youtube.YtSong>("Audiobooks", "Nothing found", { n -> YtSearch.videos("$q full audiobook", n) }) { ytRows(it) }) }) + ytRows(YtSearch.videos("$q full audiobook").items) })
+        } else null,
         if (online) Item("Free Ebooks", sub = "Read on the iPod screen") { pod.push(ebooksMenu()) } else null,
         Item("Saved Ebooks") { pod.push(savedEbooks()) },
-        if (books.isEmpty()) Item("No audiobooks on this phone", sub = "Put them in an Audiobooks folder", arrow = false) {} else null,
+        if (books.isEmpty()) Item("No audiobooks on this phone", sub = "Put them in an Audiobooks folder", arrow = false, enabled = false) {} else null,
     ) + books.map { (title, ch) -> bookItem(title, ch) }
 }
 

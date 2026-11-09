@@ -43,9 +43,13 @@ internal suspend fun Menus.movieRows(q: String): List<Item> =
         val adds = async { runCatching { Movies.searchAddons(q) }.getOrDefault(emptyList()) }
         val free = async { runCatching { Movies.archive(Movies.archiveSearch(q), 40) }.getOrDefault(emptyList()) }
         // until a stream add-on is installed only the free films play, so they come first
-        if (Movies.hasStreams()) titleRows(adds.await()) + titleRows(free.await(), free = true)
-        else titleRows(free.await(), free = true) + titleRows(adds.await())
-    }.ifEmpty { listOf(Item("Nothing found", arrow = false) {}) }
+        (if (Movies.hasStreams()) titleRows(adds.await()) + titleRows(free.await(), free = true)
+        else titleRows(free.await(), free = true) + titleRows(adds.await())) + listOf(
+            // wider nets: all video on the Archive (not only the curated films), and full uploads on YouTube
+            Item("Everything on the Archive for \u201C$q\u201D") { pod.push(titles("Internet Archive") { Movies.archive("title:(${q.replace(Regex("[():\"]"), " ")}) AND mediatype:movies", 100) }) },
+            Item("On YouTube: \u201C$q\u201D") { pod.push(songsFor("On YouTube", "$q full", videos = true)) },
+        )
+    }
 
 internal fun Menus.archiveMenu(): ListScreen = menu("Free Movies & TV") {
     listOf(Item("Most Watched") { pod.push(titles("Most Watched") { Movies.archive(Movies.CURATED) }) }) +
@@ -117,8 +121,8 @@ internal fun Menus.streamsMenu(t: Movies.Title, videoId: String, name: String): 
             val order = listOf("") + subs.map { it.lang }
             subLang = order[(order.indexOf(lang) + 1) % order.size]; refresh()
         } else null,
-        if (streams.isEmpty() && torrents == 0) Item("No streams found", sub = if (t.source == Movies.ADDONS) "Stream add-ons go in Movies & TV \u2192 Add-ons" else null, arrow = false) {} else null,
-        if (torrents > 0) Item("$torrents torrent streams skipped", sub = "KeyPod only plays direct web streams", arrow = false) {} else null,
+        if (streams.isEmpty() && torrents == 0) Item("No streams found", sub = if (t.source == Movies.ADDONS) "Stream add-ons go in Movies & TV \u2192 Add-ons" else null, arrow = false, enabled = false) {} else null,
+        if (torrents > 0) Item("$torrents torrent streams skipped", sub = "KeyPod only plays direct web streams", arrow = false, enabled = false) {} else null,
     ) + streams.map { s ->
         Item(s.label, arrow = false, onLong = {
             val r = runCatching { Movies.download(name, Movies.Stream(s.label, s.url, chosen)) }

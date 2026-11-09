@@ -55,10 +55,10 @@ object Books {
         set(v) { prefs.edit().putString("lv_lang", v).apply() }
 
     /** most listened first; [text] searches titles and authors, [genre] the subject */
-    suspend fun audiobooks(text: String? = null, genre: String? = null, rows: Int = 60): List<AudioBook> = withContext(Dispatchers.IO) {
+    suspend fun audiobooks(text: String? = null, genre: String? = null, rows: Int = 60, collection: String = "librivoxaudio"): List<AudioBook> = withContext(Dispatchers.IO) {
         val q = buildString {
-            append("collection:librivoxaudio AND mediatype:audio")
-            append(" AND language:(${CODES[lang] ?: "eng"} OR ${lang.lowercase()})")
+            append("collection:$collection AND mediatype:audio")
+            if (collection == "librivoxaudio") append(" AND language:(${CODES[lang] ?: "eng"} OR ${lang.lowercase()})")
             text?.let { val t = it.replace(Regex("[():\"]"), " "); append(" AND (title:($t) OR creator:($t))") }
             genre?.let { append(" AND subject:(\"${it.lowercase()}\")") }
         }
@@ -66,25 +66,27 @@ object Books {
         parseAudiobooks(get(url))
     }
 
-    fun parseAudiobooks(json: String): List<AudioBook> {
+    fun parseAudiobooks(json: String, nobody: String = "LibriVox"): List<AudioBook> {
         val docs = JSONObject(json).getJSONObject("response").getJSONArray("docs")
         return (0 until docs.length()).map { docs.getJSONObject(it) }.map { d ->
             val creator = d.opt("creator").let { if (it is JSONArray) it.optString(0) else it?.toString() }.orEmpty()
-            AudioBook(d.getString("identifier"), d.optString("title"), creator.ifBlank { "LibriVox" }, d.optLong("downloads"))
+            AudioBook(d.getString("identifier"), d.optString("title"), creator.ifBlank { nobody }, d.optLong("downloads"))
         }
     }
 
     /** the book's sections as tracks (64 kbps mp3, small enough for mobile data) */
     suspend fun chapters(b: AudioBook): List<Track> = withContext(Dispatchers.IO) { parseChapters(b, get("https://archive.org/metadata/${b.id}")) }
 
-    fun parseChapters(b: AudioBook, json: String): List<Track> {
+    /** an item's audio files as tracks, in the first of the [prefer]red formats it has (else any mp3) */
+    fun parseChapters(b: AudioBook, json: String, prefix: String = LV, prefer: List<String> = listOf("64Kbps MP3")): List<Track> {
         val files = JSONObject(json).getJSONArray("files")
         val all = (0 until files.length()).map { files.getJSONObject(it) }
-        val mp3 = all.filter { it.optString("format") == "64Kbps MP3" }.ifEmpty { all.filter { it.optString("name").endsWith(".mp3") } }
+        val mp3 = prefer.firstNotNullOfOrNull { p -> all.filter { it.optString("format") == p }.takeIf { it.isNotEmpty() } }
+            ?: all.filter { it.optString("name").endsWith(".mp3") }
         return mp3.sortedBy { it.optString("name") }.map { f ->
             val name = f.getString("name")
             Track(
-                id = LV + b.id + "/" + name,
+                id = prefix + b.id + "/" + name,
                 title = f.optString("title").ifBlank { name.substringBeforeLast('.') },
                 artist = b.author,
                 album = b.title,

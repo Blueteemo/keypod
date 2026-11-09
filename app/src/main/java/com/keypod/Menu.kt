@@ -22,6 +22,10 @@ class Item(
     val toggledAt: Long = 0L,
     /** small marks at the row's right end: ♥ liked, ↓ downloaded */
     val marks: String? = null,
+    /** false: shown but can't be used right now; its highlight turns grey instead of blue */
+    val enabled: Boolean = true,
+    /** said in a popup when a disabled row is selected (also greys its text) */
+    val why: String? = null,
     val onSelect: () -> Unit,
 )
 
@@ -54,6 +58,12 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
     var sel = 0
     var top = 0
     var empty = "Empty"
+    /** called when the cursor nears the last row: the list loads more */
+    var onEnd: (() -> Unit)? = null
+    /** tabs over the list (search engines, Help's phones); left / right switch them */
+    var tabs: List<String> = emptyList()
+    var tab = 0
+    var onTab: ((Int) -> Unit)? = null
 }
 
 /** Search: typed text on top, live results under it. */
@@ -66,6 +76,8 @@ class SearchScreen(title: String = "Search", val run: suspend (String) -> List<I
     /** when the letter wheel last appeared, for its slide-up */
     var shownAt = 0L
     var key = 3
+    /** rows shown before anything is typed */
+    var idle: () -> List<Item> = { emptyList() }
     init { loading = false; empty = "Type to search" }
 
     companion object {

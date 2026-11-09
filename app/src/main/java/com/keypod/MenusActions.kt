@@ -55,14 +55,18 @@ internal fun Menus.actions(
             Item("Download", arrow = false) {
                 pod.scope.launch {
                     if (d === DEFAULT_DOWNLOAD) {
-                        val songs = tracks().filter { it.isStreamed() && it.ytVideoId() != null && !isSaved(it) }.map { it.toYtSong() }
-                        if (songs.isEmpty()) return@launch done("Already on your phone")
-                        done(queued(Downloads.enqueue(songs)))
+                        val all = tracks()
+                        // Audius and Archive songs are plain files: saved by Android's download manager
+                        val direct = all.filter(Direct::isDirect)
+                        val songs = all.filter { it.isStreamed() && it.ytVideoId() != null && !isSaved(it) }.map { it.toYtSong() }
+                        if (songs.isEmpty() && direct.isEmpty()) return@launch done("Already on your phone")
+                        val n = runCatching { Direct.download(direct) }.getOrElse { return@launch done(it.message ?: "Can't download") }
+                        done(queued(Downloads.enqueue(songs) + n))
                     } else { pod.back(); d() }
                 }
             }
         },
-        like?.let { t -> Item(if (repo.isFavorite(t.id)) "Unlike" else "Like", arrow = false) { done(if (toggleLike(t)) "\u2665 Liked" else "Unliked") } },
+        like?.let { t -> Item(if (repo.isFavorite(t.id)) "Unlike" else "Like", arrow = false) { pod.back(); pod.heart(toggleLike(t)) } },
         artist?.let { n -> Item("Go to Artist") { pod.push(artistOnline(n)) } },
         album?.let { (n, l) -> Item("Go to Album") { pod.push(songs(n, l)) } },
     ) + extra()
@@ -78,12 +82,17 @@ internal fun Menus.queued(n: Int) = when {
 /** Play, Shuffle and Download at the top of every song list. */
 internal fun Menus.listHead(tracks: List<Track>, download: (suspend () -> Unit)? = DEFAULT_DOWNLOAD): List<Item> {
     if (tracks.isEmpty()) return emptyList()
-    val missing = tracks.filter { it.isStreamed() && it.ytVideoId() != null && !isSaved(it) }
+    val direct = tracks.filter(Direct::isDirect)
+    val missing = tracks.filter { it.isStreamed() && it.ytVideoId() != null && !isSaved(it) } + direct
     return listOfNotNull(
         Item("Play", arrow = false) { play(tracks, 0) },
         Item("Shuffle", arrow = false) { play(tracks.shuffled(), 0) },
         if (download != null && (download !== DEFAULT_DOWNLOAD || missing.isNotEmpty())) Item("Download", sub = if (download === DEFAULT_DOWNLOAD) "${missing.size} songs not on your phone" else null, arrow = false) {
-            pod.scope.launch { if (download === DEFAULT_DOWNLOAD) pod.flash(queued(Downloads.enqueue(missing.map { it.toYtSong() }))) else download() }
+            pod.scope.launch {
+                if (download !== DEFAULT_DOWNLOAD) return@launch download()
+                val n = runCatching { Direct.download(direct) }.getOrElse { return@launch pod.flash(it.message ?: "Can't download") }
+                pod.flash(queued(Downloads.enqueue((missing - direct.toSet()).map { it.toYtSong() }) + n))
+            }
         } else null,
     )
 }
@@ -159,7 +168,7 @@ internal fun Menus.pickPlaylist(title: String, tracks: suspend () -> List<Track>
 internal fun Menus.namePrompt(title: String, start: String, ok: (String) -> Unit) = SearchScreen(title) { q ->
     val n = q.trim()
     if (n.isEmpty()) emptyList()
-    else if (repo.playlists.value.any { it.name.equals(n, true) } && !n.equals(start, true)) listOf(Item("\u201C$n\u201D already exists", arrow = false) {})
+    else if (repo.playlists.value.any { it.name.equals(n, true) } && !n.equals(start, true)) listOf(Item("\u201C$n\u201D already exists", arrow = false, enabled = false) {})
     else listOf(Item("Use \u201C$n\u201D", arrow = false) { ok(n) })
 }.also { s -> s.query.append(start); s.keyboard = a.controls.profile == Profile.KEYPAD }
 

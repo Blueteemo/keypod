@@ -29,10 +29,16 @@ internal class SongFile(private val context: Context, private val dao: DownloadD
 
     fun partFile(videoId: String) = File(work, "$videoId.part")
 
+    /** Settings → Download Quality is FLAC (and this phone can encode it) */
+    val flac get() = com.keypod.Quality.flac(context) && FlacFile.supported()
+
+    fun toFlac(input: File, tags: M4aTags): File = FlacFile.convert(input, File(work, input.nameWithoutExtension + ".flac"), tags)
+
     /** Downloads the stream into a .part file, continuing a previous partial one when it's the same file. */
     suspend fun fetch(item: DownloadEntity, stopped: () -> Boolean): File {
         var s = StreamResolver.resolve(item.videoId, forDownload = true)
-        if (!s.isM4a) throw YtDecodeException("no AAC format for ${item.videoId}")
+        // FLAC is made from whatever YouTube sends (Opus decodes too); the plain files need AAC
+        if (!s.isM4a && !flac) throw YtDecodeException("no AAC format for ${item.videoId}")
         val part = partFile(item.videoId)
         if (part.exists() && (item.partItag != s.itag || (s.contentLength > 0 && item.bytesTotal != s.contentLength))) part.delete()
         var pos = if (part.exists()) part.length() else 0L
@@ -142,7 +148,8 @@ internal class SongFile(private val context: Context, private val dao: DownloadD
     fun save(file: File, item: DownloadEntity): Uri {
         val artist = safe(item.albumArtist ?: item.artist)
         val album = safe(item.album ?: "Singles")
-        val name = (item.trackNumber?.let { "%02d ".format(it) } ?: "") + safe(item.title) + ".m4a"
+        val ext = if (file.name.endsWith(".flac")) "flac" else "m4a"
+        val name = (item.trackNumber?.let { "%02d ".format(it) } ?: "") + safe(item.title) + "." + ext
         Downloads.folder.value?.let { tree ->
             val root = runCatching { DocumentFile.fromTreeUri(context, tree) }.getOrNull()
             if (root == null || !root.canWrite()) Downloads.folderLost()
@@ -159,7 +166,7 @@ internal class SongFile(private val context: Context, private val dao: DownloadD
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Audio.Media.DISPLAY_NAME, name)
-            put(MediaStore.Audio.Media.MIME_TYPE, "audio/mp4")
+            put(MediaStore.Audio.Media.MIME_TYPE, if (ext == "flac") "audio/flac" else "audio/mp4")
             put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Ctify/$artist/$album/")
             put(MediaStore.Audio.Media.IS_PENDING, 1)
         }

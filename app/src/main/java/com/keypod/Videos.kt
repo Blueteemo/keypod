@@ -28,6 +28,8 @@ import com.ctify.player.youtube.PoTokenUse
 import com.ctify.player.youtube.YtClients
 import com.ctify.player.youtube.YtStream
 import com.ctify.player.youtube.StreamResolver
+import com.ctify.player.youtube.sabr.SabrDataSource
+import com.ctify.player.youtube.sabr.SabrStreamSpec
 
 /** The YouTube searches ctify doesn't have (music videos, playlists) and music-video playback and saving. */
 object Videos {
@@ -55,25 +57,32 @@ object Videos {
     }
 
     /**
-     * YouTube serves picture and sound as separate files; both come from the same client so one
-     * set of headers works for both. Up to 720p H.264, which every phone decodes.
+     * Picture and sound for a video, best first: plain H.264 URLs (when a client still gets them),
+     * then the progressive 360p MP4 (one file with both: returned as the same stream twice), then
+     * NewPipe, then SABR.
      */
     suspend fun streams(videoId: String, maxHeight: Int = 720, download: Boolean = false): Pair<YtStream, YtStream> = withContext(Dispatchers.IO) {
         YtRuntime.ensure()
         var last: Throwable? = null
-        // H.264 up to 1080p from the player clients; above that YouTube only has VP9/AV1, which NewPipe finds
-        if (maxHeight <= 1080) for (p in YtClients.ORDER.filter { it.poToken != PoTokenUse.REQUIRED }) {
+        // H.264 up to 1080p from the player clients' plain URLs; else YouTube's SABR stream (picture and sound), which is all it serves now
+        var sabr: Pair<YtStream, YtStream>? = null
+        for (p in YtClients.ORDER.filter { it.poToken != PoTokenUse.REQUIRED }) {
             try {
-                val v = YtClients.resolve(videoId, p, video = true, maxHeight = maxHeight)
-                if (servesWholeFile(v)) return@withContext (v to StreamResolver.resolve(videoId))
+                val (v, s) = YtClients.video(videoId, p, maxHeight)
+                if (v != null && servesWholeFile(v)) return@withContext (v to StreamResolver.resolve(videoId))
+                if (sabr == null) sabr = s
                 last = IllegalStateException("${p.clientName} video refused")
             } catch (e: Throwable) { last = e }
         }
+        runCatching { com.ctify.player.youtube.YtReel.progressive(videoId) }.onFailure { last = it }.getOrNull()
+            ?.takeIf(::servesWholeFile)?.let { return@withContext it to it }
         try {
             val pair = viaExtractor(videoId, maxHeight, vp9 = download)
             if (servesWholeFile(pair.first) && servesWholeFile(pair.second)) return@withContext pair
             last = IllegalStateException("extractor video refused")
-        } catch (e: Throwable) { android.util.Log.w("KeyPodVideo", "extractor failed", e); last = e }
+        } catch (e: Throwable) { last = e }
+        // shortcut: without a PO token YouTube stops a SABR stream after about a minute; it's only the last resort until KeyPod mints one
+        sabr?.let { return@withContext it }
         throw IllegalStateException("No playable video for this song", last)
     }
 
@@ -82,7 +91,7 @@ object Videos {
         val info = org.schabi.newpipe.extractor.stream.StreamInfo.getInfo(ServiceList.YouTube, "https://www.youtube.com/watch?v=$videoId")
         val webm = org.schabi.newpipe.extractor.MediaFormat.WEBM
         val mp4 = org.schabi.newpipe.extractor.MediaFormat.MPEG_4
-        // shortcut: YouTube now mostly answers with SABR streams (no plain URL), which KeyPod can't read; those are skipped
+        // SABR-only formats (no plain URL) are skipped here; streams() already tried YouTube's SABR answer
         val video = info.videoOnlyStreams.filter { it.isUrl && it.content.isNotBlank() && it.height <= maxHeight }
             .filter { s -> (s.format == mp4 && s.codec.orEmpty().startsWith("avc")) || (vp9 && s.format == webm && s.codec.orEmpty().startsWith("vp9")) }
             .sortedWith(compareByDescending<org.schabi.newpipe.extractor.stream.VideoStream> { it.height }.thenBy { it.format != mp4 }.thenByDescending { it.fps })
@@ -136,6 +145,8 @@ object Videos {
         val tmp = File(ctx.cacheDir, "video-${song.videoId}").apply { mkdirs() }
         val vf = File(tmp, "v.$ext"); val af = File(tmp, "a.$ext"); val out = File(tmp, "out.$ext")
         try {
+            // the progressive file already holds picture and sound
+            if (v === a) { fetch(v, out, title, 0); return@withContext save(ctx, out, name, "video/mp4") }
             fetch(v, vf, title, 0); fetch(a, af, title, 1)
             mux(vf, af, out, webm)
             save(ctx, out, name, if (webm) "video/webm" else "video/mp4")
@@ -162,6 +173,7 @@ object Videos {
 
     /** Range requests in chunks: googlevideo cuts off a single long read. */
     private fun fetch(s: YtStream, f: File, title: String = "", part: Int = 0) = f.outputStream().use { o ->
+        if (SabrStreamSpec.isSabrUri(s.url)) return@use fetchSabr(s, o, title, part)
         var pos = 0L
         var total = s.contentLength
         while (total < 0 || pos < total) {
@@ -180,6 +192,29 @@ object Videos {
         }
         if (total > 0 && pos < total) error("Download ended early")
     }
+
+    /** A SABR stream read start to end through the SABR data source, with the same Wi-Fi checks per 4 MB. */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    private fun fetchSabr(s: YtStream, o: java.io.OutputStream, title: String, part: Int) {
+        val src = SabrDataSource.Factory(mediaHttp(s)).createDataSource()
+        val total = src.open(androidx.media3.datasource.DataSpec(Uri.parse(s.url)))
+        try {
+            val buf = ByteArray(64 * 1024)
+            var pos = 0L; var next = 0L
+            while (true) {
+                if (pos >= next) { awaitWifi(title); active[title] = "Downloading " + ((part * 100 + pos * 100 / total) / 2) + "%"; next = pos + CHUNK }
+                val n = src.read(buf, 0, buf.size)
+                if (n == androidx.media3.common.C.RESULT_END_OF_INPUT) break
+                o.write(buf, 0, n); pos += n
+            }
+            if (pos < total) error("Download ended early")
+        } finally { src.close() }
+    }
+
+    /** OkHttp media requests with the headers of the client that found [s] (playback and SABR downloads). */
+    @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+    fun mediaHttp(s: YtStream) = androidx.media3.datasource.okhttp.OkHttpDataSource.Factory(NetworkGate.mediaClient)
+        .setDefaultRequestProperties(s.headers() + (NetworkGate.FEATURE_HEADER to Feature.YOUTUBE.key))
 
     /** Puts the picture and sound tracks into one plain MP4. */
     private fun mux(video: File, audio: File, out: File, webm: Boolean = false) {

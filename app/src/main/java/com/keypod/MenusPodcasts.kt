@@ -33,6 +33,18 @@ internal fun Menus.podcastsMenu(): ListScreen = menu("Podcasts") {
         if (online) Item("Search\u2026", preview = Preview.SEARCH) { pod.push(podSearch()) } else null,
         if (online && Podcasts.recentSearches().isNotEmpty()) Item("Recent Searches") { pod.push(recentSearches()) } else null,
         if (online) Item("Top Shows", sub = lang.label) { pod.push(topShows()) } else null,
+        if (online) Item("YouTube Podcasts", sub = "Shows and video podcasts on YouTube") {
+            pod.push(kindSearch("YouTube Podcasts") { q -> com.ctify.player.youtube.YtSearch.podcasts(q).items.map { playlistItem(it) } })
+        } else null,
+        if (online) Item("Add Show by Address\u2026", sub = "Any podcast feed (RSS), private ones too") {
+            pod.push(namePrompt("Feed Address", "https://") { url ->
+                pod.scope.launch {
+                    runCatching { Podcasts.feed(url.trim()) }
+                        .onSuccess { f -> pod.back(); pod.push(showMenu(Podcasts.Show(f.title.ifBlank { url }, f.author.orEmpty(), url.trim(), f.image))) }
+                        .onFailure { pod.flash("Not a podcast feed: " + (it.message ?: "no answer")) }
+                }
+            })
+        } else null,
         if (online) Item("New Episodes", sub = "From your subscriptions") {
             pod.push(menu("New Episodes", "Subscribe to shows to see their new episodes here") { episodeRows(Podcasts.newEpisodes()) })
         } else null,
@@ -52,7 +64,7 @@ internal fun Menus.podcastsMenu(): ListScreen = menu("Podcasts") {
 
 internal fun Menus.podSearch() = SearchScreen("Search Podcasts") { q ->
     // a search counts once you open one of its shows (not every half-typed word)
-    showRows(Podcasts.search(q)) { Podcasts.rememberSearch(q) }.ifEmpty { listOf(Item("No shows found", arrow = false) {}) }
+    showRows(Podcasts.search(q)) { Podcasts.rememberSearch(q) }.ifEmpty { listOf(Item("No shows found", arrow = false, enabled = false) {}) }
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 internal fun Menus.recentSearches(): ListScreen = menu("Recent Searches", "No searches yet") {
@@ -133,6 +145,7 @@ internal fun Menus.chaptersMenu(): ListScreen = menu("Chapters", "No chapters") 
 
 internal fun Menus.radioMenu(): ListScreen = menu("Radio") {
     listOf(
+        Item("Random Station", arrow = false) { randomStation() },
         Item("Favorites") { pod.push(stations("Favorites") { radio.favorites.first() }) },
         Item("Recently Played") { pod.push(stations("Recently Played") { radio.recents.first() }) },
         Item("Popular") { pod.push(stations("Popular") { radio.search(StationQuery(sort = StationSort.VOTES, limit = 80)).getOrThrow() }) },
@@ -161,16 +174,18 @@ internal fun Menus.radioMenu(): ListScreen = menu("Radio") {
     )
 }
 
-internal fun Menus.stations(title: String, get: suspend () -> List<Station>) = menu(title, "No stations") {
-    val list = get()
+internal fun Menus.stations(title: String, get: suspend () -> List<Station>) = menu(title, "No stations") { stationRows(get()) }
+
+/** Stations as rows: select plays (the rest of the list follows), hold to like. */
+internal suspend fun Menus.stationRows(list: List<Station>): List<Item> {
     val favs = radio.favoriteIds.first()
-    list.mapIndexed { i, st ->
+    return list.mapIndexed { i, st ->
         Item(st.name, arrow = false, sub = st.tagList.take(3).joinToString(", ").ifBlank { null }, cover = st.favicon, onLong = {
             val fav = st.uuid in favs
             pod.push(menu(st.name) {
                 listOf(
                     Item("Play", arrow = false) { pod.back(); PlayerHub.playStations(list, i); pod.push(NowPlaying()) },
-                    Item(if (fav) "Unlike" else "Like", sub = "Radio \u2192 Favorites", arrow = false) { radio.toggleFavorite(st, !fav); done(if (fav) "Removed from Favorites" else "\u2665 Added to Favorites") },
+                    Item(if (fav) "Unlike" else "Like", sub = "Radio \u2192 Favorites", arrow = false) { radio.toggleFavorite(st, !fav); pod.back(); pod.heart(!fav) },
                 )
             })
         }) {

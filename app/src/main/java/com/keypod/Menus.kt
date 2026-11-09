@@ -100,7 +100,7 @@ class Menus(internal val a: MainActivity) {
     /** Now Playing's L key: like or unlike the playing song. */
     fun likeNow() {
         val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing to like")
-        pod.flash(if (toggleLike(t)) "\u2665 Liked" else "Unliked")
+        pod.heart(toggleLike(t))
     }
 
     /** Now Playing's K key: download the playing song. */
@@ -108,6 +108,7 @@ class Menus(internal val a: MainActivity) {
         val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing playing")
         Podcasts.episodeOf(t.id)?.let { e -> return if (Podcasts.isDownloaded(e)) pod.flash("Already on your phone") else downloadEpisode(e) }
         when {
+            Direct.isDirect(t) -> runCatching { Direct.download(listOf(t)) }.fold({ pod.flash("\u2193 Downloading") }, { pod.flash(it.message ?: "Can't download") })
             isSaved(t) || !t.isStreamed() -> pod.flash("Already on your phone")
             t.ytVideoId() == null -> pod.flash("This one can't be downloaded")
             else -> pod.scope.launch { val n = Downloads.enqueue(listOf(t.toYtSong())); pod.flash(if (n > 0) "\u2193 Downloading" else "Already downloading") }
@@ -148,10 +149,11 @@ class Menus(internal val a: MainActivity) {
         val online = !NetworkGate.offline.value
         listOfNotNull(
             Item("Music") { pod.push(music()) },
-            if (online) Item("Search / Discover", preview = Preview.SEARCH) { pod.push(searchMenu()) } else null,
-            if (online) Item("Radio", preview = Preview.RADIO) { pod.push(radioMenu()) } else null,
-            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
-            Item("Movies & TV") { pod.push(moviesMenu()) },
+            // offline these stay in place, greyed, and say why
+            Item("Search / Discover", preview = Preview.SEARCH, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(discoverHome()) },
+            Item("Radio", preview = Preview.RADIO, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(radioHome()) },
+            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(if (online) podcastsHome() else podcastsMenu()) },
+            Item("Movies & TV") { pod.push(if (online) moviesHome() else moviesMenu()) },
             Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
             Item("Shuffle Songs", arrow = false) { shuffleAll() },
             if (st?.track != null || st?.station != null) Item("Now Playing", preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
@@ -244,7 +246,7 @@ class Menus(internal val a: MainActivity) {
         listHead(tracks) + (if (search && tracks.isNotEmpty()) listOf(Item("Search Songs\u2026", preview = Preview.SEARCH) {
             pod.push(SearchScreen("Search Songs") { q ->
                 trackRows(tracks.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }, artist = true)
-                    .ifEmpty { listOf(Item("No songs match", arrow = false) {}) }
+                    .ifEmpty { listOf(Item("No songs match", arrow = false, enabled = false) {}) }
             }.also { it.keyboard = a.controls.profile == Profile.KEYPAD })
         }) else emptyList()) + trackRows(tracks, artist, playlist) + if (clear && tracks.isNotEmpty()) listOf(Item("Clear Playlist", arrow = false) {
             repo.removeFromPlaylist(OTG, tracks.map { it.id }); pod.flash("Playlist cleared"); pod.back()
@@ -288,7 +290,7 @@ class Menus(internal val a: MainActivity) {
                     }
                 })
             },
-        ) + Videos.active.map { (title, state) -> Item(title, sub = "Music video \u00b7 $state", arrow = false) {} }
+        ) + Videos.active.map { (title, state) -> Item(title, sub = "Music video \u00b7 $state", arrow = false, enabled = false) {} }
     }
 
     internal fun downloads(): ListScreen = menu("Downloads", "Nothing downloaded yet") {

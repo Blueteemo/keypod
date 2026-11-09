@@ -7,7 +7,7 @@ import kotlinx.coroutines.launch
 internal fun Menus.libriVoxMenu(): ListScreen = menu("LibriVox") {
     listOf(
         Item("Search\u2026", preview = Preview.SEARCH) {
-            pod.push(SearchScreen("Search LibriVox") { q -> audioBookRows(Books.audiobooks(text = q)).ifEmpty { listOf(Item("No books found", arrow = false) {}) } }
+            pod.push(SearchScreen("Search LibriVox") { q -> audioBookRows(Books.audiobooks(text = q)).ifEmpty { listOf(Item("No books found", arrow = false, enabled = false) {}) } }
                 .also { it.keyboard = a.controls.profile == Profile.KEYPAD })
         },
         Item("Most Listened") { pod.push(menu("Most Listened", "No books") { audioBookRows(Books.audiobooks()) }) },
@@ -56,7 +56,7 @@ internal fun Menus.feedMenu(url: String, title: String): ListScreen = menu(title
         // a book's own page lists the book, not a search
         if (f.search != null && f.entries.none { it.best != null }) Item("Search\u2026", preview = Preview.SEARCH) {
             pod.push(SearchScreen("Search " + title) { q ->
-                Books.searchUrl(f, q)?.let { feedRows(Books.feed(it)) }.orEmpty().ifEmpty { listOf(Item("No books found", arrow = false) {}) }
+                Books.searchUrl(f, q)?.let { feedRows(Books.feed(it)) }.orEmpty().ifEmpty { listOf(Item("No books found", arrow = false, enabled = false) {}) }
             }.also { it.keyboard = a.controls.profile == Profile.KEYPAD })
         } else null,
     ) + feedRows(f) + listOfNotNull(f.next?.let { n -> Item("More\u2026") { pod.push(feedMenu(n, title)) } })

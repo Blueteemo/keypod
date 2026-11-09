@@ -19,6 +19,7 @@ internal object YtSearch {
     const val VIDEOS = "EgWKAQIQAWoMEA4QChADEAQQCRAF"
     const val ALBUMS = "EgWKAQIYAWoMEA4QChADEAQQCRAF"
     const val PLAYLISTS = "EgWKAQIoAWoMEA4QChADEAQQCRAF"
+    const val PODCASTS = "EgWKAQJQAWoMEA4QChADEAQQCRAF"
 
     private suspend fun page(query: String, params: String, next: String?): JSONObject =
         YtBrowse.post("search", query) { if (next != null) put("continuation", next) else { put("query", query); put("params", params) } }
@@ -27,6 +28,15 @@ internal object YtSearch {
     suspend fun videos(query: String, next: String? = null) = page(query, VIDEOS, next).let { YtPage(songRows(it), continuation(it)) }
     suspend fun albums(query: String, next: String? = null) = page(query, ALBUMS, next).let { YtPage(albumRows(it), continuation(it)) }
     suspend fun playlists(query: String, next: String? = null) = page(query, PLAYLISTS, next).let { YtPage(playlistRows(it), continuation(it)) }
+    suspend fun podcasts(query: String, next: String? = null) = page(query, PODCASTS, next).let { YtPage(podcastRows(it), continuation(it)) }
+
+    /** Podcast shows (Levyra's parsePodcastSearch): a show's page id MPSP<playlist> is its episode playlist. */
+    fun podcastRows(root: JSONObject): List<YtPlaylistRef> = YtBrowse.collect(root, "musicResponsiveListItemRenderer").mapNotNull { r ->
+        val id = r.optJSONObject("navigationEndpoint")?.optJSONObject("browseEndpoint")?.optString("browseId").orEmpty()
+        if (!id.startsWith("MPSP")) return@mapNotNull null
+        val c = cols(r)
+        YtPlaylistRef(id.removePrefix("MPSP"), c.getOrNull(0)?.let(YtBrowse::text) ?: return@mapNotNull null, c.getOrNull(1)?.let(YtBrowse::text).orEmpty(), YtBrowse.thumb(r))
+    }.distinctBy { it.id }
 
     /** A Moods & Genres category's shelves, in YouTube Music's order. */
     suspend fun category(c: YtCategory): List<YtShelf> = shelves(YtBrowse.browse(c.browseId, c.params))

@@ -38,4 +38,10 @@ class YtSearchTest {
         assertTrue(featured.playlists.size > 40)
         assertTrue(sh.any { it.title == "Albums" && it.albums.isNotEmpty() })
     }
+
+    @Test fun podcasts() {
+        val p = YtSearch.podcastRows(json("podcasts"))
+        assertTrue(p.size >= 10)
+        assertTrue(p.all { it.id.startsWith("PL") })
+    }
 }
