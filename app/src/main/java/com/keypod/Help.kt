@@ -32,13 +32,14 @@ object Help {
             "Press L (or 1 on a keypad) anywhere to like the song that's playing; a heart pops up. Press it again to unlike. Liked songs are in Music \u2192 Playlists \u2192 Liked Songs.\n\n" +
                 "Press K (or 3) to download the song that's playing. Downloads keep playing with no signal and show in Music \u2192 Downloads."),
         Topic("Search", "search",
-            "Type what you're looking for. All shows the best match first, then a few songs, artists, albums, music videos and playlists, each with See All. " +
-                "Left and right switch to one kind: Songs, Artists, Albums, Playlists, Videos, Podcasts, Radio, Audiobooks, Movies & TV or On Phone.\n\n" +
-                "Before you type, your recent searches are listed. Songs also lists independent artists, and Albums live recordings. " +
-                "If a song isn't found, Songs \u2192 Every YouTube Upload finds live sets and rare uploads. Mix by Genre & Years can hide live versions, remixes and covers."),
+            "Type an artist, song or album. Results come in one list: Artists, Songs, Albums and what's On Your Phone, then rows to search Podcasts, Radio, Audiobooks, Movies & TV and live recordings for the same words.\n\n" +
+                "Only real artists' songs and albums are listed: no videos, uploads or compilations. Before you type, your recent searches are listed."),
         Topic("Browse", "discover",
-            "Under Search: Charts (top songs, by genre, albums, playlists), Genres & Moods, Decades, New Releases, Live & Rare Recordings and Independent Artists. Nothing is picked for you.\n\n" +
-                "Mix by Genre & Years combines genre, years (e.g. 70s to 90s), artist and Most Popular into one list."),
+            "Under Search: Genres, Moods, Decades, Live & Rare Recordings and Independent Artists. Nothing is picked for you.\n\n" +
+                "A genre (or mood or decade) has Play, Shuffle, then its Songs, Artists and Albums. Each list starts with the best known and gets more niche the further you scroll; more loads as you go. " +
+                "Genres starts with Genre Roulette, a genre picked at random, and More Genres lists hundreds of styles A to Z.\n\n" +
+                "An artist has Play, Popular Songs, Albums (their own releases, no compilations), Similar Artists and their genre. " +
+                "Mix by Genre & Years combines a genre, years (e.g. 70s to 90s) or an artist into one list of songs or albums."),
         Topic("Radio", "radio",
             "Thousands of live stations from around the world. Random Station tunes into any station at all. " +
                 "Browse Favorites, Recently Played, Popular, Genres and Countries. Hold select on a station to like it. Songs heard on the radio are kept in Heard on Radio."),

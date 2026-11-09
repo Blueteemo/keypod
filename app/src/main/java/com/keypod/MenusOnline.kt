@@ -27,13 +27,12 @@ import kotlinx.coroutines.launch
 
 internal fun Menus.ytRows(songs: List<YtSong>): List<Item> = trackRows(songs.map { it.toTrack() }, artist = true)
 
-/** Browsing, under the search rows: lists anyone can pick from, nothing chosen for you. */
+/** Browsing, under the search rows: real artists by genre, mood and decade, nothing chosen for you. */
 internal fun Menus.discoverRows(): List<Item> = listOf(
     head("Browse"),
-    Item("Charts", sub = "Top songs, albums and playlists now") { pod.push(charts()) },
-    Item("Genres & Moods") { pod.push(genresAndMoods()) },
-    Item("Decades", sub = "The hits of each decade") { pod.push(menu("Decades") { decadeHits() }) },
-    Item("New Releases") { pod.push(menu("New Releases", "Nothing new") { YtSearch.albumRows(YtBrowse.browse("FEmusic_new_releases_albums")).map { albumItem(it, it.subtitle) } }) },
+    Item("Genres", sub = "Famous first, more niche as you scroll") { pod.push(tagGenres()) },
+    Item("Moods") { pod.push(moods()) },
+    Item("Decades") { pod.push(decades()) },
     Item("Live & Rare Recordings", sub = "Concerts, netlabels, 78s (Internet Archive)") { pod.push(liveAndRare()) },
     Item("Independent Artists", sub = "Their own uploads (Audius)") { pod.push(independent()) },
 )
@@ -134,7 +133,6 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
             filters = filters.copy(decadeTo = later.getOrNull(i + 1)); refresh()
         } else null,
         row("Artist: " + (f.artist ?: "Any")) { pod.push(artistPrompt()) },
-        row("Most Popular: " + if (f.popular) "On" else "Off", arrow = false) { filters = filters.copy(popular = !f.popular); refresh() },
         row("Show: " + f.kind.label, arrow = false) { filters = filters.copy(kind = Kind.entries[(f.kind.ordinal + 1) % Kind.entries.size]); refresh() },
         // ctify's YouTube filters, for typed searches too
         row("Hide Live Versions: " + if (SearchPrefs.hideLive) "On" else "Off", arrow = false) { SearchPrefs.hideLive = !SearchPrefs.hideLive; refresh() },
@@ -143,7 +141,7 @@ internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
     ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
     listOf(
         Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" } ?: "Songs, artists, albums, videos and more", preview = Preview.SEARCH) { pod.push(search()) },
-        Item("Mix by Genre & Years", arrow = false, sub = if (f.empty) "e.g. 90s rock, most popular" else f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
+        Item("Mix by Genre & Years", arrow = false, sub = if (f.empty) "e.g. 90s rock, 70s to 90s soul" else f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
     ) + group + (if (filtersOpen || !f.empty) listOf(Item("Show the Mix", sub = f.label) { pod.push(results(filters)) }) else emptyList()) + discoverRows()
 }
 
@@ -172,43 +170,35 @@ internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
         mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back() } }
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
+/** The mix: real songs or albums for the genre and years (Last.fm tags like "90s rock"), each decade in turns. */
 internal fun Menus.results(f: Filters): ListScreen {
     val title = f.label.replaceFirstChar { it.uppercase() }
-    // one decade (or none): albums, playlists and videos are full paged lists with More…
-    if (f.decades.size <= 1) when (f.kind) {
-        Kind.ALBUMS -> return albumsFor(title, mixQuery(f))
-        Kind.PLAYLISTS -> return playlistsFor(title, mixQuery(f))
-        Kind.VIDEOS -> return songsFor(title, mixQuery(f), videos = true)
-        Kind.SONGS -> {}
-    }
+    val range = f.decades.size > 1
     return menu(title, "Nothing found") {
         when (f.kind) {
-            // songs come from the best playlists for each decade (a range gets fewer per decade)
-            // songs come from YouTube Music's and Deezer's best playlists for each decade, taken in turns
-            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> catalogMix(f, d) }.let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
-            // a range: each decade's first page, in turns
-            Kind.ALBUMS -> perDecade(f, { it.id }) { d -> YtSearch.albums(mixQuery(f, d)).items }.map { r -> albumItem(r, r.subtitle) }
-            Kind.PLAYLISTS -> perDecade(f, { it.id }) { d -> YtSearch.playlists(mixQuery(f, d)).items }.map { p -> playlistItem(p) }
-            Kind.VIDEOS -> videoRows(perDecade(f, { it.videoId }) { d -> YtSearch.videos(mixQuery(f, d)).items })
+            Kind.SONGS -> perDecade(f, { it.videoId }) { d -> Catalog.playable(mixSongs(f, d).take(if (range) 15 else 40).map(::Song)) }
+                .let { listHead(it.map { t -> t.toTrack() }) + ytRows(it) }
+            Kind.ALBUMS -> perDecade(f, { (it.artist + "|" + it.name).lowercase() }) { d -> mixAlbums(f, d) }.map { fmAlbumItem(it) }
         }
     }
 }
 
+/** the tags to ask for: "90s rock", else the decade or the genre alone; an artist means their own songs */
+private fun mixTags(f: Filters, d: String?): List<String> {
+    val dec = d?.let(::shortDecade)?.lowercase(); val g = f.genre?.lowercase()
+    return listOfNotNull(if (dec != null && g != null) "$dec $g" else null, dec, g).ifEmpty { listOf("pop") }
+}
 
-// ---------- music videos ----------
+private suspend fun mixSongs(f: Filters, d: String?): List<com.ctify.player.lastfm.LastFm.Song> {
+    f.artist?.let { return com.ctify.player.lastfm.LastFm.artistTracks(it) }
+    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagTracks(t) }.getOrNull()?.takeIf { it.size >= 10 }?.let { return it }
+    return emptyList()
+}
 
-/** one decade's songs from both sources: YouTube Music playlists and the catalogue's (Deezer's) playlists or artist hits */
-private suspend fun catalogMix(f: Filters, d: String?): List<YtSong> = coroutineScope {
-    val range = f.decades.size > 1
-    val yt = async { runCatching { hits(YtSearch.playlists(mixQuery(f, d)).items, take = if (range) 4 else 6) }.getOrDefault(emptyList()) }
-    val dz = async {
-        runCatching {
-            val songs = if (f.artist != null && d == null) Catalog.findArtist(f.artist)?.let { Catalog.artistTop(it) }.orEmpty()
-                else Catalog.playlists(mixQuery(f, d)).take(2).flatMap { Catalog.playlist(it.id).items }
-            Catalog.playable(songs.let { if (f.popular) it.sortedByDescending { h -> h.rank } else it }.take(if (range) 15 else 30))
-        }.getOrDefault(emptyList())
-    }
-    interleave(listOf(yt.await(), dz.await()))
+private suspend fun mixAlbums(f: Filters, d: String?): List<com.ctify.player.lastfm.LastFm.Album> {
+    f.artist?.let { return com.ctify.player.lastfm.LastFm.artistAlbums(it) }
+    for (t in mixTags(f, d)) runCatching { com.ctify.player.lastfm.LastFm.tagAlbums(t) }.getOrNull()?.takeIf { it.size >= 5 }?.let { return it }
+    return emptyList()
 }
 
 internal fun Menus.videoRows(list: List<YtSong>): List<Item> = list.map { v ->

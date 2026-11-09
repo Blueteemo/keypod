@@ -1,0 +1,125 @@
+package com.keypod
+
+import com.ctify.player.lastfm.LastFm
+import com.ctify.player.youtube.YtPage
+import com.ctify.player.youtube.YtSong
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+
+/**
+ * Genres, moods and decades the way ctify does them: Last.fm's tags, so every list is real artists
+ * and their songs and albums, ranked by listeners. The well known come first; scrolling further
+ * loads the next page, which gets more niche. Songs play from their YouTube Music match.
+ */
+
+/** the big families first (ctify's genre map), each a Last.fm tag */
+val MAIN_GENRES = listOf(
+    "Pop" to "pop", "Rock" to "rock", "Hip-Hop" to "hip-hop", "R&B" to "rnb", "Soul" to "soul", "Electronic" to "electronic",
+    "Dance" to "dance", "House" to "house", "Techno" to "techno", "Drum and Bass" to "drum and bass", "Indie" to "indie",
+    "Alternative" to "alternative", "Metal" to "metal", "Punk" to "punk", "Jazz" to "jazz", "Blues" to "blues",
+    "Classical" to "classical", "Folk" to "folk", "Country" to "country", "Reggae" to "reggae", "Latin" to "latin",
+    "Funk" to "funk", "Disco" to "disco", "Ambient" to "ambient", "Lo-Fi" to "lo-fi", "K-Pop" to "k-pop",
+    "J-Pop" to "j-pop", "Soundtrack" to "soundtrack", "Singer-Songwriter" to "singer-songwriter", "Experimental" to "experimental",
+)
+val MOODS = listOf(
+    "Chill" to "chill", "Happy" to "happy", "Sad" to "sad", "Romantic" to "romantic", "Energetic" to "energetic",
+    "Party" to "party", "Workout" to "workout", "Relaxing" to "relaxing", "Melancholic" to "melancholic", "Dreamy" to "dreamy",
+    "Dark" to "dark", "Uplifting" to "uplifting", "Sleep" to "sleep", "Focus" to "instrumental", "Summer" to "summer", "Rainy Day" to "rainy day",
+)
+val TAG_DECADES = listOf("2020s", "2010s", "2000s", "90s", "80s", "70s", "60s", "50s")
+
+internal fun Song(s: LastFm.Song) = Catalog.Hit(s.title, s.artist, "", null, 0L, 0L)
+
+/** Last.fm songs, matched to YouTube Music 25 at a time as you scroll */
+internal fun Menus.songPages(title: String, load: suspend (Int) -> List<LastFm.Song>) =
+    paged<YtSong>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(Catalog.playable(l.map(::Song)), (page + 1).takeIf { l.size >= 25 }?.toString()) }) {
+        listHead(it.map { s -> s.toTrack() }) + ytRows(it)
+    }
+
+private suspend fun songsOf(load: suspend () -> List<LastFm.Song>) = Catalog.playable(load().take(50).map(::Song)).map { it.toTrack() }
+
+/** One genre (or mood, or decade): its songs, artists and albums, each going from famous to niche. */
+internal fun Menus.tagPage(name: String, tag: String): ListScreen = menu(name) {
+    listOf(
+        Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
+        Item("Shuffle", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag, page = (1..3).random()) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it.shuffled(), 0) } } },
+        Item("Songs", sub = "Best known first", onLong = { pod.push(actions("$name Songs", { songsOf { LastFm.tagTracks(tag) } })) }) { pod.push(songPages("$name Songs") { p -> LastFm.tagTracks(tag, p, 25) }) },
+        Item("Artists", sub = "Best known first") { pod.push(artistPages("$name Artists") { p -> LastFm.tagArtists(tag, p, 30) }) },
+        Item("Albums", sub = "Best known first") { pod.push(albumPages("$name Albums") { p -> LastFm.tagAlbums(tag, p, 30) }) },
+    )
+}
+
+internal fun Menus.artistPages(title: String, load: suspend (Int) -> List<LastFm.Artist>) =
+    paged<LastFm.Artist>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { a -> fmArtistItem(a.name, a.image) } }
+
+internal fun Menus.albumPages(title: String, load: suspend (Int) -> List<LastFm.Album>) =
+    paged<LastFm.Album>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { al -> fmAlbumItem(al) } }
+
+internal fun Menus.fmArtistItem(name: String, image: String?, sub: String = "Artist") = Item(name, sub = sub, cover = image,
+    onLong = { pod.push(actions(name, { songsOf { LastFm.artistTracks(name) } })) }) { pod.push(fmArtist(name)) }
+
+/** An album from Last.fm, opened as its real track list (Deezer's copy of the album). */
+internal fun Menus.fmAlbumItem(al: LastFm.Album) = Item(al.name, sub = al.artist, cover = al.image,
+    onLong = { pod.push(actions(al.name, { albumHits(al).let { Catalog.playable(it).map { s -> s.toTrack() } } })) }) {
+    pod.push(hitList(al.name) { albumHits(al) })
+}
+
+private suspend fun albumHits(al: LastFm.Album): List<Catalog.Hit> {
+    val ref = Catalog.albums("${al.artist} ${al.name}").firstOrNull { it.sub.equals(al.artist, true) } ?: Catalog.albums("${al.artist} ${al.name}").firstOrNull()
+    return ref?.let { Catalog.album(it.id) }.orEmpty()
+}
+
+/** An artist: popular songs, their albums (studio first, no compilations), similar artists, their genre. */
+internal fun Menus.fmArtist(name: String): ListScreen = menu(name) {
+    val tag = runCatching { LastFm.artistTopTag(name) }.getOrNull()
+    listOfNotNull(
+        Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.artistTracks(name) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
+        Item("Popular Songs") { pod.push(hitList("$name Popular Songs") { LastFm.artistTracks(name).map(::Song) }) },
+        Item("Albums") { pod.push(menu("$name Albums", "None found") { artistAlbums(name) }) },
+        Item("Similar Artists") { pod.push(menu("Like $name", "None found") { LastFm.similar(name).map { fmArtistItem(it.name, it.image) } }) },
+        tag?.let { t -> Item("More ${t.replaceFirstChar { it.uppercase() }}", sub = "Their genre") { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
+    )
+}
+
+/** the artist's own releases from Deezer: albums, then EPs and singles; compilations left out */
+private suspend fun Menus.artistAlbums(name: String): List<Item> {
+    val id = Catalog.findArtist(name) ?: return LastFm.artistAlbums(name).map { fmAlbumItem(it) }
+    return Catalog.artistAlbums(id).map { catalogAlbumItem(it) }
+}
+
+/** Genres: the main families, then every style Last.fm knows, A to Z. */
+internal fun Menus.tagGenres(): ListScreen = menu("Genres") {
+    listOf(Item("Genre Roulette", sub = "Any genre, picked at random", arrow = false) {
+        val (n, t) = (MAIN_GENRES + GENRES.map { it to it.lowercase() }).random()
+        pod.toast(n); pod.push(tagPage(n, t))
+    }) + MAIN_GENRES.map { (n, t) -> Item(n) { pod.push(tagPage(n, t)) } } +
+        Item("More Genres", sub = "${GENRES.size} styles, A to Z") { pod.push(menu("More Genres") { GENRES.sorted().map { g -> Item(g) { pod.push(tagPage(g, g.lowercase())) } } }) }
+}
+
+internal fun Menus.moods(): ListScreen = menu("Moods") { MOODS.map { (n, t) -> Item(n) { pod.push(tagPage(n, t)) } } }
+internal fun Menus.decades(): ListScreen = menu("Decades") { TAG_DECADES.map { d -> Item(d) { pod.push(tagPage(d, d)) } } }
+
+// ---------- search ----------
+
+/** Search, one list: artists, songs and albums of real artists (no videos, uploads or compilations), then your phone. */
+internal suspend fun Menus.musicSearch(q: String): List<Item> = coroutineScope {
+    val artists = async { runCatching { Catalog.artists(q).filter { !it.title.equals("Various Artists", true) } }.getOrDefault(emptyList()) }
+    val songs = async { runCatching { Catalog.playable(LastFm.searchTracks(q).take(12).map(::Song)) }.getOrDefault(emptyList()) }
+    val albums = async { runCatching { Catalog.albums(q) }.getOrDefault(emptyList()) }
+    val mine = lib().filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }.distinctBy { (it.artist + "|" + it.title).lowercase() }
+    val ar = artists.await(); val s = songs.await(); val al = albums.await()
+    fun section(title: String, rows: List<Item>) = if (rows.isEmpty()) emptyList() else listOf(head(title)) + rows
+    val quoted = "\u201C$q\u201D"
+    section("Artists", ar.take(4).map { a -> fmArtistItem(a.title, a.cover) }) +
+        section("Songs", ytRows(s) + listOfNotNull(if (s.size >= 10) Item("More Songs\u2026") { pod.push(songPages("Songs: $q") { p -> if (p == 1) LastFm.searchTracks(q) else emptyList() }) } else null)) +
+        section("Albums", al.take(6).map { catalogAlbumItem(it) }) +
+        section("On Your Phone", trackRows(mine.take(5), artist = true) + listOfNotNull(if (mine.size > 5) Item("All ${mine.size} on Your Phone") { pod.push(songs("On Your Phone", mine)) } else null)) +
+        listOf(head("Also Search"),
+            Item("Podcasts for $quoted") { pod.push(menu("Podcasts", "No shows found") { showRows(Podcasts.search(q)) }) },
+            Item("Radio Stations for $quoted") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
+            Item("Audiobooks for $quoted") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
+            Item("Movies & TV for $quoted") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
+            Item("Live & Rare Recordings for $quoted") { pod.push(menu("Recordings", "Nothing found") { archiveRows(Direct.archiveAlbums(q)) }) },
+        )
+}

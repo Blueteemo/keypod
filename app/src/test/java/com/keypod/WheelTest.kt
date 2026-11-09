@@ -84,7 +84,6 @@ class WheelTest {
         assertEquals("best 90s rock hits", mixQuery(Filters(genre = "Rock", decade = "1990s")))
         assertEquals("best 2000s hits", mixQuery(Filters(decade = "2000s")))
         assertEquals("daft punk", mixQuery(Filters(artist = "daft punk", popular = false)))
-        assertEquals("daft punk music video", mixQuery(Filters(artist = "daft punk", kind = Kind.VIDEOS)))
         assertEquals("top hits", mixQuery(Filters()))
         assertEquals("90s Rock, most popular songs", Filters(genre = "Rock", decade = "1990s").label)
     }

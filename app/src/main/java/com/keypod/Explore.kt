@@ -18,7 +18,7 @@ val GENRES = listOf(
 val DECADES = listOf("1950s", "1960s", "1970s", "1980s", "1990s", "2000s", "2010s", "2020s")
 
 /** What the filter search returns. */
-enum class Kind(val label: String) { SONGS("Songs"), ALBUMS("Albums"), PLAYLISTS("Playlists"), VIDEOS("Music Videos") }
+enum class Kind(val label: String) { SONGS("Songs"), ALBUMS("Albums") }
 
 /** The combined filters of Search, e.g. 1990s + Rock + Most Popular. */
 data class Filters(
@@ -60,8 +60,6 @@ fun mixQuery(f: Filters, decade: String? = f.decade): String {
     when (f.kind) {
         Kind.SONGS -> if (f.popular || core.isBlank()) words += "hits"
         Kind.ALBUMS -> if (core.isBlank()) words += "albums"
-        Kind.PLAYLISTS -> words += if (f.popular) "hits" else "mix"
-        Kind.VIDEOS -> words += "music video"
     }
     return words.joinToString(" ").replace(Regex("\\s+"), " ").trim()
 }

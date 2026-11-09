@@ -62,7 +62,9 @@ object Catalog {
         val o = get("search?q=${enc(q)}&limit=25&index=$i")
         return YtPage(hits(o.items()), (i + 25).takeIf { o.has("next") }?.toString())
     }
-    suspend fun albums(q: String) = refs(get("search/album?q=${enc(q)}&limit=25").items()) { it.optJSONObject("artist")?.optString("name").orEmpty() }
+    /** albums by real artists: compilations and "Various Artists" left out */
+    suspend fun albums(q: String) = refs(get("search/album?q=${enc(q)}&limit=25").items()
+        .filter { it.optString("record_type") != "compile" && it.optJSONObject("artist")?.optString("name")?.equals("Various Artists", true) != true }) { it.optJSONObject("artist")?.optString("name").orEmpty() }
     suspend fun artists(q: String) = refs(get("search/artist?q=${enc(q)}&limit=10").items()) { "${it.optLong("nb_fan")} fans" }
     suspend fun playlists(q: String) = refs(get("search/playlist?q=${enc(q)}&limit=25").items()) { "${it.optInt("nb_tracks")} songs" }
 
@@ -83,6 +85,13 @@ object Catalog {
     suspend fun chart(genre: Int = 0) = hits(get("chart/$genre/tracks?limit=100").items())
     suspend fun chartAlbums(genre: Int = 0) = refs(get("chart/$genre/albums?limit=50").items()) { it.optJSONObject("artist")?.optString("name").orEmpty() }
     suspend fun chartPlaylists() = refs(get("chart/0/playlists?limit=50").items()) { it.optJSONObject("user")?.optString("name").orEmpty() }
+    /** the artist's own releases, albums first then EPs and singles, newest first; compilations left out */
+    suspend fun artistAlbums(artist: Long): List<Ref> {
+        val all = get("artist/$artist/albums?limit=100").items().filter { it.optString("record_type") != "compile" }
+        val order = listOf("album", "ep", "single")
+        return all.sortedWith(compareBy<JSONObject> { order.indexOf(it.optString("record_type")).let { i -> if (i < 0) 9 else i } }.thenByDescending { it.optString("release_date") })
+            .let { l -> refs(l) { o -> listOf(o.optString("release_date").take(4), o.optString("record_type").replaceFirstChar { it.uppercase() }.replace("Ep", "EP")).filter { it.isNotBlank() }.joinToString(" \u00b7 ") } }
+    }
     suspend fun findArtist(name: String) = get("search/artist?q=${enc(name)}&limit=1").items().firstOrNull()?.getLong("id")
 
     private val lookups = Semaphore(8)

@@ -22,6 +22,7 @@ object LastFm {
 
     data class Artist(val name: String, val image: String?)
     data class Song(val title: String, val artist: String)
+    data class Album(val name: String, val artist: String, val image: String?)
 
     val enabled: Boolean get() = BuildConfig.LASTFM_API_KEY.isNotBlank()
 
@@ -36,9 +37,20 @@ object LastFm {
     suspend fun topTags(): List<String> =
         list(call("chart.getTopTags", "limit" to "60"), "tags", "tag").map { it.getString("name").lowercase() }.filter { it !in NOT_GENRES }
 
-    suspend fun tagArtists(tag: String): List<Artist> = artists(list(call("tag.getTopArtists", "tag" to tag, "limit" to "30"), "topartists", "artist"))
+    /** a tag's artists by listeners, [page] 1 the best known; later pages get more niche */
+    suspend fun tagArtists(tag: String, page: Int = 1, limit: Int = 30): List<Artist> = artists(list(call("tag.getTopArtists", "tag" to tag, "limit" to "$limit", "page" to "$page"), "topartists", "artist"))
 
-    suspend fun tagTracks(tag: String): List<Song> = songs(list(call("tag.getTopTracks", "tag" to tag, "limit" to "50"), "tracks", "track"))
+    suspend fun tagTracks(tag: String, page: Int = 1, limit: Int = 50): List<Song> = songs(list(call("tag.getTopTracks", "tag" to tag, "limit" to "$limit", "page" to "$page"), "tracks", "track"))
+
+    suspend fun tagAlbums(tag: String, page: Int = 1, limit: Int = 30): List<Album> = albums(list(call("tag.getTopAlbums", "tag" to tag, "limit" to "$limit", "page" to "$page"), "albums", "album"))
+
+    suspend fun artistAlbums(artist: String): List<Album> = albums(list(call("artist.getTopAlbums", "artist" to artist, "limit" to "40", "autocorrect" to "1"), "topalbums", "album"))
+
+    /** songs whose name matches, the most listened first */
+    suspend fun searchTracks(q: String): List<Song> =
+        list(call("track.search", "track" to q, "limit" to "50").optJSONObject("results") ?: JSONObject(), "trackmatches", "track")
+            .sortedByDescending { it.optString("listeners").toLongOrNull() ?: 0L }
+            .mapNotNull { t -> t.optString("artist").takeIf { it.isNotBlank() }?.let { Song(t.getString("name"), it) } }
 
     /** Album covers for a genre card; album art is the one image Last.fm still serves reliably. */
     suspend fun tagCovers(tag: String): List<String> =
@@ -65,6 +77,11 @@ object LastFm {
         list(call("geo.getTopTracks", "country" to country, "limit" to "100"), "tracks", "track").mapNotNull { t -> songs(listOf(t)).firstOrNull()?.let { it to t.optLong("listeners") } }
 
     private fun artists(a: List<JSONObject>) = a.map { Artist(it.getString("name"), image(it)) }
+
+    private fun albums(a: List<JSONObject>) = a.mapNotNull { o ->
+        val artist = o.optJSONObject("artist")?.optString("name") ?: o.optString("artist")
+        Album(o.optString("name").takeIf { it.isNotBlank() && it != "(null)" } ?: return@mapNotNull null, artist.orEmpty(), image(o))
+    }
 
     private fun songs(a: List<JSONObject>) = a.mapNotNull { t ->
         val artist = t.optJSONObject("artist")?.optString("name").orEmpty()

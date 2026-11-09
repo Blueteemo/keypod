@@ -33,6 +33,7 @@ class CtifyApp : Application() {
         MusicWatcher.init(this, database.library(), repository)
         com.keypod.Podcasts.init(this)
         com.keypod.SearchPrefs.init(this)
+        com.ctify.player.lastfm.LastFm.init(this)
         com.keypod.Direct.init(this)
         com.keypod.Movies.init(this)
         com.keypod.Books.init(this)
