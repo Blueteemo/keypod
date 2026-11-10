@@ -143,24 +143,63 @@ internal fun Menus.streamsMenu(t: Movies.Title, videoId: String, name: String): 
 }
 
 internal fun Menus.addonsMenu(): ListScreen = menu("Add-ons") {
-    Movies.addons.map { url ->
+    val clip = clipboardAddress()
+    listOfNotNull(
+        Item("Browse Add-ons", icon = "Puzzle", sub = "Stremio's official and community lists") { pod.push(addonDirectory()) },
+        clip?.let { Item("Paste Address", icon = "Link", sub = it) { installAddon(it) } },
+        Item("Type an Address\u2026", icon = "Link", sub = "Its manifest.json link") {
+            pod.push(SearchScreen("Add-on Address") { q -> listOf(Item("Install " + Movies.normalize(q), arrow = false) { installAddon(q) }) })
+        },
+        head("Installed"),
+    ) + Movies.addons.map { url ->
         val m = runCatching { Movies.manifest(url) }.getOrNull()
         Item(m?.optString("name") ?: url, sub = m?.optString("description")?.take(80) ?: "Not reachable", arrow = false,
             onLong = { Movies.addons = Movies.addons - url; refresh(); pod.flash("Removed") }) { pod.flash("Hold select to remove") }
-    } + listOf(
-        Item("Add Add-on\u2026", sub = "Type its address (manifest.json)") {
-            pod.push(SearchScreen("Add-on Address") { q ->
-                val url = Movies.normalize(q)
-                listOf(Item("Install $url", arrow = false) {
-                    pod.scope.launch {
-                        val m = runCatching { Movies.manifest(url) }
-                        if (m.isFailure) return@launch pod.flash("Not an add-on")
-                        Movies.addons = Movies.addons + url
-                        pod.flash("Installed " + m.getOrNull()?.optString("name").orEmpty()); pod.back(); refresh()
-                    }
-                })
-            })
-        },
-        Item("Reset to Defaults", arrow = false) { Movies.addons = listOf(Movies.CINEMETA, Movies.OPENSUBTITLES); refresh() },
-    )
+    } + Item("Reset to Defaults", arrow = false) { Movies.addons = listOf(Movies.CINEMETA, Movies.OPENSUBTITLES); refresh() }
+}
+
+/** checks the address really is an add-on, then adds it */
+internal fun Menus.installAddon(address: String, listed: Boolean = false) {
+    val url = Movies.normalize(address)
+    if (url in Movies.addons) return pod.toast("Already installed")
+    pod.toast("Installing\u2026")
+    pod.scope.launch {
+        val m = runCatching { Movies.manifest(url) }
+        // the directories still list add-ons that have shut down
+        if (m.isFailure) return@launch pod.flash(if (listed) "This add-on isn't answering \u2013 it may have shut down" else "Not an add-on")
+        Movies.addons = Movies.addons + url
+        pod.flash("Installed " + m.getOrNull()?.optString("name").orEmpty())
+        pod.refreshAll()
+    }
+}
+
+/** a copied add-on link (https…manifest.json or stremio://), if the clipboard holds one */
+private fun Menus.clipboardAddress(): String? = runCatching {
+    val cm = a.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+    cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(a)?.toString()?.trim()
+}.getOrNull()?.takeIf { (it.startsWith("http") || it.startsWith("stremio://")) && "manifest.json" in it && ' ' !in it }
+
+private val ADDON_KINDS = listOf("All", "Streams", "Catalogues", "Subtitles")
+
+/** Stremio's official and community add-on lists: Show rolls the kind, select installs, Search… finds by name. */
+internal fun Menus.addonDirectory(): ListScreen = menu("Browse Add-ons", "Couldn't load the add-on lists") {
+    val all = Movies.directory()
+    val kind = ADDON_KINDS[addonKind]
+    val shown = if (kind == "All") all else all.filter { kind in it.gives }
+    listOf(
+        Item("Search Add-ons\u2026", icon = "Search") { pod.push(kindSearch("Search Add-ons") { q -> addonRows(all.filter { it.name.contains(q, true) || it.description.contains(q, true) }) }) },
+        Item("Show", arrow = false, value = kind, choices = ADDON_KINDS, choice = addonKind, onChoose = { addonKind = it; refresh() }) {},
+    ) + listOf(head("Official")) + addonRows(shown.filter { it.official }) + listOf(head("Community")) + addonRows(shown.filter { !it.official })
+}
+
+private fun Menus.addonRows(list: List<Movies.Listing>): List<Item> {
+    val installed = Movies.addons.map { it.lowercase() }.toSet()
+    return list.map { l ->
+        val sub = (l.gives.filter { it != "Info" } + l.types.take(2).map { it.replaceFirstChar(Char::uppercase) }).joinToString(" \u00b7 ").ifBlank { l.description.take(60) }
+        Item(l.name, sub = sub, cover = l.logo, arrow = false, marks = if (l.url.lowercase() in installed) "\u2713" else null,
+            enabled = !l.needsSetup, why = if (l.needsSetup) "Set it up first at " + l.configureUrl + ", then paste the address it gives you" else null,
+            onLong = { pod.push(menu(l.name) { (listOf(l.description.ifBlank { "No description" }) + l.url).flatMap { wrap(it, 34) }.map { Item(it, arrow = false, enabled = false) {} } }) }) {
+            installAddon(l.url, listed = true)
+        }
+    }
 }

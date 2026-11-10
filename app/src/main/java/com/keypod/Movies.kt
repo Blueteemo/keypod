@@ -102,6 +102,48 @@ object Movies {
 
     private fun base(manifest: String) = manifest.removeSuffix("/manifest.json").removeSuffix("/")
 
+    // ---------- add-on directory ----------
+
+    /** An add-on listed in Stremio's official collection or the community directory (stremio-addons.net). */
+    class Listing(val url: String, val name: String, val description: String, val logo: String?, val gives: List<String>,
+                  val types: List<String>, val needsSetup: Boolean, val official: Boolean) {
+        /** where an add-on that must be set up first is configured */
+        val configureUrl get() = url.removeSuffix("manifest.json").removeSuffix("/") + "/configure"
+    }
+
+    const val OFFICIAL_LIST = "https://api.strem.io/addonscollection.json"
+    const val COMMUNITY_LIST = "https://stremio-addons.net/api/addon_catalog/all/stremio-addons.net.json"
+
+    /** both directories, official first, each add-on once; kept on the phone for a day (the community list is ~1.5 MB) */
+    suspend fun directory(): List<Listing> = withContext(Dispatchers.IO) {
+        fun cached(name: String, url: String): String? {
+            val f = java.io.File(ctx.cacheDir, name)
+            if (f.exists() && System.currentTimeMillis() - f.lastModified() < 24 * 3600_000L) return f.readText()
+            return runCatching { get(url) }.onSuccess { f.writeText(it) }.getOrNull() ?: f.takeIf { it.exists() }?.readText()
+        }
+        val official = cached("addons_official.json", OFFICIAL_LIST)?.let { parseDirectory(it, true) }.orEmpty()
+        val community = cached("addons_community.json", COMMUNITY_LIST)?.let { parseDirectory(it, false) }.orEmpty()
+        (official + community).distinctBy { it.url.lowercase() }
+    }
+
+    /** reads either list: the official one is a bare array, the community one {"addons": [...]} */
+    fun parseDirectory(json: String, official: Boolean): List<Listing> {
+        val t = json.trimStart()
+        val arr = if (t.startsWith("[")) JSONArray(t) else JSONObject(t).optJSONArray("addons") ?: JSONArray()
+        return (0 until arr.length()).mapNotNull { i ->
+            val o = arr.optJSONObject(i) ?: return@mapNotNull null
+            val m = o.optJSONObject("manifest") ?: return@mapNotNull null
+            val url = o.optString("transportUrl").takeIf { it.startsWith("http") } ?: return@mapNotNull null
+            val res = m.optJSONArray("resources") ?: JSONArray()
+            val gives = (0 until res.length()).map { r -> res.optJSONObject(r)?.optString("name") ?: res.optString(r) }
+                .mapNotNull { when (it) { "stream" -> "Streams"; "catalog" -> "Catalogues"; "subtitles" -> "Subtitles"; "meta" -> "Info"; else -> null } }
+                .let { g -> if (m.optJSONArray("catalogs")?.length() ?: 0 > 0 && "Catalogues" !in g) g + "Catalogues" else g }.distinct()
+            val types = m.optJSONArray("types")?.let { ty -> (0 until ty.length()).map { ty.optString(it) } }.orEmpty()
+            Listing(url, m.optString("name").ifBlank { url }, m.optString("description").replace(Regex("\\s+"), " ").trim(), m.optString("logo").takeIf { it.startsWith("http") },
+                gives, types, m.optJSONObject("behaviorHints")?.optBoolean("configurationRequired") == true, official)
+        }
+    }
+
     /** stremio:// links and pasted addresses become https manifest URLs */
     fun normalize(input: String): String {
         var u = input.trim().replace(Regex("^stremio://"), "https://")
