@@ -35,6 +35,10 @@ object SearchPrefs {
         p.edit().putString("recent_searches", JSONArray(l).toString()).apply()
     }
     fun clearRecent() = p.edit().remove("recent_searches").apply()
+    /** Settings → Genre Order: the default [Order] (ordinal) */
+    var order: Int
+        get() = p.getInt("genre_order", 0)
+        set(v) = p.edit().putInt("genre_order", v).apply()
     /** "Genre|Rock|rock" or "Artist|Nirvana|": the last genre, mood, decade or artist opened */
     var lastOpened: String?
         get() = p.getString("last_opened", null)

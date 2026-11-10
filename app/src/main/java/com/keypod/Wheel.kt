@@ -21,13 +21,15 @@ class Speed {
         return gain()
     }
     /** one item per click up to [SLOW] clicks a second, then up to [MAX_GAIN] items per click when spun fast */
-    fun gain() = (1f + (rate - SLOW) / SLOW).coerceIn(1f, MAX_GAIN)
+    fun gain() = (1f + (rate - SLOW) / SLOW).coerceIn(1f, maxGain)
     fun reset() { rate = 0f; last = -1L }
 
     companion object {
         const val PAUSE_MS = 150L
         const val SLOW = 8f
-        const val MAX_GAIN = 4f
+        /** Settings → Wheel Speed-up: 1 (off), 2 (gentle) or 4 (strong) rows a click at full speed */
+        @Volatile var maxGain = 2f
+        val GAINS = listOf(1f, 2f, 4f)
     }
 }
 

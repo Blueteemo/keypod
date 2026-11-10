@@ -214,10 +214,10 @@ internal fun Menus.artistPrompt(then: () -> Unit = {}) = SearchScreen("Artist") 
 internal fun Menus.results(f: Filters): ListScreen {
     val title = f.label.replaceFirstChar { it.uppercase() }
     return when (f.kind) {
-        Kind.SONGS -> endless<YtSong>(title, { it.videoId }, { p -> perDecade(f, { it.videoId }) { d -> Catalog.playable(mixSongs(f, d, p).map(::Song)) } }) { l ->
+        Kind.SONGS -> endless<YtSong>(title, { it.videoId }, Order.default.pages { p -> perDecade(f, { it.videoId }) { d -> Catalog.playable(mixSongs(f, d, p).map(::Song)) } }) { l ->
             listHead(l.map { t -> t.toTrack() }) + ytRows(l)
         }
-        Kind.ALBUMS -> endless<com.ctify.player.lastfm.LastFm.Album>(title, { (it.artist + "|" + it.name).lowercase() }, { p ->
+        Kind.ALBUMS -> endless<com.ctify.player.lastfm.LastFm.Album>(title, { (it.artist + "|" + it.name).lowercase() }, Order.default.pages { p ->
             perDecade(f, { (it.artist + "|" + it.name).lowercase() }) { d -> mixAlbums(f, d, p) }
         }) { l -> l.map { fmAlbumItem(it) } }
     }

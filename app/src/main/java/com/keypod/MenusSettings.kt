@@ -53,6 +53,7 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
         head("Controls"),
         Item("Controls", value = c.profile.label) { pod.push(controlsMenu()) },
         roll("Wheel Sensitivity", (1..10).map { "$it" }, c.sensitivity - 1) { c.sensitivity = it + 1 },
+        roll("Wheel Speed-up", listOf("Off", "Gentle", "Strong"), c.speedUp) { c.speedUp = it },
         sw("Clicker", c.clicker) { c.clicker = !c.clicker },
         head("Quality & Data"),
         roll("Audio Quality", q.map { it.second }, q.indexOfFirst { it.first == Videos.audioItag(a) }) { Videos.setAudioItag(a, q[it].first) },
@@ -69,6 +70,7 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
             NetworkGate.setOffline(!NetworkGate.offline.value)
             pod.flash(if (NetworkGate.offline.value) "Offline: only music on your phone" else "Online")
         },
+        roll("Genre Order", Order.entries.map { it.label }, SearchPrefs.order) { SearchPrefs.order = it },
         sw("Hide Live Versions", SearchPrefs.hideLive) { SearchPrefs.hideLive = !SearchPrefs.hideLive },
         sw("Hide Remixes", SearchPrefs.hideRemixes) { SearchPrefs.hideRemixes = !SearchPrefs.hideRemixes },
         sw("Hide Covers", SearchPrefs.hideCovers) { SearchPrefs.hideCovers = !SearchPrefs.hideCovers },

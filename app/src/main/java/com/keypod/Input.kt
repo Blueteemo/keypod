@@ -118,10 +118,27 @@ class Controls(ctx: Context) {
     /** Settings → Menu Size: 0 compact, 1 standard, 2 large */
     var menuSize: Int = prefs.getInt("menu_size", 1)
         set(v) { field = v.coerceIn(0, 2); prefs.edit().putInt("menu_size", field).apply() }
-    var sensitivity: Int = prefs.getInt("sensitivity", 5)
-        set(v) { field = v.coerceIn(1, 10); prefs.edit().putInt("sensitivity", field).apply() }
-    /** how far the wheel must turn per click, as a multiple of the default; each level is ~1.3x */
-    val speed: Float get() = Math.pow(1.3, (5 - sensitivity).toDouble()).toFloat()
+    var sensitivity: Int = prefs.getInt("wheel_level", -1).takeIf { it > 0 } ?: migrateLevel(prefs.getInt("sensitivity", 2))
+        set(v) { field = v.coerceIn(1, 10); prefs.edit().putInt("wheel_level", field).apply() }
+    /** how far the wheel must turn per click, as a multiple of a row */
+    val speed: Float get() = wheelStep(sensitivity)
+    /** Settings → Wheel Speed-up: 0 off, 1 gentle (default), 2 strong */
+    var speedUp: Int = prefs.getInt("speed_up", 1)
+        set(v) { field = v.coerceIn(0, 2); prefs.edit().putInt("speed_up", field).apply(); Speed.maxGain = Speed.GAINS[field] }
+    init { Speed.maxGain = Speed.GAINS[speedUp.coerceIn(0, 2)] }
+
+    companion object {
+        /**
+         * Turn per click for sensitivity 1..10. The old scale (1.3x a level, 5 = 1.0) felt too fast above 2, so
+         * old level 2 is the new middle and each level is a gentler 1.15x.
+         */
+        fun wheelStep(level: Int): Float = (2.197 * Math.pow(1.15, (5 - level).toDouble())).toFloat()
+        /** the new level that feels like an old one, so an update doesn't change the wheel under the user */
+        fun migrateLevel(old: Int): Int {
+            val oldStep = Math.pow(1.3, (5 - old).toDouble())
+            return (5 - Math.log(oldStep / 2.197) / Math.log(1.15)).let { Math.round(it).toInt() }.coerceIn(1, 10)
+        }
+    }
     /** cover size in pixels for streamed and local art (Settings → Artwork) */
     var artPx: Int = prefs.getInt("artPx", 600)
         set(v) { field = v; prefs.edit().putInt("artPx", v).apply(); Art.px = v }

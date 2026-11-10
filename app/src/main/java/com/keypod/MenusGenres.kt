@@ -58,16 +58,42 @@ internal fun Menus.songPages(title: String, load: suspend (Int) -> List<LastFm.S
 
 private suspend fun songsOf(load: suspend () -> List<LastFm.Song>) = Catalog.playable(load().take(50).map(::Song)).map { it.toTrack() }
 
-/** One genre (or mood, or decade): its songs, artists and albums, each going from famous to niche. */
+/** How genre, mood, decade and Mix lists are ordered: a default in Settings, an Order row on each page. */
+enum class Order(val label: String, val sub: String) {
+    BEST("Best Known", "Best known first"),
+    MIXED("Mixed", "Famous and lesser known in turns"),
+    DEEP("Deep Cuts", "Lesser known first"),
+    SHUFFLED("Shuffled", "In random order");
+
+    /** turns a famous-first page loader (pages 1, 2, 3…) into this order */
+    fun <T> pages(load: suspend (Int) -> List<T>): suspend (Int) -> List<T> = when (this) {
+        BEST -> load
+        DEEP -> { p -> load(p + 3) }
+        // each page pairs a famous page with one five pages further down; once the famous pages reach the ones
+        // already shown, their rows are dropped here so nothing repeats
+        MIXED -> { val seen = HashSet<T>(); { p -> interleave(listOf(load(p), load(p + 5))).filter { seen.add(it) } } }
+        SHUFFLED -> { val perm = (1..20).shuffled(); { p -> perm.getOrNull(p - 1)?.let { load(it).shuffled() }.orEmpty() } }
+    }
+
+    companion object {
+        val default get() = entries.getOrElse(SearchPrefs.order) { BEST }
+    }
+}
+
+/** One genre (or mood, or decade): its songs, artists and albums, in the chosen order. */
 internal fun Menus.tagPage(name: String, tag: String): ListScreen = menu(name) {
+    val o = pageOrder[tag] ?: Order.default
     // Jump Back In offers the last genre (or mood, decade) you opened
     SearchPrefs.lastOpened = (if (MOODS.any { it.first == name }) "Mood" else if (tag in TAG_DECADES) "Decade" else "Genre") + "|" + name + "|" + tag
     listOf(
         Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
         Item("Shuffle", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag, page = (1..3).random()) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it.shuffled(), 0) } } },
-        Item("Songs", sub = "Best known first", onLong = { pod.push(actions("$name Songs", { songsOf { LastFm.tagTracks(tag) } })) }) { pod.push(songPages("$name Songs") { p -> LastFm.tagTracks(tag, p, 25) }) },
-        Item("Artists", sub = "Best known first") { pod.push(artistPages("$name Artists") { p -> LastFm.tagArtists(tag, p, 30) }) },
-        Item("Albums", sub = "Best known first") { pod.push(albumPages("$name Albums") { p -> LastFm.tagAlbums(tag, p, 30) }) },
+        // rolls in place; this page keeps it for the session, Settings → Genre Order sets the default
+        Item("Order", arrow = false, value = o.label, choices = Order.entries.map { it.label }, choice = o.ordinal,
+            onChoose = { i -> pageOrder[tag] = Order.entries[i]; refresh() }) {},
+        Item("Songs", sub = o.sub, onLong = { pod.push(actions("$name Songs", { songsOf { LastFm.tagTracks(tag) } })) }) { pod.push(songPages("$name Songs", o.pages { p -> LastFm.tagTracks(tag, p, 25) })) },
+        Item("Artists", sub = o.sub) { pod.push(artistPages("$name Artists", o.pages { p -> LastFm.tagArtists(tag, p, 30) })) },
+        Item("Albums", sub = o.sub) { pod.push(albumPages("$name Albums", o.pages { p -> LastFm.tagAlbums(tag, p, 30) })) },
     )
 }
 

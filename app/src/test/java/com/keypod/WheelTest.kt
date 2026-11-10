@@ -45,9 +45,17 @@ class WheelTest {
             val t = Ticker(10f); var time = 0L
             return (1..events).sumOf { time += 16; t.feed(perEvent, time) }
         }
-        assertEquals(39, clicks(1f, 400))                   // 6 clicks a second: one item per click
-        val fast = clicks(10f, 40)                           // the same 40 clicks at 60 a second
-        assertTrue("fast spin should move more, got $fast", fast > 100)
+        val before = Speed.maxGain
+        try {
+            Speed.maxGain = Speed.GAINS[2]                       // Strong
+            assertEquals(39, clicks(1f, 400))                   // 6 clicks a second: one item per click
+            val fast = clicks(10f, 40)                           // the same 40 clicks at 60 a second
+            assertTrue("fast spin should move more, got $fast", fast > 100)
+            Speed.maxGain = Speed.GAINS[1]                       // Gentle: at most twice as far
+            assertTrue(clicks(10f, 40) in 60..80)
+            Speed.maxGain = Speed.GAINS[0]                       // Off: one item per click however fast
+            assertEquals(39, clicks(10f, 40))  // same as slow turning (the first event only sets the start)
+        } finally { Speed.maxGain = before }
     }
 
     @Test fun lostInputIsNotMadeUp() {

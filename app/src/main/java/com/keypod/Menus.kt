@@ -365,6 +365,8 @@ class Menus(internal val a: MainActivity) {
     internal var tuneCountry: String? = null
     internal var tuneCountryName: String? = null
     internal var tuneStep = -1
+    /** an Order chosen on a genre (mood, decade) page, by tag, for this session */
+    internal val pageOrder = HashMap<String, Order>()
     internal val videoScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     /** chosen subtitle language for this session ("" = off) */
     internal var subLang: String? = null
