@@ -119,6 +119,7 @@ class Menus(internal val a: MainActivity) {
     fun options() {
         if (pod.top.title == "Options") return
         val holdBack = "Hold " + keysFor(Act.BACK)
+        val under = pod.top
         pod.push(menu("Options") {
             val st = PlayerHub.playback.value
             val t = st?.track?.takeIf { st.station == null }
@@ -136,6 +137,8 @@ class Menus(internal val a: MainActivity) {
                 Item("Main Menu", arrow = false) { pod.home() },
                 lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; done("Restored") } },
                 Item("Keys", sub = "See and change every key") { pod.push(keybinds(null)) },
+                // the article about the screen under this popup
+                helpFor(under.title)?.let { h -> Item("Help for This Screen", sub = under.title) { pod.back(); pod.push(h) } },
                 Item("Options", sub = holdBack + (keysFor(Act.OPTIONS, "").takeIf { it.isNotEmpty() }?.let { " or $it" } ?: ""), arrow = false) { pod.back() },
             )
         })
@@ -174,23 +177,31 @@ class Menus(internal val a: MainActivity) {
         play(album, i)
     }
 
+    /** Music: a Cover Flow strip of your albums on top, the four lists, the rest under More (opens in place). */
     internal fun music(): ListScreen = menu("Music") {
+        val all = lib()
+        val now = android.os.SystemClock.uptimeMillis()
+        fun more(label: String, icon: String, go: () -> Unit) = Item(label, icon = icon, child = true, shownAt = musicMoreAt, onSelect = go)
         listOf(
-            Item("Cover Flow") { pod.push(coverFlow()) },
-            Item("Playlists") { pod.push(playlists()) },
-            Item("Artists") { pod.push(artists()) },
-            Item("Albums") { pod.push(albums("Albums", lib())) },
-            Item("Songs") { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) }, search = true)) },
-            Item("Genres") { pod.push(genres()) },
-            Item("Composers") { pod.push(composers()) },
-            Item("Compilations") { pod.push(compilations()) },
-            Item("Audiobooks") { pod.push(audiobooksMenu()) },
-            Item("Recently Added") { pod.push(recentlyAdded()) },
-            Item("Smart Playlists") { pod.push(smartPlaylists()) },
-            Item("Downloads") { pod.push(downloads()) },
-            Item("Music Videos") { pod.push(savedVideos()) },
+            Item("Playlists", icon = "Playlists", value = repo.playlists.value.size.toString()) { pod.push(playlists()) },
+            Item("Artists", icon = "Artists", value = all.map { it.artist }.distinct().size.toString()) { pod.push(artists()) },
+            Item("Albums", icon = "Albums", value = all.map { it.album }.distinct().size.toString()) { pod.push(albums("Albums", lib())) },
+            Item("Songs", icon = "Songs", value = all.size.toString()) { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) }, search = true)) },
+            Item(if (musicMore) "Less" else "More", icon = if (musicMore) "Less" else "More", arrow = false) {
+                musicMore = !musicMore; musicMoreAt = if (musicMore) now else 0L; refresh()
+            },
+        ) + if (!musicMore) emptyList() else listOf(
+            more("Cover Flow", "Cover Flow") { pod.push(coverFlow()) },
+            more("Genres", "Genres") { pod.push(genres()) },
+            more("Composers", "Composers") { pod.push(composers()) },
+            more("Compilations", "Compilations") { pod.push(compilations()) },
+            more("Audiobooks", "Audiobooks") { pod.push(audiobooksMenu()) },
+            more("Recently Added", "Recently Added") { pod.push(recentlyAdded()) },
+            more("Smart Playlists", "Smart Playlists") { pod.push(smartPlaylists()) },
+            more("Downloads", "Downloads") { pod.push(downloads()) },
+            more("Music Videos", "Music Videos") { pod.push(savedVideos()) },
         )
-    }
+    }.also { it.strip = coverFlow() }
 
     internal fun playlists(): ListScreen = menu("Playlists") {
         val lists = com.ctify.player.data.PlaylistRecency.order(repo.playlists.value)
@@ -203,15 +214,18 @@ class Menus(internal val a: MainActivity) {
             Item("Recently Played") { pod.launchList("Recently Played") { repo.recentlyPlayed(50).first() } },
             Item("Top 25 Most Played") { pod.launchList("Top 25 Most Played") { repo.mostPlayed(25).first() } },
         ) + lists.filter { it.name != OTG }.map { p ->
-            Item(p.name, sub = "${p.trackIds.size} songs", onLong = { pod.push(playlistActions(p.name)) }) { pod.push(songs(p.name, emptyList(), playlist = p.name)) }
+            Item(p.name, sub = "${p.trackIds.size} songs", dot = Tints.of(p.name), onLong = { pod.push(playlistActions(p.name)) }) { pod.push(songs(p.name, emptyList(), playlist = p.name)) }
         }
     }
 
     internal fun playlistActions(name: String): ListScreen = actions(name, { lib(repo.playlistTracks(name)) }) {
         listOf(
+            // the colour rolls in place: select, turn, select
+            Item("Colour: " + Tints.NAMES[Tints.index(name)], arrow = false, choices = Tints.NAMES, choice = Tints.index(name),
+                onChoose = { i -> Tints.set(name, i); refresh(); pod.refreshAll() }) {},
             Item("Rename") {
                 pod.push(namePrompt("Rename Playlist", name) { n ->
-                    if (n != name) { repo.renamePlaylist(name, n); com.ctify.player.data.PlaylistRecency.rename(name, n) }
+                    if (n != name) { repo.renamePlaylist(name, n); com.ctify.player.data.PlaylistRecency.rename(name, n); Tints.rename(name, n) }
                     pod.back(); pod.back(); refresh(); pod.flash("Renamed to $n")
                 })
             },
@@ -341,11 +355,16 @@ class Menus(internal val a: MainActivity) {
     internal var lastUndo: Pair<String, () -> Unit>? = null
     /** Kept for the whole session so a search can be refined step by step. */
     internal var filters = Filters()
-    /** the Filters group of Search: open or closed, and when, for the grow/shrink animation */
-    internal var filtersOpen = false
-    internal var filtersOpenedAt = 0L
-    internal var filtersClosedAt = 0L
-    internal var filtersToggledAt = 0L
+    /** Music's More group: open, and since when (rows grow in) */
+    internal var musicMore = false
+    internal var musicMoreAt = 0L
+    /** the Mix row's step while choosing (0 genre, 1 from, 2 to, 3 artist), -1 none */
+    internal var mixStep = -1
+    /** Radio's Tune row: genre, country (code and name) and the step while choosing */
+    internal var tuneGenre: String? = null
+    internal var tuneCountry: String? = null
+    internal var tuneCountryName: String? = null
+    internal var tuneStep = -1
     internal val videoScope = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + kotlinx.coroutines.Dispatchers.IO)
     /** chosen subtitle language for this session ("" = off) */
     internal var subLang: String? = null

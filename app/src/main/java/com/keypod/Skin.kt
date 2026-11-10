@@ -79,8 +79,14 @@ class Skin {
     /** Title bar: light steel gradient with a blue-grey rule (iPod classic 6G). */
     /** Title bar: light steel gradient with a blue-grey rule; content stays between [l] and [r] (camera cutout). */
     fun header(c: Canvas, w: Float, h: Float, title: String, playing: Boolean?, battery: Int, charging: Boolean, l: Float = 0f, r: Float = w) {
-        fill.shader = grad(0f, h, 0xFFFEFFFF, 0xFFB1B6B9); c.drawRect(0f, 0f, w, h, fill); fill.shader = null
-        line.color = 0xFF7995A3.toInt(); c.drawLine(0f, h - 0.5f, w, h - 0.5f, line)
+        // dark and OLED keep the steel shine, just turned down
+        fill.shader = when (Pal.mode) {
+            Pal.DARK -> grad(0f, h, 0xFF4A4E55, 0xFF2A2D32)
+            Pal.OLED -> grad(0f, h, 0xFF26282C, 0xFF000000)
+            else -> grad(0f, h, 0xFFFEFFFF, 0xFFB1B6B9)
+        }
+        c.drawRect(0f, 0f, w, h, fill); fill.shader = null
+        line.color = if (Pal.dark) 0xFF3B4A55.toInt() else 0xFF7995A3.toInt(); c.drawLine(0f, h - 0.5f, w, h - 0.5f, line)
         val cy = h / 2
         val bx = r - 27f
         battery(c, bx, cy - 5f, battery, charging)
@@ -89,7 +95,7 @@ class Skin {
             false -> pause(c, bx - 13f, cy, 9f)
             null -> {}
         }
-        text.color = 0xFF000000.toInt()
+        text.color = Pal.c(0xFF000000)
         c.drawText(ellipsize(title, text, bx - 18f - (l + 6f)), l + 6f, cy + 4.5f, text)
     }
 
@@ -134,7 +140,7 @@ class Skin {
     /** Progress/volume bar: grey glass track with the blue gloss fill; [diamond] = scrubbing. */
     fun gloss(c: Canvas, l: Float, y: Float, r: Float, h: Float, f: Float, diamond: Boolean) {
         val x = l + (r - l) * f.coerceIn(0f, 1f)
-        fill.color = 0xFFFFFFFF.toInt(); c.drawRect(l, y, r, y + h, fill)
+        fill.color = Pal.c(0xFFFFFFFF); c.drawRect(l, y, r, y + h, fill)
         fill.shader = LinearGradient(0f, y, 0f, y + h, intArrayOf(0x38575757, 0x12FFFFFF, 0x00FBFBFB, 0x3B242424),
             floatArrayOf(0f, 0.45f, 0.55f, 1f), Shader.TileMode.CLAMP)
         c.drawRect(l, y, r, y + h, fill)
@@ -144,7 +150,7 @@ class Skin {
             c.drawRect(l, y, x, y + h, fill)
         }
         fill.shader = null
-        line.color = 0xFF9DA3A8.toInt(); c.drawRect(l, y, r, y + h, line)
+        line.color = Pal.c(0xFF9DA3A8); c.drawRect(l, y, r, y + h, line)
         if (diamond) {
             val d = h * 0.9f
             fill.shader = RadialGradient(x, y + h / 2, d, 0xFF2DD7FF.toInt(), 0xFF18A0EA.toInt(), Shader.TileMode.CLAMP)

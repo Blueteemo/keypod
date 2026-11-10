@@ -95,7 +95,9 @@ object Podcasts {
                 last = u.positionMs
                 // the last minute counts as finished, so it starts over next time
                 val pos = if (u.durationMs > 0 && u.positionMs > u.durationMs - 60_000) 0L else u.positionMs
-                prefs.edit().putLong("pod_pos:$id", pos).apply()
+                val e = prefs.edit().putLong("pod_pos:$id", pos)
+                if (pos == 0L && u.positionMs > 0) e.putBoolean("pod_done:$id", true)
+                e.apply()
                 // a book remembers its chapter too, so Continue opens the right one
                 if (!isEpisode(id)) com.ctify.player.player.PlayerHub.playback.value?.track?.let { prefs.edit().putString("book_last:" + it.album, id).apply() }
             }
@@ -334,7 +336,9 @@ object Podcasts {
 
     fun clearSearches() = prefs.edit().remove("pod_searches").apply()
 
-    fun markUnplayed(id: String) = prefs.edit().remove("pod_pos:$id").apply()
+    fun markUnplayed(id: String) = prefs.edit().remove("pod_pos:$id").remove("pod_done:$id").apply()
+    /** started or finished at some point: no blue "new" dot */
+    fun heard(id: String) = prefs.contains("pod_pos:$id") || prefs.getBoolean("pod_done:$id", false)
 
     // ---------- downloads (Podcasts/KeyPod) ----------
 

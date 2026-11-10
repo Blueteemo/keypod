@@ -19,7 +19,7 @@ internal suspend fun Menus.musicOnly(): List<Track> {
 internal fun Menus.genres(): ListScreen = menu("Genres", "No genres \u2013 your songs have no genre tags") {
     val info = infos()
     musicOnly().groupBy { info[it.id]?.genre }.filterKeys { it != null }.toSortedMap(compareBy { sortKey(it!!) }).map { (g, t) ->
-        Item(g!!, sub = "${t.size} " + if (t.size == 1) "song" else "songs", onLong = { pod.push(actions(g, { t.shuffled() })) }) { pod.push(albums(g, t)) }
+        Item(g!!, sub = "${t.size} " + if (t.size == 1) "song" else "songs", dot = Tints.genre(g), onLong = { pod.push(actions(g, { t.shuffled() })) }) { pod.push(albums(g, t)) }
     }
 }
 

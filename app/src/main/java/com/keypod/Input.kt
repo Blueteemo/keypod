@@ -115,6 +115,9 @@ class Controls(ctx: Context) {
         set(v) { field = v; prefs.edit().putString("keys", encodeKeys(v)).apply() }
     /** Scroll Assist and swipes: screen-pixel distance per wheel tick, as a multiple of a row */
     /** wheel sensitivity 1 (needs big turns) .. 10 (tiny turns), 5 = default */
+    /** Settings → Menu Size: 0 compact, 1 standard, 2 large */
+    var menuSize: Int = prefs.getInt("menu_size", 1)
+        set(v) { field = v.coerceIn(0, 2); prefs.edit().putInt("menu_size", field).apply() }
     var sensitivity: Int = prefs.getInt("sensitivity", 5)
         set(v) { field = v.coerceIn(1, 10); prefs.edit().putInt("sensitivity", field).apply() }
     /** how far the wheel must turn per click, as a multiple of the default; each level is ~1.3x */

@@ -35,6 +35,10 @@ object SearchPrefs {
         p.edit().putString("recent_searches", JSONArray(l).toString()).apply()
     }
     fun clearRecent() = p.edit().remove("recent_searches").apply()
+    /** "Genre|Rock|rock" or "Artist|Nirvana|": the last genre, mood, decade or artist opened */
+    var lastOpened: String?
+        get() = p.getString("last_opened", null)
+        set(v) = p.edit().putString("last_opened", v).apply()
 
     private val LIVE = Regex("""\blive\b|\(live|\[live|unplugged|in concert""", RegexOption.IGNORE_CASE)
     private val REMIX = Regex("""remix|\brmx\b|\bmix\)|sped up|slowed|nightcore|8d audio""", RegexOption.IGNORE_CASE)

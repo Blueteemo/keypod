@@ -80,6 +80,12 @@ class MainActivity : Activity() {
 
     private val audioPerm get() = if (Build.VERSION.SDK_INT >= 33) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
     fun askMusic() { if (checkSelfPermission(audioPerm) != PackageManager.PERMISSION_GRANTED) requestPermissions(arrayOf(audioPerm), 1) }
+    /** Welcome's Access step: music, then notifications (Android 13+) right after, then [then]. */
+    fun askAccess(then: () -> Unit) {
+        afterAccess = then
+        requestPermissions(if (Build.VERSION.SDK_INT >= 33) arrayOf(audioPerm, Manifest.permission.POST_NOTIFICATIONS) else arrayOf(audioPerm), 1)
+    }
+    private var afterAccess: (() -> Unit)? = null
     fun askNotifications() { if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2) }
 
     // the iPod has no status or navigation bar; swipe from an edge to bring them back for a moment
@@ -104,6 +110,7 @@ class MainActivity : Activity() {
         if (code != 1) return
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadLibrary(true)
         else pod.flash("Allow music access to see your songs")
+        afterAccess?.let { afterAccess = null; it() }
     }
 
     private fun loadLibrary(device: Boolean) = pod.scope.launch {
@@ -152,6 +159,9 @@ class MainActivity : Activity() {
             if (controls.act(code) == Act.BACK) pod.back()
             return true
         }
+        // Welcome: any key begins, and Key Check takes the key itself, not what it does yet
+        if (top is Hello && !isModifier(code)) { top.act(Act.SELECT, pod); return true }
+        if (top is KeyCheck && !isModifier(code)) return top.key(code, e, pod)
         if (top is LearnKeys) {
             if (isModifier(code)) return super.onKeyDown(code, e)
             if (e.repeatCount == 1) { skipping = true; pod.learn(null) }
@@ -190,6 +200,7 @@ class MainActivity : Activity() {
 
     override fun onKeyUp(code: Int, e: KeyEvent): Boolean {
         val top = pod.top
+        if (top is KeyCheck && !isModifier(code)) return top.key(code, e, pod)
         if (top is LearnKeys) {
             if (isModifier(code)) return super.onKeyUp(code, e)
             if (skipping) skipping = false else pod.learn(code)

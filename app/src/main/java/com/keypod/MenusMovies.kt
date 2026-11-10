@@ -27,12 +27,15 @@ import kotlinx.coroutines.launch
 internal fun Menus.moviesMenu(): ListScreen = menu("Movies & TV") {
     val online = !NetworkGate.offline.value
     val cats = if (online) runCatching { Movies.catalogs() }.getOrDefault(emptyList()) else emptyList()
+    // catalogues sorted under Movies and TV (channels count as TV)
+    fun group(title: String, icon: String, of: List<Movies.Catalog>) = if (of.isEmpty()) emptyList() else listOf(head(title)) + of.map { c -> Item(c.name, icon = icon) { pod.push(catalogMenu(c)) } }
     listOfNotNull(
-        if (online) Item("Search\u2026", preview = Preview.SEARCH) { pod.push(movieSearch()) } else null,
-        if (online) Item("Free Movies & TV", sub = "Internet Archive: public domain films, old TV, cartoons") { pod.push(archiveMenu()) } else null,
-    ) + cats.map { c -> Item(c.name) { pod.push(catalogMenu(c)) } } + listOfNotNull(
-        Item("Downloaded") { pod.push(savedVideos()) },
-        if (online) Item("Add-ons", sub = "${Movies.addons.size} installed") { pod.push(addonsMenu()) } else null,
+        if (online) Item("Search\u2026", icon = "Search", preview = Preview.SEARCH) { pod.push(movieSearch()) } else null,
+        if (online) Item("Free Movies & TV", icon = "Ticket", sub = "Public domain films, old TV, cartoons") { pod.push(archiveMenu()) } else null,
+        Item("Downloaded", icon = "Downloads") { pod.push(savedVideos()) },
+    ) + group("Movies", "Film", cats.filter { it.type == "movie" }) + group("TV", "Tv", cats.filter { it.type != "movie" }) + listOfNotNull(
+        if (online) head("More") else null,
+        if (online) Item("Add-ons", icon = "Puzzle", value = "${Movies.addons.size} installed") { pod.push(addonsMenu()) } else null,
     )
 }
 

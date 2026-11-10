@@ -26,17 +26,29 @@ import kotlinx.coroutines.launch
 
 internal fun Menus.speedLabel(s: Float) = (if (s % 1f == 0f) "${s.toInt()}" else "$s".trimEnd('0')) + "\u00D7"
 
+/** Podcasts: your shows first (New Episodes with a count), then ways to find more, then Language and Speed rolled in place. */
 internal fun Menus.podcastsMenu(): ListScreen = menu("Podcasts") {
     val online = !NetworkGate.offline.value
     val lang = Podcasts.lang
+    val subs = Podcasts.subscriptions()
+    // the count is worth a short wait, not a slow feed
+    val fresh = if (online && subs.isNotEmpty()) kotlinx.coroutines.withTimeoutOrNull(3000) { runCatching { Podcasts.newEpisodes() }.getOrNull() }?.count { !Podcasts.heard(it.first.id) } ?: 0 else 0
+    val off = "Offline Mode is on (Settings)"
     listOfNotNull(
-        if (online) Item("Search\u2026", preview = Preview.SEARCH) { pod.push(podSearch()) } else null,
-        if (online && Podcasts.recentSearches().isNotEmpty()) Item("Recent Searches") { pod.push(recentSearches()) } else null,
-        if (online) Item("Top Shows", sub = lang.label) { pod.push(topShows()) } else null,
-        if (online) Item("YouTube Podcasts", sub = "Shows and video podcasts on YouTube") {
+        Item("Search\u2026", icon = "Search", preview = Preview.SEARCH, enabled = online, why = off) { pod.push(podSearch()) },
+        Item("New Episodes", icon = "Bell", badge = fresh, enabled = online, why = off) {
+            pod.push(menu("New Episodes", "Subscribe to shows to see their new episodes here") { episodeRows(Podcasts.newEpisodes()) })
+        },
+        Item("Subscriptions", icon = "Stack", value = subs.size.toString(), enabled = online, why = off) {
+            pod.push(menu("Subscriptions", "No subscriptions \u2013 open a show and select Subscribe") { showRows(Podcasts.subscriptions()) })
+        },
+        Item("Downloaded", icon = "Downloads") { pod.push(downloadedEpisodes()) },
+        head("Find"),
+        Item("Top Shows", icon = "Star", value = lang.label, enabled = online, why = off) { pod.push(topShows()) },
+        Item("YouTube Podcasts", icon = "Music Videos", enabled = online, why = off) {
             pod.push(kindSearch("YouTube Podcasts") { q -> com.ctify.player.youtube.YtSearch.podcasts(q).items.map { playlistItem(it) } })
-        } else null,
-        if (online) Item("Add Show by Address\u2026", sub = "Any podcast feed (RSS), private ones too") {
+        },
+        Item("Add Show by Address\u2026", icon = "Link", sub = "Any podcast feed (RSS), private ones too", enabled = online, why = off) {
             pod.push(namePrompt("Feed Address", "https://") { url ->
                 pod.scope.launch {
                     runCatching { Podcasts.feed(url.trim()) }
@@ -44,21 +56,13 @@ internal fun Menus.podcastsMenu(): ListScreen = menu("Podcasts") {
                         .onFailure { pod.flash("Not a podcast feed: " + (it.message ?: "no answer")) }
                 }
             })
-        } else null,
-        if (online) Item("New Episodes", sub = "From your subscriptions") {
-            pod.push(menu("New Episodes", "Subscribe to shows to see their new episodes here") { episodeRows(Podcasts.newEpisodes()) })
-        } else null,
-        // offline a show's feed can't be read, so only downloaded episodes are offered
-        if (online) Item("Subscriptions") { pod.push(menu("Subscriptions", "No subscriptions \u2013 open a show and select Subscribe") { showRows(Podcasts.subscriptions()) }) } else null,
-        Item("Downloaded Episodes") { pod.push(downloadedEpisodes()) },
-        if (online) Item("Language: " + lang.label, sub = "For search and Top Shows") {
-            pod.push(menu("Language") {
-                Podcasts.LANGS.map { l -> Item((if (l == Podcasts.lang) "\u2713 " else "") + l.label, arrow = false) { Podcasts.lang = l; pod.back(); refresh() } }
-            })
-        } else null,
-        Item("Speed: " + speedLabel(Podcasts.speed.value), sub = "Episodes only, the voice keeps its pitch", arrow = false) {
-            Podcasts.setSpeed(speeds[(speeds.indexOf(Podcasts.speed.value) + 1) % speeds.size]); refresh()
         },
+        if (online && Podcasts.recentSearches().isNotEmpty()) Item("Recent Searches", icon = "Recent") { pod.push(recentSearches()) } else null,
+        head("Options"),
+        Item("Language", icon = "Globe", value = lang.label, arrow = false, choices = Podcasts.LANGS.map { it.label },
+            choice = Podcasts.LANGS.indexOf(lang).coerceAtLeast(0), onChoose = { i -> Podcasts.lang = Podcasts.LANGS[i]; refresh() }) {},
+        Item("Speed", icon = "Gauge", value = speedLabel(Podcasts.speed.value), sub = "Episodes only, the voice keeps its pitch", arrow = false,
+            choices = speeds.map(::speedLabel), choice = speeds.indexOf(Podcasts.speed.value).coerceAtLeast(0), onChoose = { i -> Podcasts.setSpeed(speeds[i]); refresh() }) {},
     )
 }
 
@@ -98,10 +102,10 @@ internal fun Menus.minutes(ms: Long) = if (ms <= 0) "" else if (ms >= 3_600_000)
 internal fun Menus.episodeRows(eps: List<Pair<Podcasts.Episode, String?>>) = eps.map { (e, cover) ->
     val bits = listOfNotNull(
         Podcasts.dateLabel(e.date).ifEmpty { null }, minutes(e.durationMs).ifEmpty { null },
-        Podcasts.played(e.id, e.durationMs)?.let { "${(it * 100).toInt()}% played" },
         if (Podcasts.isDownloaded(e)) "\u2193" else null, if (e.chaptersUrl != null) "Chapters" else null, if (e.transcriptUrl != null) "Transcript" else null,
     )
     Item(e.title, arrow = false, sub = bits.joinToString(" \u00b7 "), cover = e.image ?: cover, trackId = e.id,
+        unplayed = !Podcasts.heard(e.id), progress = Podcasts.played(e.id, e.durationMs) ?: -1f,
         onLong = { pod.push(episodeActions(e, cover)) }) { playEpisode(e, cover) }
 }
 
@@ -143,15 +147,26 @@ internal fun Menus.chaptersMenu(): ListScreen = menu("Chapters", "No chapters") 
     }
 }
 
+/** Radio: Random Station, the Tune row (genre · country in place), Popular, then your favorites as a list. */
 internal fun Menus.radioMenu(): ListScreen = menu("Radio") {
+    val favs = radio.favorites.first()
     listOf(
-        Item("Random Station", arrow = false) { randomStation() },
-        Item("Favorites") { pod.push(stations("Favorites") { radio.favorites.first() }) },
-        Item("Recently Played") { pod.push(stations("Recently Played") { radio.recents.first() }) },
-        Item("Popular") { pod.push(stations("Popular") { radio.search(StationQuery(sort = StationSort.VOTES, limit = 80)).getOrThrow() }) },
+        head("Listen"),
+        Item("Random Station", arrow = false, icon = "Dice") { randomStation() },
+        Item("Recently Played", icon = "Recent") { pod.push(stations("Recently Played") { radio.recents.first() }) },
+        head("Find"),
+        tuneRow(),
+        Item("Popular", icon = "Flame") { pod.push(stations("Popular") { radio.search(StationQuery(sort = StationSort.VOTES, limit = 80)).getOrThrow() }) },
+        Item("Heard on Radio", sub = "Songs you caught on air", icon = "Heard") { pod.push(heard()) },
+        Item("More", sub = "All genres, all countries, station tags", icon = "More") { pod.push(radioMore()) },
+    ) + if (favs.isEmpty()) emptyList() else listOf(head("Favorites")) + stationRows(favs)
+}
+
+private fun Menus.radioMore(): ListScreen = menu("More") {
+    listOf(
         Item("Genres") {
             pod.push(menu("Genres") {
-                GENRES.map { g -> Item(g) { pod.push(stations(g) { radio.search(StationQuery(tags = listOf(g.lowercase()), limit = 100)).getOrThrow() }) } } +
+                GENRES.map { g -> Item(g, dot = Tints.genre(g)) { pod.push(stations(g) { radio.search(StationQuery(tags = listOf(g.lowercase()), limit = 100)).getOrThrow() }) } } +
                     Item("All Station Tags") {
                         pod.push(menu("All Station Tags") {
                             radio.tagIndex().getOrThrow().filter { it.count >= 10 }.sortedBy { it.name.lowercase() }.map { t ->
@@ -170,8 +185,55 @@ internal fun Menus.radioMenu(): ListScreen = menu("Radio") {
                 }
             })
         },
-        Item("Heard on Radio") { pod.push(heard()) },
     )
+}
+
+private val TUNE_GENRES = listOf("Any genre", "Jazz", "Rock", "Pop", "Classical", "Electronic", "Chill", "Ambient", "Dance", "Hip-Hop", "Soul", "Blues", "Country", "Reggae", "Latin", "Metal", "Folk", "News", "Talk", "80s", "90s")
+
+/** countries for Tune: the phone's own first, then by number of stations */
+private suspend fun Menus.tuneCountries(): List<Pair<String, String>> {
+    val own = java.util.Locale.getDefault().country
+    val all = radio.countries().getOrNull().orEmpty().filter { it.code.isNotBlank() }.map { it.code.uppercase() to it.name }
+    return all.sortedBy { if (it.first == own) 0 else 1 }
+}
+
+private fun Menus.tuneQuery() = StationQuery(tags = tuneGenre?.let { listOf(it.lowercase()) }.orEmpty(), countryCode = tuneCountry, limit = 100)
+
+/** "Tune: Jazz · Romania": select rolls the genre, then the country, then plays a random match; hold lists every match */
+private suspend fun Menus.tuneRow(): Item {
+    val countries = if (tuneStep == 1) tuneCountries() else emptyList()
+    val countryName = tuneCountryName ?: "Any country"
+    fun step(n: Int) { tuneStep = n; (pod.top as? ListScreen)?.let { it.autoCycle = it.sel }; refresh() }
+    val cancel = { tuneStep = -1; refresh() }
+    return when (tuneStep) {
+        0 -> Item("Tune \u00b7 Genre: " + (tuneGenre ?: "Any"), arrow = false, icon = "Tower", choices = TUNE_GENRES,
+            choice = tuneGenre?.let { TUNE_GENRES.indexOf(it) }?.coerceAtLeast(0) ?: 0, onCancel = cancel,
+            onChoose = { i -> tuneGenre = TUNE_GENRES[i].takeIf { i > 0 }; step(1) }) {}
+        1 -> {
+            val names = listOf("Any country") + countries.map { it.second }
+            Item("Tune \u00b7 Country: $countryName", arrow = false, icon = "Tower", choices = names,
+                choice = tuneCountry?.let { c -> countries.indexOfFirst { it.first == c } + 1 }?.coerceAtLeast(0) ?: 0, onCancel = cancel,
+                onChoose = { i ->
+                    tuneCountry = if (i == 0) null else countries[i - 1].first
+                    tuneCountryName = if (i == 0) null else countries[i - 1].second
+                    tuneStep = -1; refresh(); tuneIn()
+                }) {}
+        }
+        else -> Item("Tune", sub = (tuneGenre ?: "Any genre") + " \u00b7 " + countryName, icon = "Tower", arrow = false,
+            onLong = { pod.push(stations(listOfNotNull(tuneGenre, tuneCountryName).joinToString(" \u00b7 ").ifBlank { "All Stations" }) { radio.search(tuneQuery()).getOrThrow() }) }) { step(0) }
+    }
+}
+
+/** plays a random station matching the Tune row */
+private fun Menus.tuneIn() {
+    pod.toast("Tuning in\u2026")
+    pod.scope.launch {
+        val list = radio.search(tuneQuery()).getOrNull().orEmpty().filter { it.streamUrl.isNotBlank() }.shuffled()
+        if (list.isEmpty()) return@launch pod.toast("No station matches \u2013 try another country")
+        if (PlayerHub.remote == null) return@launch pod.flash("Player is starting\u2026")
+        PlayerHub.playStations(list, 0)
+        pod.push(NowPlaying())
+    }
 }
 
 internal fun Menus.stations(title: String, get: suspend () -> List<Station>) = menu(title, "No stations") { stationRows(get()) }
@@ -179,13 +241,15 @@ internal fun Menus.stations(title: String, get: suspend () -> List<Station>) = m
 /** Stations as rows: select plays (the rest of the list follows), hold to like. */
 internal suspend fun Menus.stationRows(list: List<Station>): List<Item> {
     val favs = radio.favoriteIds.first()
+    val playing = PlayerHub.playback.value?.station?.uuid
     return list.mapIndexed { i, st ->
-        Item(st.name, arrow = false, sub = st.tagList.take(3).joinToString(", ").ifBlank { null }, cover = st.favicon, onLong = {
+        Item(st.name, arrow = false, sub = st.tagList.take(3).joinToString(", ").ifBlank { null }, cover = st.favicon,
+            marks = if (st.uuid in favs) "\u2665" else null, value = if (st.uuid == playing) "LIVE" else null, onLong = {
             val fav = st.uuid in favs
             pod.push(menu(st.name) {
                 listOf(
                     Item("Play", arrow = false) { pod.back(); PlayerHub.playStations(list, i); pod.push(NowPlaying()) },
-                    Item(if (fav) "Unlike" else "Like", sub = "Radio \u2192 Favorites", arrow = false) { radio.toggleFavorite(st, !fav); pod.back(); pod.heart(!fav) },
+                    Item(if (fav) "Unlike" else "Like", sub = "Favorites are listed under Radio", arrow = false) { radio.toggleFavorite(st, !fav); pod.back(); pod.heart(!fav) },
                 )
             })
         }) {

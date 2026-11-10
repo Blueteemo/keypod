@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // shortcut: 34 keeps KEYCODE_BACK delivery (36 forces predictive back), raise with an OnBackInvokedCallback
         targetSdk = 34
-        versionCode = 42
-        versionName = "0.33.0"
+        versionCode = 43
+        versionName = "0.34.0"
         // genres, moods and search come from Last.fm; the key lives in the untracked local.properties (or LASTFM_API_KEY)
         val lastFmKey = rootProject.file("local.properties").takeIf { it.exists() }
             ?.let { f -> Properties().apply { f.inputStream().use(::load) }.getProperty("LASTFM_API_KEY") }

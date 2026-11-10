@@ -113,45 +113,86 @@ internal fun Menus.discography(name: String, albums: List<com.ctify.player.youtu
 // ---------- search by filters ----------
 
 
-/** Search: type, or combine genre + decade + artist + popularity into one list (e.g. top 90s rock hits). */
+/** Search / Discover: Search…, Jump Back In, the one-row Mix, then Browse. Nothing is picked for you. */
 internal fun Menus.searchMenu(): ListScreen = menu("Search / Discover") {
-    val f = filters
-    val closing = filtersClosedAt != 0L
-    fun row(label: String, arrow: Boolean = true, sub: String? = null, go: () -> Unit) =
-        Item(label, arrow, sub = sub, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt, onSelect = go)
-    val group = if (!filtersOpen) emptyList() else listOfNotNull(
-        // Genre, Artist and Show are chosen in place: select, turn the wheel, select
-        Item("Genre: " + (f.genre ?: "Any"), arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
-            choices = genreChoices, choice = f.genre?.let { genreChoices.indexOf(it) }?.coerceAtLeast(0) ?: 0,
-            onChoose = { i -> filters = filters.copy(genre = genreChoices[i].takeIf { i > 0 }, artist = null); refresh() }) {},
-        row("Years: " + (f.scope ?: "Any"), sub = "Pick one or more decades") { pod.push(decadePicker()) },
-        artistRow(f),
-        Item("Show: " + f.kind.label, arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
-            choices = Kind.entries.map { it.label }, choice = f.kind.ordinal, onChoose = { i -> filters = filters.copy(kind = Kind.entries[i]); refresh() }) {},
-        // ctify's YouTube filters, for typed searches too
-        row("Hide Live Versions: " + if (SearchPrefs.hideLive) "On" else "Off", arrow = false) { SearchPrefs.hideLive = !SearchPrefs.hideLive; refresh() },
-        row("Hide Remixes: " + if (SearchPrefs.hideRemixes) "On" else "Off", arrow = false) { SearchPrefs.hideRemixes = !SearchPrefs.hideRemixes; refresh() },
-        row("Hide Covers: " + if (SearchPrefs.hideCovers) "On" else "Off", arrow = false) { SearchPrefs.hideCovers = !SearchPrefs.hideCovers; refresh() },
-    ) + if (!f.empty) listOf(row("Clear Filters", arrow = false) { filters = Filters(); refresh() }) else emptyList()
-    listOf(
-        Item("Search\u2026", sub = f.scope?.let { "Songs from the $it" } ?: "Songs, artists, albums, videos and more", preview = Preview.SEARCH) { pod.push(search()) },
-        Item("Mix by Genre & Years", arrow = false, sub = if (f.empty) "e.g. 90s rock, 70s to 90s soul" else f.label, open = filtersOpen && !closing, toggledAt = filtersToggledAt) { toggleFilters() },
-    ) + group + (if (filtersOpen || !f.empty) listOf(Item("Show the Mix", sub = f.label) { pod.push(results(filters)) }) else emptyList()) + discoverRows()
+    val recent = SearchPrefs.recent().take(3)
+    val last = SearchPrefs.lastOpened?.split("|")?.takeIf { it.size >= 2 }
+    val back = recent.map { q ->
+        Item(q, arrow = false, icon = "Recent") { val sc = search(); pod.push(sc); pod.searchFor(sc, q) }
+    } + listOfNotNull(last?.let { (kind, name) ->
+        val tag = last.getOrNull(2).orEmpty()
+        if (kind == "Artist") Item(name, icon = "Artist", value = kind) { pod.push(fmArtist(name)) }
+        else Item(name, dot = if (kind == "Genre") Tints.genre(name) else null, icon = if (kind == "Genre") null else if (kind == "Mood") "Moods" else "Decades", value = kind) { pod.push(tagPage(name, tag.ifBlank { name.lowercase() })) }
+    })
+    listOf(Item("Search\u2026", icon = "Search", preview = Preview.SEARCH) { pod.push(search()) }) +
+        (if (back.isEmpty()) emptyList() else listOf(head("Jump Back In")) + back) +
+        listOf(head("Discover"), mixRow()) +
+        listOf(
+            Item("Genres", icon = "Genres") { pod.push(tagGenres()) },
+            Item("Moods", icon = "Moods") { pod.push(moods()) },
+            Item("Decades", icon = "Decades") { pod.push(decades()) },
+            Item("Live & Rare Recordings", icon = "Live") { pod.push(liveAndRare()) },
+            Item("Independent Artists", icon = "Independent") { pod.push(independent()) },
+        )
 }
 
+/** the decades the Mix offers, oldest first */
+private val MIX_DECADES = DECADES
 
-internal fun Menus.toggleFilters() {
-    val now = android.os.SystemClock.uptimeMillis()
-    if (filtersClosedAt != 0L) return // still shrinking
-    filtersToggledAt = now
-    if (!filtersOpen) {
-        filtersOpen = true; filtersOpenedAt = now; refresh()
-    } else {
-        // shrink the rows first, then drop them
-        filtersClosedAt = now; refresh()
-        pod.postDelayed({ filtersOpen = false; filtersClosedAt = 0L; refresh() }, GROW_MS)
+/**
+ * Mix in one row: "Mix: Rock · 90s–2000s · Any artist". Select steps through Genre, From, To and
+ * Artist, each rolled in place; after Artist the mix opens. Menu cancels and keeps what was there.
+ */
+private suspend fun Menus.mixRow(): Item {
+    val f = filters
+    val years = f.decade?.let { shortDecade(it) + (f.decadeTo?.takeIf { t -> t != it }?.let { t -> "\u2013" + shortDecade(t) } ?: "") } ?: "Any years"
+    val summary = listOf(f.genre ?: "Any genre", years, f.artist ?: "Any artist").joinToString(" \u00b7 ")
+    fun step(n: Int) { mixStep = n; (pod.top as? ListScreen)?.let { it.autoCycle = it.sel }; refresh() }
+    val cancel = { mixStep = -1; refresh() }
+    return when (mixStep) {
+        0 -> Item("Mix \u00b7 Genre: " + (f.genre ?: "Any"), arrow = false, icon = "Mix", choices = genreChoices,
+            choice = f.genre?.let { genreChoices.indexOf(it) }?.coerceAtLeast(0) ?: 0, onCancel = cancel,
+            onChoose = { i -> filters = filters.copy(genre = genreChoices[i].takeIf { i > 0 }, artist = null, picked = null); step(1) }) {}
+        1 -> {
+            val c = listOf("Any years") + MIX_DECADES.map(::shortDecade)
+            Item("Mix \u00b7 From: " + (f.decade?.let(::shortDecade) ?: "Any"), arrow = false, icon = "Mix", choices = c,
+                choice = f.decade?.let { MIX_DECADES.indexOf(it) + 1 }?.coerceAtLeast(0) ?: 0, onCancel = cancel,
+                onChoose = { i ->
+                    if (i == 0) { filters = filters.copy(decade = null, decadeTo = null, picked = null); step(3) }
+                    else {
+                        val from = MIX_DECADES[i - 1]
+                        // keep the old "To" when it still comes after the new "From"
+                        val to = filters.decadeTo?.takeIf { it >= from } ?: from
+                        filters = filters.copy(decade = from, decadeTo = to, picked = null); step(2)
+                    }
+                }) {}
+        }
+        2 -> {
+            val from = f.decade ?: MIX_DECADES.first()
+            val c = MIX_DECADES.filter { it >= from }
+            Item("Mix \u00b7 To: " + shortDecade(f.decadeTo ?: from), arrow = false, icon = "Mix", choices = c.map(::shortDecade),
+                choice = c.indexOf(f.decadeTo ?: from).coerceAtLeast(0), onCancel = cancel,
+                onChoose = { i -> filters = filters.copy(decadeTo = c[i]); step(3) }) {}
+        }
+        3 -> {
+            val names = runCatching {
+                (if (f.genre != null) com.ctify.player.lastfm.LastFm.tagArtists(tagFor(f.genre), 1, 60) else com.ctify.player.lastfm.LastFm.globalArtists()).map { it.name }
+            }.getOrDefault(emptyList())
+            val c = listOf("Any artist") + listOfNotNull(f.artist?.takeIf { it !in names }) + names + "Type a Name\u2026"
+            Item("Mix \u00b7 Artist: " + (f.artist ?: "Any"), arrow = false, icon = "Mix", choices = c,
+                choice = f.artist?.let { c.indexOf(it) }?.coerceAtLeast(0) ?: 0, onCancel = cancel,
+                onChoose = { i ->
+                    mixStep = -1
+                    when (i) {
+                        c.size - 1 -> { refresh(); pod.push(artistPrompt { pod.push(results(filters)) }) }
+                        else -> { filters = filters.copy(artist = c[i].takeIf { i > 0 }, kind = Kind.SONGS); refresh(); pod.push(results(filters)) }
+                    }
+                }) {}
+        }
+        else -> Item("Mix", sub = summary, icon = "Mix", arrow = false) { step(0) }
     }
 }
+
 /** A choice list with "Any" on top; picking returns to the filter menu. */
 internal fun Menus.pick(title: String, options: List<String>, set: (String?) -> Unit): ListScreen = menu(title) {
     (listOf<String?>(null) + options).map { o -> Item(o ?: "Any", arrow = false) { set(o); pod.back() } }
@@ -160,39 +201,13 @@ internal fun Menus.pick(title: String, options: List<String>, set: (String?) -> 
 /** Type an artist; your own artists that match are offered first. */
 private val genreChoices = listOf("Any") + MAIN_GENRES.map { it.first } + GENRES.filter { g -> MAIN_GENRES.none { it.first.equals(g, true) } }.sorted()
 
-/** Artist in place: the best known artists of the chosen genre (or of all music), then typing a name */
-private suspend fun Menus.artistRow(f: Filters): Item {
-    val names = runCatching {
-        (if (f.genre != null) com.ctify.player.lastfm.LastFm.tagArtists(tagFor(f.genre), 1, 60) else com.ctify.player.lastfm.LastFm.globalArtists()).map { it.name }
-    }.getOrDefault(emptyList())
-    val choices = listOf("Any") + listOfNotNull(f.artist?.takeIf { it !in names }) + names + "Type a Name\u2026"
-    return Item("Artist: " + (f.artist ?: "Any"), arrow = false, child = true, shownAt = filtersOpenedAt, hideAt = filtersClosedAt,
-        choices = choices, choice = f.artist?.let { choices.indexOf(it) }?.coerceAtLeast(0) ?: 0,
-        onChoose = { i ->
-            when (i) {
-                0 -> { filters = filters.copy(artist = null); refresh() }
-                choices.size - 1 -> pod.push(artistPrompt())
-                else -> { filters = filters.copy(artist = choices[i]); refresh() }
-            }
-        }) {}
-}
 
 /** Years: tick any decades (select toggles), Any Time clears them. */
-internal fun Menus.decadePicker(): ListScreen = menu("Years") {
-    val on = filters.decades.toSet()
-    listOf(Item((if (on.isEmpty()) "\u2713 " else "") + "Any Time", arrow = false) { filters = filters.copy(decade = null, decadeTo = null, picked = null); refresh() }) +
-        DECADES.reversed().map { d ->
-            Item((if (d in on) "\u2713 " else "") + shortDecade(d), arrow = false) {
-                val next = (if (d in on) on - d else on + d).sorted()
-                filters = filters.copy(decade = next.firstOrNull(), decadeTo = null, picked = next.ifEmpty { null }); refresh()
-            }
-        } + Item("Done") { pod.back() }
-}
 
-internal fun Menus.artistPrompt() = SearchScreen("Artist") { q ->
+internal fun Menus.artistPrompt(then: () -> Unit = {}) = SearchScreen("Artist") { q ->
     val mine = repo.tracks.value.map { it.artist }.distinct().filter { it.contains(q, true) }.sortedBy(::sortKey).take(20)
-    listOf(Item("Use \u201C$q\u201D", arrow = false) { filters = filters.copy(artist = q); pod.back() }) +
-        mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back() } }
+    listOf(Item("Use \u201C$q\u201D", arrow = false) { filters = filters.copy(artist = q); pod.back(); then() }) +
+        mine.map { name -> Item(name, arrow = false) { filters = filters.copy(artist = name); pod.back(); then() } }
 }.also { it.keyboard = a.controls.profile == Profile.KEYPAD }
 
 /** The mix: real songs or albums for the genre and years (Last.fm tags like "90s rock"), each decade in turns, endless. */

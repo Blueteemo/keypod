@@ -20,6 +20,10 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
     private var top = 0
     private var last = 0L
 
+    /** on the last album (turning on leaves the strip) / showing an album's back */
+    val atEnd get() = index >= albums.size - 1
+    val turned get() = flipped
+
     override val animating get() = abs(pos - index) > 0.002f || abs(flip - (if (flipped) 1f else 0f)) > 0.002f
 
     override fun act(a: Act, v: PodView) {

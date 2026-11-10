@@ -26,29 +26,37 @@ import kotlinx.coroutines.launch
 
 internal fun Menus.refresh() = pod.load(pod.top as ListScreen)
 
+/** Settings in sections: the value on the right, switches for on/off, values with few choices rolled in place. */
 internal fun Menus.settings(): ListScreen = menu("Settings") {
     val ui = PlayerHub.ui.value
+    val c = a.controls
+    fun sw(label: String, on: Boolean, flip: () -> Unit) = Item(label, arrow = false, switch = on) { flip(); refresh() }
+    fun roll(label: String, choices: List<String>, at: Int, set: (Int) -> Unit) =
+        Item(label, arrow = false, value = choices.getOrElse(at) { "" }, choices = choices, choice = at.coerceAtLeast(0), onChoose = { i -> set(i); refresh() }) {}
+    val repeatModes = listOf(Player.REPEAT_MODE_OFF, Player.REPEAT_MODE_ONE, Player.REPEAT_MODE_ALL)
+    val arts = listOf(300, 600, 1200)
+    val q = Videos.AUDIO_QUALITIES
+    val sleep = com.ctify.player.player.SleepTimer.endsAt.value?.let { if (it == com.ctify.player.player.SleepTimer.END_OF_TRACK) "End of Song" else "${((it - System.currentTimeMillis()) / 60_000) + 1} min" } ?: "Off"
+    val lb = com.ctify.player.listenbrainz.ListenBrainz.state.value
     listOf(
-        Item("Shuffle: " + if (ui.shuffle) "Songs" else "Off", arrow = false) { PlayerHub.toggleShuffle(); pod.postDelayed({ refresh() }, 150) },
-        Item("Repeat: " + when (ui.repeatMode) { Player.REPEAT_MODE_ALL -> "All"; Player.REPEAT_MODE_ONE -> "One"; else -> "Off" }, arrow = false) {
-            PlayerHub.cycleRepeat(); pod.postDelayed({ refresh() }, 150)
+        head("Playback"),
+        sw("Shuffle", ui.shuffle) { PlayerHub.toggleShuffle(); pod.postDelayed({ refresh() }, 150) },
+        roll("Repeat", listOf("Off", "One", "All"), repeatModes.indexOf(ui.repeatMode).coerceAtLeast(0)) { i ->
+            PlayerHub.remote?.repeatMode = repeatModes[i]; pod.postDelayed({ refresh() }, 150)
         },
-        Item("Styles: " + (a.styles.find(a.styles.current)?.name ?: "iPod Classic")) { pod.push(stylesMenu()) },
-        Item("Wheel Sensitivity: ${a.controls.sensitivity}") { pod.push(sensitivity()) },
-        Item("Artwork: " + when (a.controls.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }) { pod.push(artwork()) },
-        Item("Controls") { pod.push(controlsMenu()) },
-        Item("Help", sub = "Every feature explained, with pictures") { pod.push(helpMenu()) },
-        Item("Setup", sub = "Run the welcome steps again") { startSetup() },
-        Item("Clicker: " + if (a.controls.clicker) "On" else "Off", arrow = false) { a.controls.clicker = !a.controls.clicker; refresh() },
-        Item("Offline Mode: " + if (NetworkGate.offline.value) "On" else "Off", arrow = false) {
-            NetworkGate.setOffline(!NetworkGate.offline.value)
-            pod.flash(if (NetworkGate.offline.value) "Offline: only music on your phone" else "Online")
-            refresh()
-        },
-        Item("Audio Quality: " + Videos.AUDIO_QUALITIES.first { it.first == Videos.audioItag(a) }.second, sub = "Streaming and song downloads, when YouTube has it", arrow = false) {
-            val q = Videos.AUDIO_QUALITIES; Videos.setAudioItag(a, q[(q.indexOfFirst { it.first == Videos.audioItag(a) } + 1) % q.size].first); refresh()
-        },
-        Item("Download Quality: " + Quality.label(a).substringBefore(" ("), sub = "How saved songs are made") {
+        Item("Sleep Timer", value = sleep) { pod.push(sleepMenu()) },
+        Item("Sound", sub = "Bass, treble, equalizer, effects") { pod.push(soundMenu()) },
+        head("Look"),
+        Item("Style", value = a.styles.find(a.styles.current)?.name ?: Pal.NAMES[Pal.mode]) { pod.push(stylesMenu()) },
+        roll("Menu Size", listOf("Compact", "Standard", "Large"), c.menuSize) { c.menuSize = it; pod.invalidate() },
+        roll("Artwork", listOf("Standard", "High", "Maximum"), arts.indexOf(c.artPx).coerceAtLeast(1)) { c.artPx = arts[it] },
+        head("Controls"),
+        Item("Controls", value = c.profile.label) { pod.push(controlsMenu()) },
+        roll("Wheel Sensitivity", (1..10).map { "$it" }, c.sensitivity - 1) { c.sensitivity = it + 1 },
+        sw("Clicker", c.clicker) { c.clicker = !c.clicker },
+        head("Quality & Data"),
+        roll("Audio Quality", q.map { it.second }, q.indexOfFirst { it.first == Videos.audioItag(a) }) { Videos.setAudioItag(a, q[it].first) },
+        Item("Download Quality", value = Quality.label(a).substringBefore(" (")) {
             pod.push(menu("Download Quality") {
                 Quality.DOWNLOAD.map { (v, label) ->
                     Item((if (v == Quality.download(a)) "\u2713 " else "") + label, arrow = false,
@@ -56,12 +64,21 @@ internal fun Menus.settings(): ListScreen = menu("Settings") {
                 }
             })
         },
-        Item("Sound", sub = "Bass, treble, equalizer, effects") { pod.push(soundMenu()) },
-        Item("Sleep Timer: " + (com.ctify.player.player.SleepTimer.endsAt.value?.let { if (it == com.ctify.player.player.SleepTimer.END_OF_TRACK) "End of Song" else "${((it - System.currentTimeMillis()) / 60_000) + 1} min left" } ?: "Off")) { pod.push(sleepMenu()) },
-        Item("ListenBrainz", sub = com.ctify.player.listenbrainz.ListenBrainz.state.value.let { s -> if (s.user == null) "Share what you listen to" else (if (s.sending) "Sending as " else "Paused \u2013 ") + s.user }) { pod.push(listenBrainzMenu()) },
+        Item("Downloads", value = if (NetworkGate.wifiOnlyDownloads.value) "Wi-Fi only" else "Any network") { pod.push(downloadSettings()) },
+        sw("Offline Mode", NetworkGate.offline.value) {
+            NetworkGate.setOffline(!NetworkGate.offline.value)
+            pod.flash(if (NetworkGate.offline.value) "Offline: only music on your phone" else "Online")
+        },
+        sw("Hide Live Versions", SearchPrefs.hideLive) { SearchPrefs.hideLive = !SearchPrefs.hideLive },
+        sw("Hide Remixes", SearchPrefs.hideRemixes) { SearchPrefs.hideRemixes = !SearchPrefs.hideRemixes },
+        sw("Hide Covers", SearchPrefs.hideCovers) { SearchPrefs.hideCovers = !SearchPrefs.hideCovers },
+        head("Account"),
+        Item("ListenBrainz", value = if (lb.user == null) "Off" else if (lb.sending) lb.user!! else "Paused") { pod.push(listenBrainzMenu()) },
         Item("Backup & Restore") { pod.push(backupMenu()) },
-        Item("Downloads", sub = if (NetworkGate.wifiOnlyDownloads.value) "Wi-Fi only" else "Wi-Fi and mobile data") { pod.push(downloadSettings()) },
-        Item("About") { pod.push(about()) },
+        head("Help"),
+        Item("Help", sub = "Every feature explained, step by step") { pod.push(helpMenu()) },
+        Item("Setup", sub = "Run the welcome steps again") { startSetup() },
+        Item("About", value = com.keypod.BuildConfig.VERSION_NAME) { pod.push(about()) },
     )
 }
 
@@ -85,7 +102,8 @@ internal fun Menus.controlsMenu(): ListScreen = menu("Controls") {
 internal fun Menus.stylesMenu(): ListScreen = menu("Styles") {
     val st = a.styles
     val cur = st.current
-    listOf(Item((if (cur == null) "\u2713 " else "") + "iPod Classic", arrow = false) { a.applyStyle(null); refresh() }) +
+    // the built-in looks: light, dark and OLED black
+    Pal.NAMES.mapIndexed { i, n -> Item((if (cur == null && Pal.mode == i) "\u2713 " else "") + n, arrow = false) { Pal.set(a, i); a.applyStyle(null); refresh(); pod.invalidate() } } +
         st.installed().map { s ->
             Item((if (s.id == cur) "\u2713 " else "") + s.name, arrow = false, onLong = { pod.push(styleActions(s)) }) {
                 a.applyStyle(s.id); refresh()
@@ -217,54 +235,6 @@ fun Menus.fontsPrompt(s: Style): ListScreen = menu("Fonts Needed") {
 }
 
 /** Select sets the level and stays here, so the new feel can be tried on this very list. */
-// ---------- first-launch setup ----------
-
-
-/** The Welcome flow: KeyPod fading in, then phone, wheel, keys, sounds, style, permissions, tour, keys to know. */
-fun Menus.startSetup() = pod.push(Hello { pod.push(setupPhone()) }.also { it.welcome = true })
-
-internal fun Menus.finishSetup() {
-    setupDone = true
-    pod.home()
-    pod.flash("Enjoy KeyPod")
-}
-
-/** A Welcome step: a menu that fades in rather than sliding. */
-internal fun Menus.step(title: String, build: suspend () -> List<Item>): ListScreen = menu(title, "", build).also { it.welcome = true }
-
-internal fun Menus.setupPhone(): ListScreen {
-    val c = a.controls
-    // the real phone, not the build's fallback layout
-    val titan = android.os.Build.MANUFACTURER.contains("unihertz", true) && android.os.Build.MODEL.contains("titan", true)
-    return step("Your Phone \u00B7 1/9") {
-        listOf(
-            Item("Which phone is this?", arrow = false, enabled = false) {},
-            Item("Unihertz Titan 2 Elite", sub = if (titan) "Detected \u2013 tuned for it" else "Keyboard and Scroll Assist") {
-                c.profile = Profile.SCROLL_ASSIST; c.circular = true; c.learned = emptyMap()
-                pod.push(setupWheel())
-            },
-            Item("Other Keyboard Phone", sub = "QWERTY keys") { c.profile = Profile.QWERTY; c.learned = emptyMap(); pod.push(setupWheel()) },
-            Item("Other Keypad Phone", sub = "Number keys") { c.profile = Profile.KEYPAD; c.learned = emptyMap(); pod.push(setupWheel()) },
-            Item("Skip, Use Defaults", arrow = false) { finishSetup() },
-        )
-    }.also { it.sel = if (titan) 1 else if (c.detected == Profile.KEYPAD) 3 else 2 }
-}
-
-/** Wheel type and sensitivity, tried out on this very list. */
-internal fun Menus.setupWheel(): ListScreen = step("Wheel \u00B7 2/9") {
-    val c = a.controls
-    val sa = c.profile == Profile.SCROLL_ASSIST
-    listOf(
-        Item("Continue", sub = if (sa) "Turn the Scroll Assist circle to try the levels" else "Scroll here to try the levels") { pod.push(setupKeybinds()) },
-        Item("Wheel: " + if (c.circular) "Circle" else "Straight Swipe", sub = if (c.circular) "Draw circles, like the iPod's wheel" else "Swipe up and down", arrow = false) { c.circular = !c.circular; refresh() },
-    ) + (10 downTo 1).map { n ->
-        val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
-        Item((if (n == c.sensitivity) "\u2713 " else "") + "Sensitivity $n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash("Sensitivity $n") }
-    }
-}
-
-internal fun Menus.setupKeybinds(): ListScreen = keybinds { pod.push(setupSounds()) }.also { it.welcome = true }
-
 /** Every action with its key; select one and press a new key for it. [next] adds Continue (Welcome). */
 internal fun Menus.keybinds(next: (() -> Unit)?): ListScreen = menu(if (next != null) "Keys \u00B7 3/9" else "Keys") {
     val c = a.controls
@@ -277,74 +247,6 @@ internal fun Menus.keybinds(next: (() -> Unit)?): ListScreen = menu(if (next != 
             Item("Learn All Keys", sub = "Press each button once, hold one to skip") { pod.push(LearnKeys().also { it.welcome = welcome }) },
             Item("Reset to Default Keys", arrow = false) { c.learned = emptyMap(); refresh(); pod.flash("Default keys") },
         )
-}
-
-internal fun Menus.setupSounds(): ListScreen = step("Sound \u00B7 4/9") {
-    val c = a.controls
-    listOf(
-        Item("Continue") { pod.push(setupStyle()) },
-        Item("Clicker: " + if (c.clicker) "On" else "Off", sub = "The wheel's tick sound", arrow = false) { c.clicker = !c.clicker; refresh() },
-        Item("Artwork: " + when (c.artPx) { 300 -> "Standard"; 1200 -> "Maximum"; else -> "High" }, sub = "Sharper covers use more data", arrow = false) {
-            c.artPx = when (c.artPx) { 300 -> 600; 600 -> 1200; else -> 300 }; refresh()
-        },
-    )
-}
-
-internal fun Menus.setupStyle(): ListScreen = step("Style \u00B7 5/9") {
-    val st = a.styles
-    listOf(
-        Item("Continue", sub = "Using " + (st.find(st.current)?.name ?: "iPod Classic")) { pod.push(setupMusic()) },
-        Item("iPod Classic", sub = "The look you see now", arrow = false) { a.applyStyle(null); refresh() },
-        Item("Get Styles", sub = "Rockbox themes, fitted to your screen") { pod.push(getStyles()) },
-    )
-}
-
-internal fun Menus.setupMusic(): ListScreen = step("Music \u00B7 6/9") {
-    listOf(
-        Item("Allow Music Access", sub = "To find the songs on your phone") { a.askMusic(); pod.push(setupNotify()) },
-        Item("Not Now", arrow = false) { pod.push(setupNotify()) },
-    )
-}
-
-internal fun Menus.setupNotify(): Screen =
-    if (android.os.Build.VERSION.SDK_INT < 33) tour()
-    else step("Notifications \u00B7 7/9") {
-        listOf(
-            Item("Allow Notifications", sub = "Player controls on the lock screen") { a.askNotifications(); pod.push(tour()) },
-            Item("Not Now", arrow = false) { pod.push(tour()) },
-        )
-    }
-
-/** 8/9: what KeyPod can do, one feature a page. */
-internal fun Menus.tour(): Screen {
-    val keypad = a.controls.profile == Profile.KEYPAD
-    val blue = 0xFF58C7EF.toInt() to 0xFF2E6FB0.toInt()
-    return Tour(listOf(
-        Tour.Page("\u266B", blue.first, blue.second, "Your Music", "Artists, albums, playlists and Cover Flow,", "sorted the iPod way."),
-        Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), "Stream and Search", "Search YouTube Music as you type, or mix", "filters: 90s + Rock + Most Popular."),
-        Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", "Press " + keysFor(Act.LIKE, "") + " to like, " + keysFor(Act.DOWNLOAD, "") + " to download.", "Forgot a key? Hold " + keysFor(Act.BACK) + " for Options."),
-        Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), "Radio", "Thousands of live stations by genre or country,", "and a list of the songs you heard."),
-        Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), "Styles", "Dress KeyPod in Rockbox themes,", "fitted to your screen."),
-        Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), "Offline Mode", "Only the music on your phone,", "nothing goes online."),
-        Tour.Page("\u201C", 0xFF7FE0D6.toInt(), 0xFF1F9A8E.toInt(), "Lyrics", "On Now Playing press select twice", "for lyrics that follow the song."),
-    )) { pod.push(setupDone()) }.also { it.welcome = true }
-}
-
-/** The keys to know on this phone, then Start. */
-internal fun Menus.setupDone(): ListScreen = step("Ready \u00B7 9/9") {
-    val c = a.controls
-    val keypad = c.profile == Profile.KEYPAD
-    val scroll = when { c.profile == Profile.SCROLL_ASSIST -> "Scroll Assist " + if (c.circular) "circle" else "swipe"; c.profile == Profile.QWERTY -> keysFor(Act.UP) + " / " + keysFor(Act.DOWN); else -> "2 / 8" }
-    listOf(Item("Start", arrow = false) { finishSetup() }) + listOf(
-        "Scroll" to scroll,
-        "Select (hold: song menu)" to keysFor(Act.SELECT),
-        "Back / menu" to keysFor(Act.BACK),
-        "Play / pause" to keysFor(Act.PLAY),
-        "Previous / next" to keysFor(Act.PREV, "Left").let { p -> "$p / " + keysFor(Act.NEXT, "Right") },
-        "Like" to keysFor(Act.LIKE, ""),
-        "Download" to keysFor(Act.DOWNLOAD, ""),
-        "Options (forgot a key?)" to "Hold " + keysFor(Act.BACK),
-    ).map { (what, keys) -> Item(what, sub = keys, arrow = false, enabled = false) {} }
 }
 
 /** The keys for [act] on this phone, learned first, without the D-pad and media keys every phone has. */

@@ -60,6 +60,8 @@ private suspend fun songsOf(load: suspend () -> List<LastFm.Song>) = Catalog.pla
 
 /** One genre (or mood, or decade): its songs, artists and albums, each going from famous to niche. */
 internal fun Menus.tagPage(name: String, tag: String): ListScreen = menu(name) {
+    // Jump Back In offers the last genre (or mood, decade) you opened
+    SearchPrefs.lastOpened = (if (MOODS.any { it.first == name }) "Mood" else if (tag in TAG_DECADES) "Decade" else "Genre") + "|" + name + "|" + tag
     listOf(
         Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
         Item("Shuffle", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag, page = (1..3).random()) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it.shuffled(), 0) } } },
@@ -91,6 +93,7 @@ private suspend fun albumHits(al: LastFm.Album): List<Catalog.Hit> {
 
 /** An artist: popular songs, their albums (studio first, no compilations), similar artists, their genre. */
 internal fun Menus.fmArtist(name: String): ListScreen = menu(name) {
+    SearchPrefs.lastOpened = "Artist|$name|"
     val tag = runCatching { LastFm.artistTopTag(name) }.getOrNull()
     listOfNotNull(
         Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.artistTracks(name) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
@@ -112,8 +115,8 @@ internal fun Menus.tagGenres(): ListScreen = menu("Genres") {
     listOf(Item("Genre Roulette", sub = "Any genre, picked at random", arrow = false) {
         val (n, t) = (MAIN_GENRES + GENRES.map { it to it.lowercase() }).random()
         pod.toast(n); pod.push(tagPage(n, t))
-    }) + MAIN_GENRES.map { (n, t) -> Item(n) { pod.push(tagPage(n, t)) } } +
-        Item("More Genres", sub = "${GENRES.size} styles, A to Z") { pod.push(menu("More Genres") { GENRES.sorted().map { g -> Item(g) { pod.push(tagPage(g, g.lowercase())) } } }) }
+    }) + MAIN_GENRES.map { (n, t) -> Item(n, dot = Tints.genre(n)) { pod.push(tagPage(n, t)) } } +
+        Item("More Genres", sub = "${GENRES.size} styles, A to Z") { pod.push(menu("More Genres") { GENRES.sorted().map { g -> Item(g, dot = Tints.genre(g)) { pod.push(tagPage(g, g.lowercase())) } } }) }
 }
 
 internal fun Menus.moods(): ListScreen = menu("Moods") { MOODS.map { (n, t) -> Item(n) { pod.push(tagPage(n, t)) } } }

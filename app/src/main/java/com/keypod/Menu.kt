@@ -32,6 +32,22 @@ class Item(
     val choices: List<String>? = null,
     val choice: Int = 0,
     val onChoose: ((Int) -> Unit)? = null,
+    /** a drawn icon before the label (a name from [Icons]) */
+    val icon: String? = null,
+    /** a colour dot before the label (playlist or genre colour); with it the highlight takes that colour */
+    val dot: Int? = null,
+    /** the current value, grey at the right end (Settings) */
+    val value: String? = null,
+    /** an on/off switch at the right end instead of a value */
+    val switch: Boolean? = null,
+    /** a red count bubble at the right end (new episodes) */
+    val badge: Int = 0,
+    /** 0..1: a thin bar along the bottom of the row (how far an episode got); negative = none */
+    val progress: Float = -1f,
+    /** a small blue dot before the cover: not played yet */
+    val unplayed: Boolean = false,
+    /** choosing in place was cancelled with menu */
+    val onCancel: (() -> Unit)? = null,
     val onSelect: () -> Unit,
 )
 
@@ -73,6 +89,13 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
     var tabs: List<String> = emptyList()
     var tab = 0
     var onTab: ((Int) -> Unit)? = null
+    /** a Cover Flow strip above the list (Music); [inStrip]: the wheel is in the covers */
+    var strip: CoverFlow? = null
+    var inStrip = false
+    /** when the wheel last moved this list, for the fading scrollbar */
+    var turnedAt = 0L
+    /** after the next load, start choosing in place on this row (the Mix's next step) */
+    var autoCycle = -1
 }
 
 /** Search: typed text on top, live results under it. */
@@ -141,27 +164,27 @@ class Hello(private val next: () -> Unit) : Custom("Welcome") {
     }
     private val line = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 11f }
     private fun age() = android.os.SystemClock.uptimeMillis() - start
-    override val animating get() = true // the prompt breathes until select is pressed
+    override val animating get() = true // the prompt breathes until a key is pressed
     private fun fade(from: Long, ms: Long) = ease(((age() - from) / ms.toFloat()).coerceIn(0f, 1f))
 
     override fun draw(c: android.graphics.Canvas, v: PodView, k: Skin, w: Float, top: Float, h: Float) {
         val cy = top + (h - top) * 0.42f
         val a = fade(200, 1600)
-        big.color = android.graphics.Color.argb((255 * a).toInt(), 20, 20, 24)
+        big.color = Pal.c(0xFF141418); big.alpha = (255 * a).toInt()
         val name = "KeyPod"
         c.drawText(name, (w - big.measureText(name)) / 2, cy + 6f * (1f - a), big)
         val b = fade(1300, 900)
-        line.color = android.graphics.Color.argb((255 * b).toInt(), 110, 115, 122)
+        line.color = Pal.c(0xFF6E737A); line.alpha = (255 * b).toInt()
         val sub = "Your music, the iPod way"
         c.drawText(sub, (w - line.measureText(sub)) / 2, cy + 26f, line)
         val p = fade(2300, 700)
         val breathe = 0.65f + 0.35f * kotlin.math.sin((age() / 600.0)).toFloat().let { (it + 1f) / 2f }
         line.color = android.graphics.Color.argb((255 * p * breathe).toInt(), 42, 105, 211)
-        val go = "Press select to begin"
+        val go = "Press any key or tap to begin"
         c.drawText(go, (w - line.measureText(go)) / 2, h - 22f, line)
     }
 
-    override fun act(a: Act, v: PodView) { if (a == Act.SELECT || a == Act.RIGHT) next() }
+    override fun act(a: Act, v: PodView) = next() // any key, a tap or the wheel
 }
 
 /** The feature tour: one page per feature, a big drawn icon and two lines fading in. */
@@ -179,7 +202,7 @@ class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom
 
     override fun draw(c: android.graphics.Canvas, v: PodView, k: Skin, w: Float, top: Float, h: Float) {
         val pg = pages[page]
-        fill.shader = android.graphics.LinearGradient(0f, top, 0f, h, 0xFFFFFFFF.toInt(), 0xFFE9ECF0.toInt(), android.graphics.Shader.TileMode.CLAMP)
+        fill.shader = android.graphics.LinearGradient(0f, top, 0f, h, Pal.c(0xFFFFFFFF), Pal.c(0xFFE9ECF0), android.graphics.Shader.TileMode.CLAMP)
         c.drawRect(0f, top, w, h, fill); fill.shader = null
         val r = minOf(w, h - top) * 0.17f
         val cx = w / 2; val cy = top + (h - top) * 0.36f
@@ -194,14 +217,14 @@ class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom
         c.drawText(pg.glyph, cx - icon.measureText(pg.glyph) / 2, cy - gb.exactCenterY(), icon)
         c.restore()
         val t = fade(300, 600)
-        head.color = android.graphics.Color.argb((255 * t).toInt(), 20, 20, 24)
+        head.color = Pal.c(0xFF141418); head.alpha = (255 * t).toInt()
         c.drawText(pg.title, cx - head.measureText(pg.title) / 2, cy + r + 26f + 6f * (1f - t), head)
         val b = fade(550, 700)
-        body.color = android.graphics.Color.argb((255 * b).toInt(), 90, 95, 102)
+        body.color = Pal.c(0xFF5A5F66); body.alpha = (255 * b).toInt()
         listOf(pg.line1, pg.line2).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
         // page dots and how to move on
         val n = pages.size; val gap = 9f; val x0 = cx - (n - 1) * gap / 2
-        for (i in 0 until n) { fill.color = if (i == page) 0xFF2A69D3.toInt() else 0xFFC4C9D0.toInt(); c.drawCircle(x0 + i * gap, h - 26f, 2.6f, fill) }
+        for (i in 0 until n) { fill.color = if (i == page) 0xFF2A69D3.toInt() else Pal.c(0xFFC4C9D0); c.drawCircle(x0 + i * gap, h - 26f, 2.6f, fill) }
         body.color = 0xFF9AA0A8.toInt(); body.textSize = 9f
         val hint = if (page == n - 1) "Select to finish" else "Select: next   Menu: skip"
         c.drawText(hint, cx - body.measureText(hint) / 2, h - 10f, body); body.textSize = 10.5f
