@@ -105,7 +105,7 @@ internal fun Menus.downloadBest(t: Movies.Title, videoId: String, name: String) 
     pod.scope.launch {
         val r = runCatching {
             val (streams, torrents) = Movies.streams(t, videoId)
-            val s = streams.firstOrNull() ?: error(if (torrents > 0) "Only torrent streams \u2013 KeyPod skips those" else "No stream to download \u2013 add a source in Movies & TV \u2192 Add-ons")
+            val s = streams.firstOrNull { !it.url.startsWith("magnet:") } ?: error(if (torrents > 0) "Only torrent streams \u2013 those play but can't be saved yet" else "No stream to download \u2013 add a source in Movies & TV \u2192 Add-ons")
             val subs = Movies.pickSubs(streams.flatMap { it.subtitles }).let { all -> all.filter { it.lang == subLang }.ifEmpty { all.take(1) } }
             Movies.download(name, Movies.Stream(s.label, s.url, subs))
         }
@@ -125,9 +125,9 @@ internal fun Menus.streamsMenu(t: Movies.Title, videoId: String, name: String): 
             subLang = order[(order.indexOf(lang) + 1) % order.size]; refresh()
         } else null,
         if (streams.isEmpty() && torrents == 0) Item("No streams found", sub = if (t.source == Movies.ADDONS) "Stream add-ons go in Movies & TV \u2192 Add-ons" else null, arrow = false, enabled = false) {} else null,
-        if (torrents > 0) Item("$torrents torrent streams skipped", sub = "KeyPod only plays direct web streams", arrow = false, enabled = false) {} else null,
     ) + streams.map { s ->
         Item(s.label, arrow = false, onLong = {
+            if (s.url.startsWith("magnet:")) return@Item pod.toast("Torrent streams play, but can't be saved yet")
             val r = runCatching { Movies.download(name, Movies.Stream(s.label, s.url, chosen)) }
             pod.flash(r.exceptionOrNull()?.message ?: if (wifiWait()) "Waits for Wi-Fi" else "Downloading to Movies/KeyPod")
         }) {

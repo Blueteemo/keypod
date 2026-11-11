@@ -207,7 +207,7 @@ object Movies {
         }.sortedWith(compareBy<Episode> { if (it.season == 0) Int.MAX_VALUE else it.season }.thenBy { it.number })
     }
 
-    /** Streams for a title or episode id from every add-on; torrents are counted, not played. */
+    /** Streams for a title or episode id from every add-on: web streams first, then torrents (with their count). */
     suspend fun streams(t: Title, videoId: String = t.id): Pair<List<Stream>, Int> = coroutineScope {
         if (t.source == ARCHIVE) return@coroutineScope withContext(Dispatchers.IO) { archiveStreams(get("https://archive.org/metadata/${t.id}"), t.id) } to 0
         val subs = async { subtitles(t.type, videoId) }
@@ -219,17 +219,25 @@ object Movies {
                     if (!m.has("stream")) return@runCatching emptyList()
                     val s = JSONObject(withContext(Dispatchers.IO) { get("${base(a)}/stream/${t.type}/${Uri.encode(videoId)}.json") }).optJSONArray("streams") ?: JSONArray()
                     (0 until s.length()).map { s.getJSONObject(it) }.mapNotNull { st ->
-                        val url = st.optString("url")
-                        if (!url.startsWith("http")) { if (st.has("infoHash")) torrents.incrementAndGet(); return@mapNotNull null }
                         val label = listOf(st.optString("name"), st.optString("title").ifBlank { st.optString("description") }).filter { it.isNotBlank() }
                             .joinToString(" \u00b7 ").replace('\n', ' ').ifBlank { m.optString("name") }
-                        Stream(label, url)
+                        val url = st.optString("url")
+                        when {
+                            url.startsWith("http") -> Stream(label, url)
+                            // a torrent: played through the torrent engine, the add-on's own trackers first
+                            st.optString("infoHash").length >= 32 -> {
+                                torrents.incrementAndGet()
+                                val src = st.optJSONArray("sources")?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
+                                Stream("\u21C4 Torrent \u00b7 $label", Torrents.magnet(st.getString("infoHash"), st.optInt("fileIdx", -1).takeIf { it >= 0 }, t.name, src))
+                            }
+                            else -> null
+                        }
                     }
                 }.getOrDefault(emptyList())
             }
         }.flatMap { it.await() }
         val sl = subs.await()
-        found.map { Stream(it.label, it.url, sl) } to torrents.get()
+        found.sortedBy { it.url.startsWith("magnet:") }.map { Stream(it.label, it.url, sl) } to torrents.get()
     }
 
     private suspend fun subtitles(type: String, id: String): List<Sub> = coroutineScope {

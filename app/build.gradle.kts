@@ -14,8 +14,8 @@ android {
         minSdk = 26
         // shortcut: 34 keeps KEYCODE_BACK delivery (36 forces predictive back), raise with an OnBackInvokedCallback
         targetSdk = 34
-        versionCode = 45
-        versionName = "0.36.0"
+        versionCode = 46
+        versionName = "0.37.0"
         // genres, moods and search come from Last.fm; the key lives in the untracked local.properties (or LASTFM_API_KEY)
         val lastFmKey = rootProject.file("local.properties").takeIf { it.exists() }
             ?.let { f -> Properties().apply { f.inputStream().use(::load) }.getProperty("LASTFM_API_KEY") }
@@ -63,6 +63,8 @@ android {
     buildFeatures { buildConfig = true }
 
     packaging {
+        // the torrent engine's native library is ~15 MB per phone type: keep it compressed in the APK
+        jniLibs { useLegacyPackaging = true }
         resources {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
             excludes += "/META-INF/versions/**"
@@ -90,6 +92,10 @@ dependencies {
     implementation(libs.work.runtime.ktx)
     implementation(libs.documentfile)
     implementation(libs.core.ktx)
+    // BitTorrent for add-on torrent streams: the engine plus its native library for ARM phones
+    implementation("org.libtorrent4j:libtorrent4j:2.1.0-39")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-39")
+    implementation("org.libtorrent4j:libtorrent4j-android-arm:2.1.0-39")
     implementation(libs.coil)
     coreLibraryDesugaring(libs.desugar.jdk.libs.nio)
 

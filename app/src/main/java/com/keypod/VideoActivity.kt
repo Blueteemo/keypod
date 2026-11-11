@@ -48,7 +48,10 @@ class VideoActivity : Activity() {
             addView(cues, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL))
             addView(label, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM))
         })
-        player = ExoPlayer.Builder(this).build().also { it.setVideoSurfaceView(surface) }
+        // magnet links (add-on torrent streams) are read through the torrent engine, everything else as before
+        player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(androidx.media3.exoplayer.source.DefaultMediaSourceFactory(TorrentDataSource.Factory(androidx.media3.datasource.DefaultDataSource.Factory(this))))
+            .build().also { it.setVideoSurfaceView(surface) }
         player.addListener(object : Player.Listener {
             override fun onCues(c: androidx.media3.common.text.CueGroup) { cues.text = c.cues.joinToString("\n") { it.text ?: "" } }
             override fun onIsPlayingChanged(playing: Boolean) { if (playing) label.postDelayed({ if (player.isPlaying) label.alpha = 0f }, 3000) }
@@ -129,7 +132,7 @@ class VideoActivity : Activity() {
         getSharedPreferences("keypod", MODE_PRIVATE).edit().putLong(posKey, if (end) 0L else player.currentPosition).apply()
     }
 
-    override fun onDestroy() { scope.cancel(); player.release(); super.onDestroy() }
+    override fun onDestroy() { scope.cancel(); player.release(); if (intent.data?.scheme == "magnet") Torrents.release(); super.onDestroy() }
 
     companion object {
         const val EXTRA_ID = "id"

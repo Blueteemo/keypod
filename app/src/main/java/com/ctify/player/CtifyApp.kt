@@ -34,6 +34,7 @@ class CtifyApp : Application() {
         com.keypod.Podcasts.init(this)
         com.keypod.SearchPrefs.init(this)
         com.keypod.Tints.init(this)
+        com.keypod.Torrents.init(this)
         com.keypod.Pal.load(this)
         com.ctify.player.lastfm.LastFm.init(this)
         com.keypod.Direct.init(this)
