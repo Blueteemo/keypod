@@ -84,13 +84,13 @@ internal fun Menus.setupStyle(): ListScreen = step(uiText("Style")) {
 internal fun Menus.tour(): Screen {
     val blue = 0xFF58C7EF.toInt() to 0xFF2E6FB0.toInt()
     return Tour(listOf(
-        Tour.Page("\u266B", blue.first, blue.second, uiText("Your Music"), "Artists, albums, playlists and Cover Flow,", "sorted the iPod way."),
-        Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), "Stream and Search", uiText("Search, or Mix a genre, years and artist"), "in one row."),
-        Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", uiFormat("Press {0} to like, {1} to download.", keysFor(Act.LIKE, ""), keysFor(Act.DOWNLOAD, "")), uiFormat("Forgot a key? Hold {0} for Options.", keysFor(Act.BACK))),
-        Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), uiText("Radio"), "Thousands of live stations by genre or country,", "and a list of the songs you heard."),
-        Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), uiText("Styles"), "Dress KeyPod in Rockbox themes,", "fitted to your screen."),
-        Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), uiText("Offline Mode"), "Only the music on your phone,", "nothing goes online."),
-        Tour.Page("\u201C", 0xFF7FE0D6.toInt(), 0xFF1F9A8E.toInt(), uiText("Lyrics"), "On Now Playing press select twice", "for lyrics that follow the song."),
+        Tour.Page("\u266B", blue.first, blue.second, uiText("Your Music"), uiText("Artists, albums, playlists and Cover Flow,"), uiText("sorted the iPod way.")),
+        Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), uiText("Stream and Search"), uiText("Search, or Mix a genre, years and artist"), uiText("in one row.")),
+        Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), uiText("Liked and Downloads"), uiFormat("Press {0} to like, {1} to download.", keysFor(Act.LIKE, ""), keysFor(Act.DOWNLOAD, "")), uiFormat("Forgot a key? Hold {0} for Options.", keysFor(Act.BACK))),
+        Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), uiText("Radio"), uiText("Thousands of live stations by genre or country,"), uiText("and a list of the songs you heard.")),
+        Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), uiText("Styles"), uiText("Dress KeyPod in Rockbox themes,"), uiText("fitted to your screen.")),
+        Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), uiText("Offline Mode"), uiText("Only the music on your phone,"), uiText("nothing goes online.")),
+        Tour.Page("\u201C", 0xFF7FE0D6.toInt(), 0xFF1F9A8E.toInt(), uiText("Lyrics"), uiText("On Now Playing press select twice"), uiText("for lyrics that follow the song.")),
     )) { pod.back() }.also { it.welcome = true }
 }
 

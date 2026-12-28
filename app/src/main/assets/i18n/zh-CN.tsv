@@ -1007,7 +1007,7 @@ sorted the iPod way.	以 iPod 的方式排列。
 Press the key for	请按下对应按键
 Page {0} of {1}	第 {0} 页，共 {1} 页
  or hold {0}	 或长按 {0}
- or 	 或
+ or 	或
 D-pad	方向键
 D-pad {0}	方向键{0}
 Backspace	退格键
@@ -1026,7 +1026,7 @@ Enter	回车
 {0} uses fonts from the	{0} 使用以下字体：
 As {0}	账号：{0}
  ({0} waiting)	（{0} 条待发送）
-Press {0} to like, {1} to download.	按 {0} 收藏，按 {1} 下载。
+Press {0} to like, {1} to download.	按 {0} 喜欢歌曲，按 {1} 下载。
 Forgot a key? Hold {0} for Options.	忘记按键？长按 {0} 打开选项。
 Using {0}	当前使用 {0}
 Hold {0}	长按 {0}
@@ -1053,3 +1053,5 @@ Hits of the {0}	{0} 年代热门歌曲
 Songs from the {0}	来自 {0} 的歌曲
 {0} song	{0} 首歌曲
 {0} song after this	之后还有 {0} 首歌曲
+Liked and Downloads	喜欢与下载
+Back key	返回键
