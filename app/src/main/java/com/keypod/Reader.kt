@@ -64,7 +64,7 @@ class Reader(private val book: Books.Saved) : Custom(book.title) {
         }
         // where you are, like the iPod's notes reader
         val pct = if (l.size <= perPage) 100 else (100 * (first + perPage).coerceAtMost(l.size) / l.size)
-        val page = "Page ${first / perPage + 1} of ${(l.size + perPage - 1) / perPage}"
+        val page = uiFormat("Page {0} of {1}", first / perPage + 1, (l.size + perPage - 1) / perPage)
         c.drawText(page, 10f, h - 8f, small)
         val p = "$pct%"; c.drawText(p, w - 10f - small.measureText(p), h - 8f, small)
         small.color = 0xFFDDD8CC.toInt(); c.drawRect(60f + small.measureText(page) - 50f, h - 11f, w - 20f - small.measureText(p), h - 10f, small)

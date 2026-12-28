@@ -170,7 +170,7 @@ private fun Menus.radioMore(): ListScreen = menu(uiText("More")) {
                     Item(uiText("All Station Tags")) {
                         pod.push(menu(uiText("All Station Tags")) {
                             radio.tagIndex().getOrThrow().filter { it.count >= 10 }.sortedBy { it.name.lowercase() }.map { t ->
-                                Item(t.name.replaceFirstChar { it.uppercase() }, sub = "${t.count} stations") {
+                                Item(t.name.replaceFirstChar { it.uppercase() }, sub = uiFormat("{0} stations", t.count)) {
                                     pod.push(stations(t.name) { radio.search(StationQuery(tags = listOf(t.name), limit = 100)).getOrThrow() })
                                 }
                             }

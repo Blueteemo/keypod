@@ -1312,7 +1312,7 @@ class PodView(val app: MainActivity) : View(app) {
         val lines = if (radio != null) listOf(radio.name, st.track?.title ?: st.radioStatus.orEmpty(), st.track?.artist.orEmpty())
         else listOf(st.track!!.title, st.track.artist, chapterNow(st) ?: st.track.album)
         val ui = PlayerHub.ui.value
-        val count = if (radio != null) "Live radio" else if (ui.queueIds.isNotEmpty()) "${ui.currentIndex + 1} of ${ui.queueIds.size}" else ""
+        val count = if (radio != null) uiText("Live radio") else if (ui.queueIds.isNotEmpty()) uiFormat("{0} of {1}", ui.currentIndex + 1, ui.queueIds.size) else ""
         say(c, count, 8f, tb + 14f, small, ink(0xFF333333))
         if (t.mode == NowMode.LYRICS) return drawLyrics(c, t, st)
         val art = art()
@@ -1490,7 +1490,7 @@ class PodView(val app: MainActivity) : View(app) {
         small.color = Pal.c(0xFF333333)
         c.drawText(uiFormat("Step {0} of {1}", t.step + 1, t.steps.size), 8f, tb + 16f, small)
         text.color = Pal.c(0xFF000000)
-        val p = "Press the key for"
+        val p = uiText("Press the key for")
         c.drawText(p, (lw - text.measureText(p)) / 2, lh / 2 - 14f, text)
         val old = text.textSize; text.textSize = 18f; text.color = 0xFF2A69D3.toInt()
         c.drawText(uiText(step.second), (lw - text.measureText(uiText(step.second))) / 2, lh / 2 + 10f, text)

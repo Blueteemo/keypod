@@ -50,7 +50,7 @@ internal suspend fun Menus.movieRows(q: String): List<Item> =
         else titleRows(free.await(), free = true) + titleRows(adds.await())) + listOf(
             // wider nets: all video on the Archive (not only the curated films), and full uploads on YouTube
             Item(uiFormat("Everything on the Archive for {0}", "\u201C$q\u201D")) { pod.push(titles(uiText("Internet Archive")) { Movies.archive("title:(${q.replace(Regex("[():\"]"), " ")}) AND mediatype:movies", 100) }) },
-            Item("On YouTube: \u201C$q\u201D") { pod.push(songsFor(uiText("On YouTube"), "$q full", videos = true)) },
+            Item(uiFormat("On YouTube: “{0}”", q)) { pod.push(songsFor(uiText("On YouTube"), "$q full", videos = true)) },
         )
     }
 
@@ -87,8 +87,8 @@ internal fun Menus.titleRows(list: List<Movies.Title>, free: Boolean = false) = 
 
 internal fun Menus.seriesMenu(t: Movies.Title): ListScreen = menu(t.name, uiText("No episodes")) {
     Movies.episodes(t).groupBy { it.season }.map { (season, eps) ->
-        Item(if (season == 0) uiText("Specials") else "Season $season", sub = "${eps.size} episodes") {
-            pod.push(menu(if (season == 0) uiText("Specials") else "Season $season") {
+        Item(if (season == 0) uiText("Specials") else uiFormat("Season {0}", season), sub = uiFormat("{0} episodes", eps.size)) {
+            pod.push(menu(if (season == 0) uiText("Specials") else uiFormat("Season {0}", season)) {
                 eps.map { e ->
                     val name = "${t.name} S${season}E${e.number}"
                     Item("${e.number}. ${e.name}".trim(), onLong = { pod.push(menu(name) { listOf(Item(uiText("Download"), arrow = false) { pod.back(); downloadBest(t, e.id, name) }) }) }) { pod.push(streamsMenu(t, e.id, name)) }
@@ -120,7 +120,7 @@ internal fun Menus.streamsMenu(t: Movies.Title, videoId: String, name: String): 
     val lang = subLang?.takeIf { l -> l.isEmpty() || subs.any { it.lang == l } } ?: subs.firstOrNull()?.lang.orEmpty()
     val chosen = subs.sortedBy { if (it.lang == lang) 0 else 1 }.takeIf { lang.isNotEmpty() }.orEmpty()
     listOfNotNull(
-        if (subs.isNotEmpty()) Item(uiText("Subtitles: ") + Movies.langName(lang), sub = "${subs.size} " + if (subs.size == 1) "language" else "languages", arrow = false) {
+        if (subs.isNotEmpty()) Item(uiText("Subtitles: ") + Movies.langName(lang), sub = uiFormat("{0} languages", subs.size), arrow = false) {
             val order = listOf("") + subs.map { it.lang }
             subLang = order[(order.indexOf(lang) + 1) % order.size]; refresh()
         } else null,

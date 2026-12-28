@@ -102,7 +102,7 @@ internal fun Menus.songActions(t: Track, playlist: String? = null): ListScreen =
     val local = lib().filter { it.album == t.album && it.artist == t.artist && t.album.isNotBlank() }
     actions(t.title, { listOf(t) }, single = true, download = if (t.isStreamed() && yt != null && !isSaved(t)) DEFAULT_DOWNLOAD else null, like = t, artist = t.artist, album = if (local.size > 1) t.album to local else null) {
         listOfNotNull(
-            if (PlayerHub.playback.value?.track?.id == t.id) Item(uiText("Up Next"), sub = "${(PlayerHub.ui.value.queueIds.size - PlayerHub.ui.value.currentIndex - 1).coerceAtLeast(0)} songs after this") { pod.push(upNext()) } else null,
+            if (PlayerHub.playback.value?.track?.id == t.id) Item(uiText("Up Next"), sub = uiFormat("{0} songs after this", (PlayerHub.ui.value.queueIds.size - PlayerHub.ui.value.currentIndex - 1).coerceAtLeast(0))) { pod.push(upNext()) } else null,
             Item(uiFormat("Add to {0}", uiText(OTG)), arrow = false) { addAll(OTG, listOf(t)); done(uiFormat("Added to {0}", uiText(OTG))) },
             Item(uiText("Start Radio"), arrow = false) { startRadio(t) },
             if (yt != null) Item(uiText("Watch Music Video"), arrow = false) { pod.back(); playVideo(t.toYtSong()) } else null,
@@ -192,7 +192,7 @@ internal fun Menus.upNext(): ListScreen = menu(uiText("Up Next"), uiText("Nothin
     (pod.top as? ListScreen)?.takeIf { it.title == uiText("Up Next") && it.items.isEmpty() }?.sel = ui.currentIndex.coerceAtLeast(0) + if (later > 0) 1 else 0
     fun again() = pod.postDelayed({ (pod.top as? ListScreen)?.let { if (it.title == uiText("Up Next")) pod.load(it) } }, 250)
     listOfNotNull(
-        if (later > 0) Item(uiText("Clear Up Next"), sub = "$later " + (if (later == 1) "song" else "songs") + " after this one", arrow = false) {
+        if (later > 0) Item(uiText("Clear Up Next"), sub = uiFormat(if (later == 1) "{0} song after this" else "{0} songs after this", later), arrow = false) {
             for (i in ui.queueIds.size - 1 downTo ui.currentIndex + 1) PlayerHub.removeFromQueue(i)
             pod.flash(uiText("Cleared")); again()
         } else null,

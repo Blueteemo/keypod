@@ -16,7 +16,7 @@ internal fun Menus.hitList(title: String, load: suspend () -> List<Catalog.Hit>)
 internal fun Menus.hitPaged(title: String, load: suspend (String?) -> YtPage<Catalog.Hit>) =
     paged<YtSong>(title, uiText("Nothing found"), { n -> load(n).let { p -> YtPage(Catalog.playable(p.items), p.next) } }) { ytRows(it) }
 
-internal fun Menus.catalogArtistItem(r: Catalog.Ref) = Item(r.title, sub = "Artist \u00b7 " + r.sub, cover = r.cover,
+internal fun Menus.catalogArtistItem(r: Catalog.Ref) = Item(r.title, sub = uiFormat("Artist: {0}", r.sub), cover = r.cover,
     onLong = { pod.push(actions(r.title, { Catalog.playable(Catalog.artistTop(r.id).take(25)).map { it.toTrack() } })) }) { pod.push(catalogArtist(r.id, r.title)) }
 
 /** An artist: their hits, a radio of them and similar artists, the artists fans also like. */

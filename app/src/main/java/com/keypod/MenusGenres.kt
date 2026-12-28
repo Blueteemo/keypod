@@ -126,7 +126,7 @@ internal fun Menus.fmArtist(name: String): ListScreen = menu(name) {
         Item(uiText("Popular Songs")) { pod.push(songPages("$name Popular Songs") { p -> LastFm.artistTracks(name, p, 25) }) },
         Item(uiText("Albums")) { pod.push(menu(uiFormat("{0} Albums", name), uiText("None found")) { artistAlbums(name) }) },
         Item(uiText("Similar Artists"), sub = uiText("Closest first")) { pod.push(artistPages("Like $name") { p -> chunk(LastFm.similar(name, 250), p, 30) }) },
-        tag?.let { t -> Item("More ${t.replaceFirstChar { it.uppercase() }}", sub = uiText("Their genre")) { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
+        tag?.let { t -> Item(uiFormat("More {0}", t.replaceFirstChar { it.uppercase() }), sub = uiText("Their genre")) { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
     )
 }
 
@@ -142,7 +142,7 @@ internal fun Menus.tagGenres(): ListScreen = menu(uiText("Genres")) {
         val (n, t) = (MAIN_GENRES + GENRES.map { it to it.lowercase() }).random()
         pod.toast(n); pod.push(tagPage(n, t))
     }) + MAIN_GENRES.map { (n, t) -> Item(n, dot = Tints.genre(n)) { pod.push(tagPage(n, t)) } } +
-        Item(uiText("More Genres"), sub = "${GENRES.size} styles, A to Z") { pod.push(menu(uiText("More Genres")) { GENRES.sorted().map { g -> Item(uiText(g), dot = Tints.genre(g)) { pod.push(tagPage(g, g.lowercase())) } } }) }
+        Item(uiText("More Genres"), sub = uiFormat("{0} styles, A to Z", GENRES.size)) { pod.push(menu(uiText("More Genres")) { GENRES.sorted().map { g -> Item(uiText(g), dot = Tints.genre(g)) { pod.push(tagPage(g, g.lowercase())) } } }) }
 }
 
 internal fun Menus.moods(): ListScreen = menu(uiText("Moods")) { MOODS.map { (n, t) -> Item(uiText(n)) { pod.push(tagPage(n, t)) } } }

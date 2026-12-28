@@ -118,7 +118,7 @@ class Menus(internal val a: MainActivity) {
     /** Hold back (or your Options key): everything you can do here, each with its key, for when you forget them. */
     fun options() {
         if (pod.top.title == uiText("Options")) return
-        val holdBack = "Hold " + keysFor(Act.BACK)
+        val holdBack = uiFormat("Hold {0}", keysFor(Act.BACK))
         val under = pod.top
         pod.push(menu(uiText("Options")) {
             val st = PlayerHub.playback.value
@@ -304,18 +304,18 @@ class Menus(internal val a: MainActivity) {
                     }
                 })
             },
-        ) + Videos.active.map { (title, state) -> Item(title, sub = "Music video \u00b7 $state", arrow = false, enabled = false) {} }
+        ) + Videos.active.map { (title, state) -> Item(title, sub = uiFormat("Music video: {0}", uiText(state)), arrow = false, enabled = false) {} }
     }
 
     internal fun downloads(): ListScreen = menu(uiText("Downloads"), uiText("Nothing downloaded yet")) {
         val all = Downloads.all().first()
         val rows = all.map { d ->
             val state = when (d.state) {
-                DownloadState.QUEUED -> if (wifiWait()) "waiting for Wi-Fi" else "waiting"
-                DownloadState.RUNNING -> if (d.bytesTotal > 0) "${d.bytesDone * 100 / d.bytesTotal}%" else "saving"
+                DownloadState.QUEUED -> if (wifiWait()) uiText("waiting for Wi-Fi") else uiText("waiting")
+                DownloadState.RUNNING -> if (d.bytesTotal > 0) "${d.bytesDone * 100 / d.bytesTotal}%" else uiText("saving")
                 DownloadState.DONE -> null
-                DownloadState.FAILED -> "failed"
-                DownloadState.SKIPPED -> "skipped"
+                DownloadState.FAILED -> uiText("failed")
+                DownloadState.SKIPPED -> uiText("skipped")
             }
             Item(d.title + (state?.let { " ($it)" } ?: ""), arrow = false) {
                 val t = d.trackId?.let(repo::trackById)

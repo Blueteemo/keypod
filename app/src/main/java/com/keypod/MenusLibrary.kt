@@ -19,7 +19,7 @@ internal suspend fun Menus.musicOnly(): List<Track> {
 internal fun Menus.genres(): ListScreen = menu(uiText("Genres"), uiText("No genres \u2013 your songs have no genre tags")) {
     val info = infos()
     musicOnly().groupBy { info[it.id]?.genre }.filterKeys { it != null }.toSortedMap(compareBy { sortKey(it!!) }).map { (g, t) ->
-        Item(g!!, sub = "${t.size} " + if (t.size == 1) "song" else "songs", dot = Tints.genre(g), onLong = { pod.push(actions(g, { t.shuffled() })) }) { pod.push(albums(g, t)) }
+        Item(g!!, sub = uiFormat(if (t.size == 1) "{0} song" else "{0} songs", t.size), dot = Tints.genre(g), onLong = { pod.push(actions(g, { t.shuffled() })) }) { pod.push(albums(g, t)) }
     }
 }
 
@@ -104,7 +104,7 @@ internal fun Menus.audiobooksMenu(): ListScreen = menu(uiText("Audiobooks")) {
 /** one book: picks up at the chapter and second you stopped */
 internal fun Menus.bookItem(title: String, chapters: List<Track>): Item {
     val at = Podcasts.lastChapter(title)?.let { id -> chapters.indexOfFirst { it.id == id } } ?: -1
-    return Item(title, sub = chapters[0].artist + if (at >= 0 && chapters.size > 1) " \u00b7 chapter ${at + 1} of ${chapters.size}" else "", cover = chapters[0].coverUri,
+    return Item(title, sub = chapters[0].artist + if (at >= 0 && chapters.size > 1) uiFormat(" - chapter {0} of {1}", at + 1, chapters.size) else "", cover = chapters[0].coverUri,
         onLong = { pod.push(actions(title, { chapters })) }) { pod.push(bookMenu(title, chapters)) }
 }
 
