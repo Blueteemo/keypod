@@ -73,7 +73,7 @@ internal fun Menus.hitsMenu(title: String, get: suspend () -> List<YtSong>): Lis
 
 internal fun Menus.genresAndMoods(): ListScreen = menu(uiText("Genres & Moods")) {
     YouTubeSource.moodsAndGenres().map { c -> Item(c.title) { pod.push(genrePage(c)) } } +
-        Item(uiText("More Genres"), sub = "${GENRES.size} styles, from Acid Jazz to Zydeco") { pod.push(moreGenres()) }
+        Item(uiText("More Genres"), sub = uiFormat("{0} styles, from Acid Jazz to Zydeco", GENRES.size)) { pod.push(moreGenres()) }
 }
 
 /** A genre or mood: its top songs (from its featured playlists), then each of its shelves. */
@@ -81,7 +81,7 @@ internal fun Menus.genrePage(c: YtCategory): ListScreen = menu(c.title, uiText("
     val shelves = YtSearch.category(c)
     val lists = shelves.flatMap { it.playlists }
     listOfNotNull(
-        if (lists.isNotEmpty()) Item(uiText("Top Songs"), sub = "From ${minOf(6, lists.size)} of its best playlists", onLong = {
+        if (lists.isNotEmpty()) Item(uiText("Top Songs"), sub = uiFormat("From {0} of its best playlists", minOf(6, lists.size)), onLong = {
             pod.push(actions(uiFormat("{0} Top Songs", c.title), { hits(lists).map { it.toTrack() } }))
         }) { pod.push(hitsMenu(uiFormat("{0} Top Songs", c.title)) { hits(lists) }) } else null,
     ) + shelves.map { s -> shelfItem(s) } +
@@ -130,7 +130,7 @@ internal suspend fun Menus.onlineRows(q: String, local: List<com.ctify.player.da
     val mine = local.distinctBy { (it.artist + "|" + it.title).lowercase() }
     trackRows(mine.take(4), artist = true) +
         listOfNotNull(if (mine.size > 4) Item(uiText("On This Phone"), sub = uiFormat("{0} songs", mine.size)) { pod.push(songs(uiText("On This Phone"), mine)) } else null) +
-        artists.await().take(3).map { r -> Item(r.name, sub = "Artist \u00b7 ${r.subtitle}", cover = r.thumbnail, onLong = {
+        artists.await().take(3).map { r -> Item(r.name, sub = uiFormat("Artist: {0}", r.subtitle), cover = r.thumbnail, onLong = {
             pod.push(actions(r.name, { com.ctify.player.youtube.YtBrowse.artist(r).topSongs?.let { id -> YouTubeSource.playlistSongs(id).map { it.toTrack() } }.orEmpty() }))
         }) { pod.push(artistPage(r)) } } +
         ytRows(s?.items.orEmpty().take(10)) +

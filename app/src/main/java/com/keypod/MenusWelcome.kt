@@ -75,7 +75,7 @@ internal fun Menus.setupYours(): ListScreen = step(uiText("Yours \u00B7 6/7")) {
 internal fun Menus.setupStyle(): ListScreen = step(uiText("Style")) {
     val st = a.styles
     listOf(
-        Item(uiText("iPod Classic"), sub = if (st.current == null) uiText("Using it now") else "Using " + (st.find(st.current)?.name ?: "iPod Classic"), arrow = false) { a.applyStyle(null); refresh() },
+        Item(uiText("iPod Classic"), sub = if (st.current == null) uiText("Using it now") else uiFormat("Using {0}", st.find(st.current)?.name ?: "iPod Classic"), arrow = false) { a.applyStyle(null); refresh() },
         Item(uiText("Get Styles"), sub = uiText("Rockbox themes, fitted to your screen")) { pod.push(getStyles()) },
     )
 }
@@ -86,7 +86,7 @@ internal fun Menus.tour(): Screen {
     return Tour(listOf(
         Tour.Page("\u266B", blue.first, blue.second, uiText("Your Music"), "Artists, albums, playlists and Cover Flow,", "sorted the iPod way."),
         Tour.Page("\u2315", 0xFF8FD16A.toInt(), 0xFF3F8F2F.toInt(), "Stream and Search", uiText("Search, or Mix a genre, years and artist"), "in one row."),
-        Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", "Press " + keysFor(Act.LIKE, "") + " to like, " + keysFor(Act.DOWNLOAD, "") + " to download.", "Forgot a key? Hold " + keysFor(Act.BACK) + " for Options."),
+        Tour.Page("\u2665", 0xFFFF8A9E.toInt(), 0xFFD0204A.toInt(), "Liked and Downloads", uiFormat("Press {0} to like, {1} to download.", keysFor(Act.LIKE, ""), keysFor(Act.DOWNLOAD, "")), uiFormat("Forgot a key? Hold {0} for Options.", keysFor(Act.BACK))),
         Tour.Page("\u25C9", 0xFFFFC46B.toInt(), 0xFFE07B12.toInt(), uiText("Radio"), "Thousands of live stations by genre or country,", "and a list of the songs you heard."),
         Tour.Page("\u25D0", 0xFFC59BFF.toInt(), 0xFF6B3FC0.toInt(), uiText("Styles"), "Dress KeyPod in Rockbox themes,", "fitted to your screen."),
         Tour.Page("\u2601", 0xFFB7C2CF.toInt(), 0xFF5E6B7A.toInt(), uiText("Offline Mode"), "Only the music on your phone,", "nothing goes online."),
@@ -109,6 +109,6 @@ internal fun Menus.setupDone(): ListScreen = step(uiText("Ready \u00B7 7/7")) {
         "Previous / next" to keysFor(Act.PREV, "Left").let { p -> "$p / " + keysFor(Act.NEXT, "Right") },
         "Like" to keysFor(Act.LIKE, ""),
         "Download" to keysFor(Act.DOWNLOAD, ""),
-        "Options (forgot a key?)" to "Hold " + keysFor(Act.BACK),
+        "Options (forgot a key?)" to uiFormat("Hold {0}", keysFor(Act.BACK)),
     ).map { (what, keys) -> Item(uiText(what), sub = keys, arrow = false, enabled = false) {} }
 }

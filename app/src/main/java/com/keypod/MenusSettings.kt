@@ -231,7 +231,7 @@ fun Menus.fontsPrompt(s: Style): ListScreen = menu(uiText("Fonts Needed")) {
             }
         },
         Item(uiText("Use Without"), arrow = false) { pod.back() },
-        Item("${s.name} uses fonts from the", arrow = false, enabled = false) {},
+        Item(uiFormat("{0} uses fonts from the", s.name), arrow = false, enabled = false) {},
         Item(uiText("Rockbox font pack; without it"), arrow = false, enabled = false) {},
         Item(uiText("KeyPod uses similar fonts."), arrow = false, enabled = false) {},
     )
@@ -244,8 +244,8 @@ internal fun Menus.keybinds(next: (() -> Unit)?): ListScreen = menu(if (next != 
     val welcome = next != null
     listOfNotNull(next?.let { Item(uiText("Continue"), sub = uiText("Select an action below to give it another key")) { it() } }) +
         LearnKeys.ALL.map { (act, label) ->
-            val keys = keysFor(act, "").ifEmpty { "No key" } + when (act) { Act.BACK -> " (hold: Options)"; Act.SELECT -> " (hold: song menu)"; Act.OPTIONS -> " \u00b7 or hold " + keysFor(Act.BACK); else -> "" }
-            Item(label, sub = keys, arrow = false) { pod.push(LearnKeys(listOf(act to label), merge = true).also { it.welcome = welcome }) }
+            val keys = keysFor(act, "").ifEmpty { uiText("No key") } + when (act) { Act.BACK -> uiText(" (hold: Options)"); Act.SELECT -> uiText(" (hold: song menu)"); Act.OPTIONS -> uiFormat(" or hold {0}", keysFor(Act.BACK)); else -> "" }
+            Item(uiText(label), sub = keys, arrow = false) { pod.push(LearnKeys(listOf(act to label), merge = true).also { it.welcome = welcome }) }
         } + listOf(
             Item(uiText("Learn All Keys"), sub = uiText("Press each button once, hold one to skip")) { pod.push(LearnKeys().also { it.welcome = welcome }) },
             Item(uiText("Reset to Default Keys"), arrow = false) { c.learned = emptyMap(); refresh(); pod.flash(uiText("Default keys")) },
@@ -259,22 +259,30 @@ internal fun Menus.keysFor(act: Act, dpad: String = "D-pad"): String {
     val names = codes.filter { k -> android.view.KeyEvent.keyCodeToString(k).let { !it.contains("DPAD") && !it.contains("MEDIA") && !it.contains("ESCAPE") && !it.contains("NUMPAD") } }
         .filter { k -> c.profile == Profile.KEYPAD || k !in android.view.KeyEvent.KEYCODE_0..android.view.KeyEvent.KEYCODE_9 && k != android.view.KeyEvent.KEYCODE_STAR && k != android.view.KeyEvent.KEYCODE_POUND }
         .map(::keyName).distinct()
-    return names.take(2).joinToString(" or ").ifEmpty { if (dpad.isEmpty()) "" else if (dpad == "D-pad") dpad else "D-pad $dpad".lowercase().replaceFirstChar { it.uppercase() } }
+    return names.take(2).joinToString(uiText(" or ")).ifEmpty { if (dpad.isEmpty()) "" else if (dpad == "D-pad") uiText("D-pad") else uiFormat("D-pad {0}", uiText(dpad)) }
 }
 
 internal fun Menus.keyName(code: Int): String = when (code) {
-    android.view.KeyEvent.KEYCODE_DEL -> "Backspace"
+    android.view.KeyEvent.KEYCODE_DEL -> uiText("Backspace")
     android.view.KeyEvent.KEYCODE_STAR -> "*"
     android.view.KeyEvent.KEYCODE_POUND -> "#"
-    android.view.KeyEvent.KEYCODE_SOFT_LEFT -> "Left soft key"
-    android.view.KeyEvent.KEYCODE_SOFT_RIGHT -> "Right soft key"
-    else -> android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() }
+    android.view.KeyEvent.KEYCODE_SOFT_LEFT -> uiText("Left soft key")
+    android.view.KeyEvent.KEYCODE_SOFT_RIGHT -> uiText("Right soft key")
+    android.view.KeyEvent.KEYCODE_DPAD_DOWN -> uiText("Dpad down")
+    android.view.KeyEvent.KEYCODE_DPAD_UP -> uiText("Dpad up")
+    android.view.KeyEvent.KEYCODE_DPAD_LEFT -> uiText("Dpad left")
+    android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> uiText("Dpad right")
+    android.view.KeyEvent.KEYCODE_DPAD_CENTER -> uiText("Dpad center")
+    android.view.KeyEvent.KEYCODE_BACK -> uiText("Back")
+    android.view.KeyEvent.KEYCODE_MENU -> uiText("Menu")
+    android.view.KeyEvent.KEYCODE_ENTER -> uiText("Enter")
+    else -> uiText(android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() })
 }
 
 internal fun Menus.sensitivity(): ListScreen = menu(uiText("Wheel Sensitivity")) {
     val c = a.controls
     (1..10).map { n ->
-        val name = when (n) { 1 -> " (lowest)"; 5 -> " (default)"; 10 -> " (highest)"; else -> "" }
+        val name = when (n) { 1 -> uiText(" (lowest)"); 5 -> uiText(" (default)"); 10 -> uiText(" (highest)"); else -> "" }
         Item((if (n == c.sensitivity) "\u2713 " else "") + "$n$name", arrow = false) { c.sensitivity = n; refresh(); pod.flash(uiFormat("Sensitivity {0}", n)) }
     }.reversed()
 }.also { it.sel = 10 - a.controls.sensitivity }
@@ -319,7 +327,7 @@ internal fun Menus.listenBrainzMenu(): ListScreen = menu("ListenBrainz") {
         Item(uiText("Your listens show on your"), arrow = false, enabled = false) {},
         Item(uiText("ListenBrainz page (free)."), arrow = false, enabled = false) {},
     ) else listOf(
-        Item(uiText("Sending: ") + if (s.sending) uiText("On") else uiText("Off"), sub = "As ${s.user}" + if (s.queued > 0) " \u00b7 ${s.queued} waiting" else "", arrow = false) { lb.setSending(!s.sending); refresh() },
+        Item(uiText("Sending: ") + if (s.sending) uiText("On") else uiText("Off"), sub = uiFormat("As {0}", s.user) + if (s.queued > 0) uiFormat(" ({0} waiting)", s.queued) else "", arrow = false) { lb.setSending(!s.sending); refresh() },
         Item(uiText("Disconnect"), arrow = false) { lb.disconnect(); refresh() },
     )
 }

@@ -38,7 +38,7 @@ internal fun Menus.discoverRows(): List<Item> = listOf(
 )
 
 internal fun Menus.decadeHits() = DECADES.reversed().map { d ->
-    Item("Hits of the ${shortDecade(d)}") { pod.push(hitsMenu("Hits of the ${shortDecade(d)}") { hitsFor("${shortDecade(d)} hits") }) }
+    Item(uiFormat("Hits of the {0}", shortDecade(d))) { pod.push(hitsMenu(uiFormat("Hits of the {0}", shortDecade(d))) { hitsFor("${shortDecade(d)} hits") }) }
 }
 
 internal fun Menus.shelf(title: String, get: suspend () -> List<YtPlaylistRef>) = menu(title, uiText("Nothing here")) {
@@ -92,7 +92,7 @@ internal suspend fun Menus.artistRows(ref: com.ctify.player.youtube.YtArtistRef,
         if (ar.albums.isNotEmpty()) Item(uiText("Albums"), sub = "${ar.albums.size} \u00b7 " + listOfNotNull(ar.albums.lastOrNull()?.year, ar.albums.firstOrNull()?.year).distinct().joinToString("\u2013")) { pod.push(releases(uiText("Albums"), ar.albums)) } else null,
         if (ar.singles.isNotEmpty()) Item(uiText("Singles & EPs"), sub = "${ar.singles.size}") { pod.push(releases(uiText("Singles & EPs"), ar.singles)) } else null,
         ar.topSongs?.let { id -> Item(uiText("Top Songs")) { pod.push(menu(uiText("Top Songs"), uiText("No songs")) { YouTubeSource.playlistSongs(id).let { l -> listHead(l.map { it.toTrack() }) + ytRows(l) } }) } },
-        if (ar.albums.isNotEmpty()) Item(uiText("Download Discography"), sub = "All ${ar.albums.size} albums") { pod.push(discography(ref.name, ar.albums)) } else null,
+        if (ar.albums.isNotEmpty()) Item(uiText("Download Discography"), sub = uiFormat("All {0} albums", ar.albums.size)) { pod.push(discography(ref.name, ar.albums)) } else null,
     )
 }
 
@@ -101,7 +101,7 @@ internal fun Menus.discography(name: String, albums: List<com.ctify.player.youtu
     val all = coroutineScope { albums.map { r -> async { runCatching { YouTubeSource.album(r.playlistId) }.getOrNull() } }.mapNotNull { it.await() } }
     val songs = all.sumOf { it.songs.size }
     listOf(
-        Item(uiFormat("Download {0} Songs", songs), sub = "${all.size} albums by $name", arrow = false) {
+        Item(uiFormat("Download {0} Songs", songs), sub = uiFormat("{0} albums by {1}", all.size, name), arrow = false) {
             pod.back()
             pod.scope.launch { pod.flash(queued(all.sumOf { Downloads.enqueue(it.songs, it) })) }
         },
@@ -298,7 +298,7 @@ internal suspend fun Menus.searchRows(q: String): List<Item> {
     if (years == null) return onlineRows(q, local)
     // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
     val s = runCatching { coroutineScope { datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId } } }
-    return listOf(Item("Songs from the ${f.scope}", sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) "None found \u2013 try other words" else null, arrow = false, enabled = false) {}) +
+    return listOf(Item(uiFormat("Songs from the {0}", uiText(f.scope)), sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) uiText("None found – try other words") else null, arrow = false, enabled = false) {}) +
         trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) +
         listOf(Item(uiFormat("Everything for {0}", "\u201C$q\u201D"), sub = uiText("Without the years")) { pod.push(menu(uiText("Search"), uiText("Nothing found")) { onlineRows(q, emptyList()) }) })
 }
