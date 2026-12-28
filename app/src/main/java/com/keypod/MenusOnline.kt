@@ -298,7 +298,7 @@ internal suspend fun Menus.searchRows(q: String): List<Item> {
     if (years == null) return onlineRows(q, local)
     // dated songs, each found on YouTube (in parallel, keeping Apple's popularity order)
     val s = runCatching { coroutineScope { datedSongs(q, years).take(25).map { d -> async { com.ctify.player.recommend.SongRadio.find(d.artist, d.title, d.durationMs) } }.mapNotNull { it.await() }.distinctBy { it.videoId } } }
-    return listOf(Item(uiFormat("Songs from the {0}", uiText(f.scope)), sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) uiText("None found – try other words") else null, arrow = false, enabled = false) {}) +
+    return listOf(Item(uiFormat("Songs from the {0}", uiText(f.scope.orEmpty())), sub = if (s.getOrNull().isNullOrEmpty() && local.isEmpty()) uiText("None found – try other words") else null, arrow = false, enabled = false) {}) +
         trackRows(local, artist = true) + ytRows(s.getOrDefault(emptyList())) +
         listOf(Item(uiFormat("Everything for {0}", "\u201C$q\u201D"), sub = uiText("Without the years")) { pod.push(menu(uiText("Search"), uiText("Nothing found")) { onlineRows(q, emptyList()) }) })
 }
