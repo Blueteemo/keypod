@@ -16,6 +16,7 @@ for src, translated in rows:
 
 used = []
 for path in (root / "java/com/keypod").glob("*.kt"):
+    assert not re.search(r"\bui(?:Text|Format)[A-Za-z0-9_]+", path.read_text()), path.name
     for match in re.finditer(r'\bui(?:Text|Format)\("((?:\\.|[^"\\\n])*)"', path.read_text()):
         key = re.sub(r"\\u([0-9A-Fa-f]{4})", lambda m: chr(int(m[1], 16)), match[1])
         assert key in catalog, (path.name, key)

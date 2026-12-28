@@ -318,7 +318,7 @@ class Menus(internal val a: MainActivity) {
                 DownloadState.SKIPPED -> "skipped"
             }
             Item(d.title + (state?.let { " ($it)" } ?: ""), arrow = false) {
-                val t = d.trackId?.let(repo::uiTextackById)
+                val t = d.trackId?.let(repo::trackById)
                 when {
                     t != null -> play(listOf(t), 0)
                     d.state == DownloadState.FAILED -> { Downloads.retryFailed(); pod.flash(uiText("Retrying")) }

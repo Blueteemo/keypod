@@ -35,6 +35,19 @@ jobs:
         run: ./gradlew :app:testKeypadDebugUnitTest :app:assembleKeypadDebug --no-daemon
         env:
           LASTFM_API_KEY: ''
+      - name: Summarize unit test results
+        run: |
+          python3 - <<'PYTHON'
+          import pathlib, xml.etree.ElementTree as ET
+          files = list(pathlib.Path('app/build/test-results/testKeypadDebugUnitTest').glob('TEST-*.xml'))
+          assert files, 'Missing unit test results'
+          roots = [ET.parse(f).getroot() for f in files]
+          totals = {name: sum(int(r.get(name, 0)) for r in roots) for name in ('tests', 'failures', 'errors', 'skipped')}
+          print(totals)
+          assert totals['tests'] > 0 and totals['errors'] == totals['failures'] == 0
+          with open(__import__('os').environ['GITHUB_STEP_SUMMARY'], 'a') as out:
+              out.write(f'Keypad unit tests: {totals}\n')
+          PYTHON
       - name: Compute APK checksum
         working-directory: app/build/outputs/apk/keypad/debug
         run: sha256sum *.apk > SHA256SUMS.txt
