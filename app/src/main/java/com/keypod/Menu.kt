@@ -218,10 +218,10 @@ class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom
         c.restore()
         val t = fade(300, 600)
         head.color = Pal.c(0xFF141418); head.alpha = (255 * t).toInt()
-        c.drawText(uiText(pg.title), cx - head.measureText(uiText(pg.title)) / 2, cy + r + 26f + 6f * (1f - t), head)
+        c.drawText(pg.title, cx - head.measureText(pg.title) / 2, cy + r + 26f + 6f * (1f - t), head)
         val b = fade(550, 700)
         body.color = Pal.c(0xFF5A5F66); body.alpha = (255 * b).toInt()
-        listOf(uiText(pg.line1), uiText(pg.line2)).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
+        listOf(pg.line1, pg.line2).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
         // page dots and how to move on
         val n = pages.size; val gap = 9f; val x0 = cx - (n - 1) * gap / 2
         for (i in 0 until n) { fill.color = if (i == page) 0xFF2A69D3.toInt() else Pal.c(0xFFC4C9D0); c.drawCircle(x0 + i * gap, h - 26f, 2.6f, fill) }

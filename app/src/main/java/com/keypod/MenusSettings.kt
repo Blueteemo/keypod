@@ -273,7 +273,7 @@ internal fun Menus.keyName(code: Int): String = when (code) {
     android.view.KeyEvent.KEYCODE_DPAD_LEFT -> uiText("Dpad left")
     android.view.KeyEvent.KEYCODE_DPAD_RIGHT -> uiText("Dpad right")
     android.view.KeyEvent.KEYCODE_DPAD_CENTER -> uiText("Dpad center")
-    android.view.KeyEvent.KEYCODE_BACK -> uiText("Back")
+    android.view.KeyEvent.KEYCODE_BACK -> uiText("Back key")
     android.view.KeyEvent.KEYCODE_MENU -> uiText("Menu")
     android.view.KeyEvent.KEYCODE_ENTER -> uiText("Enter")
     else -> uiText(android.view.KeyEvent.keyCodeToString(code).removePrefix("KEYCODE_").replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() })
