@@ -1,0 +1,1005 @@
+# KeyPod application UI only. English source<TAB>Simplified Chinese.
+ (hold: Options)	（长按打开选项）
+ (hold: song menu)	（长按打开歌曲菜单）
+ for Options.	打开选项。
+ on Now Playing	（正在播放界面）
+ or hold 	或长按
+**Artist** lights up: leave Any artist, or pick one of the genre's best known, or Type a Name…; press {SELECT}. The mix opens as “Rock 90s–2000s”.	**艺人** 高亮后保留不限艺人，或选择知名艺人，也可输入名称，最后按 {SELECT}。即会打开“摇滚 90–00 年代”的列表。
+**Audio Quality** (in the same section) is for streaming, not for saved songs.	同一区域中的 **音质** 设置针对在线播放，不影响已保存歌曲。
+**From** lights up: turn to **90s**, press {SELECT}.	**起始年代** 高亮后转到 **90 年代**，按 {SELECT}。
+**Go back to Movies & TV** with {BACK}. Its catalogues are new rows there. Open any film: the streams from all your add-ons are listed, {SELECT} plays one, holding {SELECT} downloads it to `Movies/KeyPod`.	按 {BACK} **返回电影与电视**，即可看到新增目录。打开任意影片后会列出所有插件的播放源，按 {SELECT} 播放，长按 {SELECT} 则下载至 `Movies/KeyPod`。
+**Hold {SELECT}** on one to read what it does and its address.	**长按 {SELECT}** 查看插件功能和地址。
+**Key Test** (also in Controls) shows what each key sends, if one does nothing.	控制中的 **按键测试** 可查看各按键发送的信号，便于排查无响应的按键。
+**Narrow it down.** The **Show** row rolls in place: All, Streams, Catalogues or Subtitles. Or select **Search Add-ons…** and type a name or a word like “anime” or “subtitles”.	**缩小范围。** 在 **显示** 项目中切换全部、播放源、目录或字幕；也可选择 **搜索插件…**，输入名称或关键字。
+**Open Movies & TV → Add-ons → Browse Add-ons.** Stremio's official list comes first, then the community list (several hundred).	**打开 电影与电视 → 扩展插件 → 浏览插件。** Stremio 官方列表位于最前，随后是数百个社区插件。
+**Player Options** sets how Now Playing is fitted: the theme's own layout, or KeyPod's layout in the theme's colours.	**播放器选项** 可设置正在播放界面的适配方式：使用主题自有布局，或使用主题配色下的 KeyPod 布局。
+**Press {SELECT}** to install it. **Installed <name>** means it worked; a ✓ marks it in the list from then on.	**按 {SELECT}** 安装插件。显示 **已安装 <名称>** 即为成功，插件列表中也会出现 ✓。
+**Remove** an add-on: hold {SELECT} on it in Add-ons. **Reset to Defaults** brings back just Cinemeta and OpenSubtitles.	在扩展插件中长按 {SELECT} 可 **移除** 插件。**恢复默认** 后仅保留 Cinemeta 和 OpenSubtitles。
+**Reset Keys** goes back to the phone's defaults.	选择 **重置按键** 可恢复手机默认配置。
+**Settings → Downloads → Wi-Fi Only** holds downloads until you're on Wi-Fi; a note says “Waits for Wi-Fi”.	启用 **设置 → 下载 → 仅 Wi-Fi** 时，下载会等待 Wi-Fi，界面显示“等待 Wi-Fi”。
+**Settings → Menu Size**: Compact, Standard or Large rows.	**设置 → 菜单字号**：紧凑、标准或大。
+**To** lights up. It only offers the 90s and later: turn to **2000s**, press {SELECT}. (Leave it on 90s for just the 90s.)	**结束年代** 高亮，只提供 90 年代及之后的选项。转到 **00 年代**，按 {SELECT}。若只希望收听 90 年代音乐则保留原值。
+**iPod Classic** at the top goes back to the normal look.	选择顶部的 **iPod Classic** 恢复默认外观。
+10 bands, turn to set	10 段频率，转动以调节
+20,000 free audiobooks	两万部免费有声读物
+8D Audio	8D 音效
+8D Audio: 	8D 音效：
+A key does nothing	按键无响应
+A note says it's downloading. Saved songs show ↓ at the end of their row and are in **Music → Downloads**.	提示会显示正在下载。下载完成后项目末尾出现 ↓，并可在 **音乐 → 下载** 中找到。
+A note says “Offline: only music on your phone”.	界面会提示“离线：仅播放手机中的音乐”。
+A playlist's or genre's colour.	播放列表或流派的颜色。
+A quick list for right now: the song menu's Add to On-The-Go. Clear it when you're done.	临时播放列表：歌曲菜单中选择加入即时播放列表，使用完毕后可清空。
+A short tour, 7 pages	7 页功能简介
+A small genre in a short range has little to offer. Widen the years or pick Any artist.	较小众的流派加上较窄的年代范围可能没有足够结果。可扩大年代范围或选择不限艺人。
+AAC 128k	AAC 128k
+About	关于
+Above 1080p saves as WebM (VP9)	高于 1080p 时保存为 WebM（VP9）
+Access · 5/7	访问权限 5/7
+Account	账户
+Add Library…	添加书库…
+Add Show by Address…	通过地址添加节目…
+Add a Movies & TV Add-on	添加影视插件
+Add to Playlist	加入播放列表
+Add to Queue	加入播放队列
+Add to {0}	加入 {0}
+Add-on Address	插件地址
+Add-ons	扩展插件
+Add-ons bring more films and shows into Movies & TV: lists to browse, posters and episode lists, the video itself, and subtitles. They are Stremio's add-ons, the same ones the Stremio app uses, and KeyPod lists them for you.	扩展插件为电影与电视提供更多影片、浏览目录、海报、剧集列表、播放源和字幕。这些插件与 Stremio 使用的插件相同，KeyPod 会将它们列出来。
+Added to queue	已加入播放队列
+Added to {0}	已加入 {0}
+Added {0}	已添加 {0}
+Ahead 30 Seconds	前进 30 秒
+Album	专辑
+Albums	专辑
+Albums & Singles	专辑与单曲
+All	全部
+All Albums for {0}	{0} 的全部专辑
+All Categories	所有分类
+All Genres	所有流派
+All Music Videos for {0}	{0} 的全部音乐视频
+All Playlists for {0}	{0} 的全部播放列表
+All Songs	所有歌曲
+All Songs for {0}	{0} 的全部歌曲
+All Station Tags	所有电台标签
+All Stations	所有电台
+All genres, all countries, station tags	所有流派、国家及电台标签
+All results for {0}	{0} 的全部结果
+All {0} albums	全部 {0} 张专辑
+All {0} on Your Phone	本机全部 {0} 项
+Allow	允许
+Allow music access to see your songs	允许访问音乐以显示歌曲
+Allow notifications for KeyPod too: the player in the notification keeps it running and gives you controls on the lock screen.	同时为 KeyPod 开启通知：通知中的播放器有助于保持运行，并可在锁屏界面控制播放。
+Already downloading	已在下载
+Already installed	已安装
+Already on your phone	手机中已有此内容
+Also Search	同时搜索
+Also: select twice on Now Playing	也可在正在播放界面按两次选择键
+Alternative	另类
+Ambient	氛围
+An add-on that isn't listed	未列出的插件
+Any	不限
+Any OPDS catalog address	任意 OPDS 书目地址
+Any artist	不限艺人
+Any country	不限国家或地区
+Any genre	不限流派
+Any genre, picked at random	从任意流派随机选择
+Any network	任意网络
+Any podcast feed (RSS) link, private ones too.	任意播客 RSS 订阅链接，包括私有源
+Any podcast feed (RSS), private ones too	任意播客 RSS 订阅源，包括私有源
+Any station at all.	任意电台
+Any years	不限年代
+Anywhere	任意界面
+Apps	应用
+Artist	艺人
+Artist · 	艺人：
+Artists	艺人
+Artists, albums, playlists and Cover Flow,	艺人、专辑、播放列表及封面浏览，
+Artwork	封面画质
+Artwork: 	封面画质：
+At the bottom: what's playing.	底部显示当前播放内容。
+Audio Quality	音质
+Audiobooks	有声读物
+Audiobooks and Books	有声读物与电子书
+Audiobooks for {0}	{0} 的有声读物
+Back	返回
+Back / menu	返回或菜单
+Back 15 Seconds	后退 15 秒
+Back Up Now	立即备份
+Back in **Add-ons**, a **Paste Address** row is waiting with the copied link: select it.	返回 **扩展插件** 后将出现 **粘贴地址** 项目，选择即可。
+Back in KeyPod, set **Settings → Wheel Sensitivity** to taste, and **Wheel Speed-up** to Off if fast turns skip rows.	回到 KeyPod，在 **设置 → 转盘灵敏度** 中按需调整；若快速转动会跳过项目，可将 **转盘加速** 设为关闭。
+Background: 	背景：
+Backup & Restore	备份与恢复
+Backup failed	备份失败
+Balance	平衡
+Balance: 	平衡：
+Bass	低音
+Bass, treble, equalizer, effects	低音、高音、均衡器及音效
+Bass: 	低音：
+Battery	电池
+Before you go	开始之前
+Best (up to 256k AAC)	最佳（256k AAC）
+Best (up to 4K)	最佳（最高 4K）
+Best AAC (256k when offered)	最佳 AAC（最高 256k）
+Best Known	热门优先
+Best known first	热门优先
+Best known first, more niche as you scroll. The **Order** row on each page (or **Settings → Genre Order**) switches to Mixed, Deep Cuts or Shuffled.	按热门程度优先显示，越往下越小众。每页的 **排序** 项目（或 **设置 → 流派排序**）还可切换混合、冷门优先或随机排列。
+Blue	蓝色
+Blue dot	蓝点
+Blues	布鲁斯
+Bottom	底部
+Browse	浏览
+Browse Add-ons	浏览插件
+By Decade	按年代
+By Genre	按流派
+Can't be used right now; selecting it says why.	当前不可使用，选择后会说明原因。
+Can't download	无法下载
+Can't play this video	无法播放此视频
+Cancel	取消
+Catalogues	目录
+Catalogues from your add-ons.	来自扩展插件的目录。
+Centre	中央
+Change What a Key Does	修改按键功能
+Change it later	之后修改
+Change one key	修改一个按键
+Channels: 	声道：
+Chapters	章节
+Charts by Genre	流派排行榜
+Check **Music → Downloads**: everything saved is there.	查看 **音乐 → 下载**，所有已保存内容都在这里。
+Chill	轻松
+Choose **Add to Playlist**, then your playlist. A whole album, artist or search result works the same way: hold {SELECT} on it and every song in it is added.	选择 **加入播放列表**，再选择你的播放列表。也可以长按专辑、艺人或搜索结果上的 {SELECT}，一次添加其中的所有歌曲。
+Choose **Unrestricted**.	选择 **不受限制**。
+Choose FLAC	选择 FLAC
+Circle	圆形
+Circular	环形
+Classical	古典
+Clear Finished	清除已完成
+Clear Playlist	清空播放列表
+Clear Recent Searches	清除最近搜索
+Clear Up Next	清空待播列表
+Cleared	已清除
+Clicker	按键音效
+Clicker: 	按键音：
+Closest first	最相近优先
+Colour: 	颜色：
+Coloured dot	彩色圆点
+Community	社区
+Compact	紧凑
+Compilations	合辑
+Composers	作曲家
+Concerts and old records from the Internet Archive; artists' own uploads on Audius.	Internet Archive 上的音乐会和老唱片，以及 Audius 上艺人自己上传的作品。
+Concerts, netlabels, 78s (Internet Archive)	音乐会、网络唱片及 78 转唱片（Internet Archive）
+Continue	继续
+Controls	控制
+Copy its address in the browser (an **Install** button's link works too) and use **Paste Address**, or select **Type an Address…** and type it. You can leave out `https://` and `/manifest.json`.	从浏览器复制插件地址（**安装** 按钮的链接也适用），选择 **粘贴地址**；或选择 **输入地址…** 手动输入。可省略 `https://` 和 `/manifest.json`。
+Could not get the book	无法获取书籍
+Could not open it	无法打开
+Could not open the book	无法打开书籍
+Couldn't load	加载失败
+Couldn't load more	加载更多失败
+Couldn't load the add-on lists	无法加载插件列表
+Countries	国家和地区
+Country	国家或地区
+Cover Flow	封面浏览
+Cover Flow on top	顶部封面浏览
+Dance	舞曲
+Dark	深色
+Data Saver (48k)	省流量（48k）
+Decades	年代
+Deep Cuts	冷门优先
+Default keys	默认按键
+Delete	删除
+Delete Download	删除下载
+Deleted	已删除
+Deleted {0}	已删除 {0}
+Deleted – Undo is at the top	已删除，可在顶部撤销
+Detect Layout (found {0})	检测布局（{0}）
+Detected – tuned for it	已检测并自动适配
+Disco	迪斯科
+Disconnect	断开连接
+Discover	发现
+Down	下
+Download	下载
+Download Book	下载书籍
+Download Discography	下载作品集
+Download Episodes	下载剧集
+Download Liked Songs: 	下载喜爱歌曲：
+Download Music Video	下载音乐视频
+Download Only When Charging: 	仅充电时下载：
+Download Quality	下载音质
+Download Rockbox Fonts (10 MB)	下载 Rockbox 字体（10 MB）
+Download Video	下载视频
+Download a song	下载歌曲
+Download deleted	已删除下载
+Download failed	下载失败
+Download song	下载歌曲
+Download songs, albums or playlists: hold {SELECT} on them and choose **Download**, or press {DOWNLOAD} on the playing song.	下载歌曲、专辑或列表：长按 {SELECT} 选择 **下载**，或在播放音乐时按 {DOWNLOAD}。
+Download what you want first, then Offline Mode keeps KeyPod off the internet completely.	先下载所需内容，再启用离线模式，即可让 KeyPod 完全离线。
+Download {0} Songs	下载 {0} 首歌曲
+Download, Mark as Unplayed, Delete Download.	下载、标为未播放、删除下载。
+Downloaded	已下载
+Downloaded Episodes	已下载的剧集
+Downloaded songs play with no signal. Download Quality decides how they're saved: smaller AAC files or FLAC.	下载的歌曲可在无网络时播放。下载音质决定保存格式：体积较小的 AAC 或 FLAC。
+Downloading	正在下载
+Downloading book	正在下载书籍
+Downloading episode	正在下载剧集
+Downloading fonts…	正在下载字体…
+Downloading video…	正在下载视频…
+Downloads	下载
+Downloads also use mobile data	下载也使用移动数据
+Dreamy	梦幻
+Dress KeyPod in Rockbox themes,	使用 Rockbox 主题装扮 KeyPod，
+Drum and Bass	鼓打贝斯
+Each decade in the range is fetched separately, so a long range like 60s–2020s takes a moment longer.	每个年代会单独获取，所以年代跨度较大时加载稍慢。
+Edit Search…	编辑搜索…
+Effects	音效
+Effects off	音效已关闭
+Electronic	电子
+Empty	空
+End of Song	歌曲结束时
+Energetic	活力
+Enjoy KeyPod	开始体验 KeyPod
+Enter Token…	输入令牌…
+Episodes	剧集
+Episodes & Films	剧集与影片
+Episodes only, the voice keeps its pitch	仅限播客，保持人声原音高
+Equalizer	均衡器
+Equalizer Presets	均衡器预设
+Equalizer: 	均衡器：
+Evens out loud and quiet songs	均衡歌曲音量
+Every action can have the key you want: select, back, play, like, download, skipping and more.	所有操作均可绑定所需按键，包括选择、返回、播放、喜爱、下载、跳过等。
+Every audiobook the Archive holds, not only LibriVox	档案库中的所有有声读物，不限 LibriVox
+Every feature explained, step by step	逐步了解各项功能
+Everything for {0}	{0} 的所有内容
+Everything here can change later in Settings	之后可在设置中修改所有选项
+Everything on the Archive for {0}	档案库中 {0} 的所有内容
+Experimental	实验音乐
+FLAC (lossless copy of the best stream)	FLAC（无损保存最佳音源）
+FLAC files are about 5 times bigger than AAC 256k.	FLAC 文件约为 256k AAC 的五倍大。
+FLAC keeps the sound exactly as KeyPod received it, never squeezed a second time. For songs streamed from YouTube that's the best stream there is, not studio quality: it can't sound better than the source, but it can't lose anything more either.	FLAC 会原样保留 KeyPod 接收的音频，不再二次压缩。YouTube 音乐源的最高音质并非录音室品质，转换不会提升源音质，但也不会进一步损失。
+Failed	失败
+Fall Asleep to Music	伴随音乐入睡
+Famous and lesser known in turns	知名与小众交替
+Famous first, more niche as you scroll	先展示知名作品，再浏览小众作品
+Favorites	收藏
+Favorites are listed under Radio	收藏的电台显示在电台菜单中
+Features	功能介绍
+Feed Address	订阅源地址
+Few songs	歌曲数量少
+Fill Screen	填充屏幕
+Fill Screen (Repeat)	填充屏幕（重复）
+Film	电影
+Films you saved; they play offline.	已保存的影片，可离线播放
+Find	查找
+Find a song anywhere (an album, a search, a genre) and **hold {SELECT}** on it. Its cover flips over to the song's menu.	在任意列表找到歌曲（专辑、搜索或流派），然后 **长按 {SELECT}**。封面会翻转并显示歌曲菜单。
+Finding a stream…	正在查找播放源…
+Finding songs…	正在查找歌曲…
+Finding song…	正在查找歌曲…
+Fit it to your screen	适配屏幕
+Focus	专注
+Folk	民谣
+Follow the Song's Genre: 	跟随歌曲流派：
+Font download failed	字体下载失败
+Fonts Needed	需要字体
+Fonts installed	字体已安装
+Forgot a key? Hold 	忘记按键？长按
+Forgot a key? Hold {BACK} anywhere: the Options popup lists every action with its key.	忘记按键？在任意界面长按 {BACK}，选项弹窗会列出所有操作及按键。
+Free Ebooks	免费电子书
+Free Movies & TV	免费电影与电视
+Free films and old TV from the Internet Archive, and more through add-ons.	Internet Archive 上的免费电影和老电视节目，也可通过插件获取更多内容。
+From now on every download is saved as FLAC. Songs you saved before stay as they were.	之后下载的歌曲均保存为 FLAC，之前的文件保持不变。
+Full books read on YouTube	YouTube 上的完整有声书
+Funk	放克
+GPL-3.0 · engine from ctify	GPL-3.0，使用 ctify 引擎
+Genre	流派
+Genre Order	流派排序
+Genre Roulette	随机流派
+Genre, years from–to and artist in one row.	一个项目内组合流派、年代范围和艺人。
+Genres	流派
+Genres & Moods	流派与心情
+Genres, Moods, Decades	流派、心情、年代
+Gentle	轻柔
+Get Styles	获取更多主题
+Get a Rockbox Style	获取 Rockbox 主题
+Getting Around	基本操作
+Getting the book…	正在获取书籍…
+Give it a colour	设置颜色
+Go to Album	前往专辑
+Go to Artist	前往艺人
+Goes back one step.	返回上一级。
+Good to know	实用提示
+Graphic Equalizer	图示均衡器
+Green	绿色
+Grey	灰色
+Grey row	灰色项目
+Grey rows: set up on their website first	灰色项目：先在网站上完成设置
+Grey section title	灰色分组标题
+Grouped under Playback, Look, Controls, Quality & Data, Account and Help. The value is on the right; switches flip with {SELECT}; rolling values change in place.	按播放、外观、控制、音质与数据、账户及帮助分组。当前值在右侧，按 {SELECT} 切换开关，可滚动选择的值在原处切换。
+Happy	快乐
+Heard on Radio	电台播放历史
+Help	帮助
+Help for This Screen	本界面帮助
+Hide Covers	隐藏翻唱版
+Hide Live Versions	隐藏现场版
+Hide Live Versions, Remixes and Covers in **Settings → Quality & Data** apply to mixes too.	**设置 → 音质与数据** 中的隐藏现场版、混音版及翻唱版也适用于混合播放。
+Hide Remixes	隐藏混音版
+High	高
+High (128k AAC)	高音质（128k AAC）
+Hip-Hop	嘻哈
+Hold 	长按
+Hold any key to skip this one	长按任意键跳过此项
+Hold it to keep the phone's default	长按以保留手机默认按键
+Hold menu	长按菜单键
+Hold select	长按选择键
+Hold select on an episode	长按剧集的选择键
+Hold select to remove	长按选择键移除
+Hold {SELECT}	长按 {SELECT}
+Hold {SELECT} on the playlist. Delete can be undone from the top of Playlists.	长按播放列表上的 {SELECT}。删除后可在播放列表顶部撤销。
+House	浩室
+How Do I…	使用指南
+How far you got. Episodes start where you stopped.	显示已播放进度。剧集会从上次停止的位置继续。
+If music stops a while after the screen goes off, the phone is putting KeyPod to sleep to save battery.	若屏幕熄灭一段时间后音乐停止，可能是手机为节省电量而暂停了 KeyPod。
+If something goes wrong	常见问题
+If swiping on the keyboard does nothing, Scroll Assist is off in the phone's own settings.	若在键盘上滑动没有反应，可能是手机设置中关闭了滚动辅助。
+Import .zip…	导入 ZIP…
+Import failed	导入失败
+In **Music → Playlists**, hold {SELECT} on the playlist.	在 **音乐 → 播放列表** 中，长按列表上的 {SELECT}。
+In **Settings → Styles**, hold {SELECT} on the style.	在 **设置 → 主题** 中长按主题的 {SELECT}。
+In an ebook the wheel scrolls, {SELECT} turns the page, and your place is kept.	阅读电子书时使用转盘滚动，按 {SELECT} 翻页，阅读位置会自动保存。
+In random order	随机顺序
+In your Styles folder – select to install	已在主题目录中，选择即可安装
+Independent Artists	独立艺人
+Indie	独立
+Info	信息
+Install	安装
+Install 	安装
+Install failed	安装失败
+Installed	已安装
+Installed 	已安装
+Installing {0}…	正在安装 {0}…
+Installing…	正在安装…
+Internet Archive	Internet Archive
+Invert Scroll: 	反向滚动：
+It may miss parts. Most still work.	部分内容可能缺失，大多数功能仍可使用
+Its manifest.json link	插件的 manifest.json 链接
+J-Pop	日本流行
+Jazz	爵士
+Jump Back In	继续浏览
+K-Pop	韩国流行
+Key	按键
+Key Test	按键测试
+KeyPod	KeyPod
+KeyPod comes with two: **Cinemeta** (catalogues and info) and **OpenSubtitles** (subtitles). Neither has streams, so out of the box only Free Movies & TV plays. Add a stream add-on to watch the rest.	KeyPod 自带两个插件：**Cinemeta**（目录和信息）和 **OpenSubtitles**（字幕）。二者均不含播放源，因此默认只有免费电影与电视可以播放。添加播放源插件后可观看其他内容。
+KeyPod sets itself up for the Titan 2 on its own.	KeyPod 会自动适配 Titan 2。
+KeyPod uses similar fonts.	KeyPod 会使用相近字体。
+KeyPod works like an iPod classic: a list, a wheel, select and menu.	KeyPod 与 iPod classic 的操作相似：列表、转盘、选择键和菜单键。
+Keyboard	全键盘
+Keyboard + Scroll Assist	键盘与滚动辅助
+Keyboard and Scroll Assist	键盘与滚动辅助
+Keys	按键
+Keys saved	按键已保存
+Keys · 3/7	按键 3/7
+Keys · 3/9	按键 3/9
+Language	语言
+Language: 	语言：
+Language: {0}	语言：{0}
+Large	大
+Last 30 days	最近 30 天
+Latin	拉丁
+Layout	布局
+Layout: {0}	布局：{0}
+Learn All Keys	学习所有按键
+Learn Keys	学习按键
+Left	左
+Less	收起
+Lesser known first	小众优先
+Letter keys jump to the first row starting with that letter. If you gave a letter an action, that key does the action instead.	字母键可跳到以该字母开头的第一项。若该字母键已绑定操作，则执行相应操作。
+Library Address	书库地址
+LibriVox, every audiobook on the Internet Archive, YouTube audiobooks, and free ebooks you read on the screen.	LibriVox、Internet Archive 上的所有有声读物、YouTube 有声读物，以及可在屏幕阅读的免费电子书。
+Like	喜欢
+Like / download.	喜欢或下载。
+Like song	喜欢歌曲
+Like the Mix: roll a genre and a country, {SELECT} plays a random match. Hold {SELECT} to list them all.	类似混合播放：选择流派和国家后，按 {SELECT} 随机播放匹配电台；长按 {SELECT} 列出全部。
+Like, Download, Options Keys	喜爱、下载及选项按键
+Liked	已喜欢
+Liked Songs	喜爱的歌曲
+Liked Songs, Recently Played and Top 25 are made for you and can't be edited or coloured.	喜爱的歌曲、最近播放及播放次数前 25 首均为自动生成，无法手动编辑或设置颜色。
+Liked songs you haven't heard in a while	有一段时间没听的喜爱歌曲
+Liked, Not Played Lately	喜爱但最近未播放
+Listed at the bottom. Hold {SELECT} on a station to like or unlike it.	在列表底部显示。长按电台的 {SELECT} 可添加或取消收藏。
+Listen	收听
+Listen With No Internet	离线收听
+ListenBrainz Token	ListenBrainz 令牌
+ListenBrainz page (free).	ListenBrainz 页面（免费）。
+Lists such as Popular Movies or New Series. They show up as rows in Movies & TV.	例如热门电影或最新剧集等目录，会在电影与电视菜单中显示。
+Live & Rare Recordings	现场及稀有录音
+Live & Rare Recordings for {0}	{0} 的现场及稀有录音
+Live & Rare, Independent	现场、稀有及独立音乐
+Live Radio	直播电台
+Live radio	直播电台
+Live recordings from the Internet Archive and some Audius uploads are real FLAC originals; those are saved as they are.	Internet Archive 的部分现场录音及 Audius 的部分上传作品本身即为 FLAC，会原样保存。
+Lo-Fi	低保真
+Loading lyrics…	正在加载歌词…
+Loading more…	正在加载更多…
+Loading…	正在加载…
+Look	外观
+Looks squashed	界面被压扁
+Lyrics	歌词
+Lyrics; select again for the cover.	显示歌词，再次选择返回封面。
+Made for a tall iPod screen. Try the other Player Fit.	此主题针对纵向 iPod 屏幕设计，请尝试其他播放页适配方式。
+Made for an older Rockbox	为旧版 Rockbox 制作
+Made {0} – hold select on songs to add them	已创建 {0}，长按歌曲的选择键可加入
+Main Menu	主菜单
+Make a Playlist and Colour It	创建播放列表并设置颜色
+Make one	创建播放列表
+Mark as Unplayed	标为未播放
+Maximum	最高
+Melancholic	忧郁
+Menu ({BACK})	菜单（{BACK}）
+Menu / back	菜单／返回
+Menu Size	菜单字号
+Menus Fit and Background roll in place.	菜单适配和背景可在当前项目内切换。
+Menus Fit: 	菜单适配：
+Metal	金属
+Middle	中间
+Mini player	迷你播放器
+Mix	混合播放
+Mix 90s–2000s Rock	混合播放 90–00 年代摇滚
+Mix · Artist: 	混合播放　艺人：
+Mix · From: 	混合播放　起始年代：
+Mix · Genre: 	混合播放　流派：
+Mix · To: 	混合播放　结束年代：
+Mixed	混合
+Mobile data is never used for downloads	下载不使用移动数据
+Mono	单声道
+Mood	心情
+Moods	心情
+More	更多
+More Albums…	更多专辑…
+More Artists…	更多艺人…
+More Genres	更多流派
+More Songs…	更多歌曲…
+More…	更多…
+Most Listened	收听最多
+Most Popular	最热门
+Most Watched	观看最多
+Most liked stations, and the songs you caught on air.	最受喜欢的电台，以及曾听过的电台歌曲。
+Move Down	下移
+Move Up	上移
+Move or remove a song	移动或移除歌曲
+Moves through the list. On the Titan: Scroll Assist, or your Up and Down keys.	在列表中移动。在 Titan 上可使用滚动辅助，或上下键。
+Moves through the song.	切换播放进度。
+Movie	电影
+Movies & TV	电影与电视
+Movies & TV for {0}	{0} 的电影与电视
+Movies, TV	电影、电视
+Music	音乐
+Music Videos	音乐视频
+Music Videos for {0}	{0} 的音乐视频
+Music only lists songs on your phone and downloads. Downloaded Episodes and Movies & TV → Downloaded still play.	音乐仅显示本机及已下载歌曲。已下载的剧集和电影仍可播放。
+Music, albums, playlists	音乐、专辑、播放列表
+Never Played	从未播放
+New Episodes	最新剧集
+New Episodes only lists shows you subscribed to.	最新剧集仅列出已订阅节目的内容。
+New Playlist	新建播放列表
+New Playlist…	新建播放列表…
+New episodes now show in **Podcasts → New Episodes**; the red bubble says how many.	新剧集现会显示在 **播客 → 最新剧集** 中，红色数字为数量。
+News	新闻
+Next	下一首
+No albums	没有专辑
+No albums found	未找到专辑
+No answer	暂无响应
+No audiobooks on this phone	手机中没有有声读物
+No books	没有书籍
+No books found	未找到书籍
+No chapters	没有章节
+No compilations	没有合辑
+No composers – your songs have no composer tags	没有作曲家，歌曲缺少作曲家标签
+No description	暂无简介
+No descriptions	没有简介
+No downloads – hold select on an episode to download it	没有下载，长按选择键下载剧集
+No ebooks – open one from Free Ebooks	没有电子书，可在免费电子书中打开
+No episodes	没有剧集
+No file picker on this phone	手机没有文件选择器
+No genres – your songs have no genre tags	没有流派，歌曲缺少流派标签
+No key	未绑定按键
+No lyrics for radio	电台没有歌词
+No lyrics found	未找到歌词
+No music found	未找到音乐
+No music found.	未找到音乐
+No new rows in Movies & TV	电影与电视中没有新增项目
+No playlists found	未找到播放列表
+No saved videos – hold select on a video to download it	没有已保存的视频，长按选择键下载
+No searches yet	暂无搜索历史
+No shows	没有节目
+No shows found	未找到节目
+No songs	没有歌曲
+No songs found	未找到歌曲
+No songs heard yet	暂无电台播放记录
+No songs in this one	这里没有歌曲
+No songs match	未找到匹配的歌曲
+No station answered – try again	电台无响应，请重试
+No station matches – try another country	未找到匹配电台，请尝试其他国家
+No stations	没有电台
+No stream to download – add a source in Movies & TV → Add-ons	没有可下载的播放源，请在电影与电视的插件中添加
+No streams	没有播放源
+No streams found	未找到播放源
+No subscriptions – open a show and select Subscribe	暂无订阅，打开节目并选择订阅
+No themes found	未找到主题
+Nobody has that torrent right now. Pick another stream, ideally one with many people sharing it (add-ons often show the count).	目前无人共享此种子，请选择其他播放源，最好选择共享者较多的播放源（插件通常会显示人数）。
+None	无
+None found	未找到
+None found – try other words	未找到，请尝试其他关键词
+None of your add-ons has a stream for this title, or you have no stream add-on yet.	没有插件提供该影片的播放源，或尚未安装播放源插件。
+Not Now	稍后
+Not a catalog: 	不是有效的书目：
+Not a podcast feed: 	不是播客订阅源：
+Not an add-on	不是插件
+Not found online	未在网上找到
+Not played yet.	尚未播放。
+Not reachable	无法连接
+Not saved yet	尚未保存
+Nothing added in the last 30 days	最近 30 天未添加歌曲
+Nothing downloaded yet	暂无下载
+Nothing found	未找到内容
+Nothing found – try other words	未找到内容，请尝试其他关键词
+Nothing here	暂无内容
+Nothing in the queue	待播列表为空
+Nothing new	暂无更新
+Nothing playing	未播放
+Nothing to add	没有可添加的内容
+Nothing to like	没有可标记的内容
+Nothing to play	没有可播放的内容
+Nothing yet	暂无内容
+Now Playing	正在播放
+Number keypad	数字键盘
+Number keys	数字键
+Off	关闭
+Official	官方
+Offline Mode	离线模式
+Offline Mode hides Add-ons and the catalogues. Downloaded films still play.	离线模式会隐藏扩展插件与目录。已下载影片仍可播放。
+Offline Mode is on	离线模式已开启
+Offline Mode is on (Settings)	已开启离线模式（设置）
+Offline Mode is on. Mixes need the internet.	已启用离线模式。混合播放需要联网。
+Offline: only music on your phone	离线：仅播放手机中的音乐
+On	开启
+On (Wi-Fi)	开启（Wi-Fi）
+On Now Playing press select twice	在正在播放界面按两次选择键，
+On This Phone	本机
+On YouTube	YouTube
+On YouTube Music	YouTube Music
+On Your Phone	本机
+On a song, album, playlist, show or film: its cover flips over to everything you can do with it.	在歌曲、专辑、播放列表、节目或影片上长按时，封面会翻转并展示所有可用操作。
+On phones with letter keys, typing a letter jumps to the first row starting with it.	具有字母按键的手机可输入字母，跳转至以该字母开头的第一项。
+On-The-Go	即时播放列表
+One	单曲
+Online	在线
+Online search failed	在线搜索失败
+Only the music on your phone,	只播放手机中的音乐，
+Only torrent streams – those play but can't be saved yet	仅有种子播放源，可播放但暂不能保存
+Open **Music → Playlists** and select **New Playlist…**	打开 **音乐 → 播放列表**，选择 **新建播放列表…**。
+Open **Podcasts → Search…** and type the show's name. Apple's and the open fyyd directory are both searched.	打开 **播客 → 搜索…**，输入节目名称，将在 Apple 及开放的 fyyd 目录中搜索。
+Open **Search / Discover** and turn to the **Mix** row: “Mix: Any genre · Any years · Any artist”.	打开 **搜索与发现**，移动至 **混合播放** 项目：“不限流派、不限年代、不限艺人”。
+Open **Settings → Controls → Keys**. Each action is listed with its key under it.	打开 **设置 → 控制 → 按键**。每项操作下方均显示对应按键。
+Open **Settings → Download Quality**.	打开 **设置 → 下载音质**。
+Open **Settings → Sleep Timer**, or hold {SELECT} on Now Playing.	打开 **设置 → 睡眠定时**，或在正在播放界面长按 {SELECT}。
+Open **Settings → Styles → Get Styles**.	打开 **设置 → 主题 → 获取更多主题**。
+Open **Settings** and select **Offline Mode**. The switch turns green.	打开 **设置** 并选择 **离线模式**，开关变为绿色。
+Open that address in the phone's browser, finish the setup, and copy the add-on address it gives you at the end (it ends in `manifest.json`, or starts with `stremio://`).	在手机浏览器中打开该地址并完成设置，然后复制最终提供的插件地址（以 `manifest.json` 结尾或以 `stremio://` 开头）。
+Open the phone's **Settings** and search for “scroll”.	打开手机的 **设置**，搜索“scroll”。
+Open the phone's own **Settings → Apps → KeyPod**.	打开手机的 **设置 → 应用 → KeyPod**。
+Open the playlist and hold {SELECT} on the song: Move Up, Move Down, Remove. Undo is offered at the top for a while.	打开播放列表，长按歌曲上的 {SELECT}，即可上移、下移或移除。操作后短时间内可在列表顶部撤销。
+Opening…	正在打开…
+Opens Download/KeyPod/Styles	打开 Download/KeyPod/Styles
+Opens in place: Genres, Composers, Compilations, Audiobooks, Recently Added, Smart Playlists, Downloads, Music Videos.	原位展开：流派、作曲家、合辑、有声读物、最近添加、智能播放列表、下载和音乐视频。
+Opens the highlighted row.	打开高亮项目。
+Options	选项
+Options (forgot a key?)	选项（忘记按键？）
+Options: every action with its key, and Help for This Screen.	选项：显示各种操作的按键及本界面帮助。
+Or episode, or chapter	或本集、本章结束时
+Orange	橙色
+Order	排序
+Other Keyboard Phone	其他全键盘手机
+Other Keypad Phone	其他数字键手机
+Other ways in	其他方式
+Parts of KeyPod	KeyPod 功能
+Party	派对
+Paste Address	粘贴地址
+Pause	暂停
+Paused	已暂停
+Phone Settings	手机设置
+Phone · 2/7	手机 2/7
+Pick **End of Song** (or episode, or chapter), or 15, 30, 45, 60, 90 or 120 minutes.	选择 **歌曲结束时**（或单集、章节结束），也可以选择 15、30、45、60、90 或 120 分钟。
+Pick **Most Popular** or a year. The list grows as you scroll.	选择 **最热门** 或年份，滚动时将继续加载主题。
+Pick a KeyPod backup; replaces what's here	选择备份文件以覆盖现有内容
+Pick one from the lists	从列表选择插件
+Pink	粉色
+Play	播放
+Play / pause	播放／暂停
+Play Next	下一首播放
+Play Now	立即播放
+Play and pause.	播放与暂停。
+Playback	播放
+Player Fit: 	播放页适配：
+Player Options	播放页选项
+Player is starting…	播放器正在启动…
+Playlist cleared	已清空播放列表
+Playlists	播放列表
+Playlists are part of Settings → Backup & Restore.	播放列表包含在设置的备份与恢复功能中。
+Playlists are your own lists of songs, from your phone and from streaming alike. Each one can have a colour, so you find it at a glance.	播放列表由你自己创建，可包含本机与在线歌曲。每个列表都可设置颜色，以便快速识别。
+Playlists for {0}	{0} 的播放列表
+Playlists, Artists, Albums, Songs	播放列表、艺人、专辑、歌曲
+Playlists, likes, history, settings	播放列表、喜爱、历史记录及设置
+Plays next	下一首播放
+Podcast	播客
+Podcast episodes: hold {SELECT} on the episode, **Download**. Films: hold {SELECT} on a stream.	播客：长按单集的 {SELECT} 后选择 **下载**。影片：长按播放源的 {SELECT}。
+Podcasts	播客
+Podcasts for {0}	{0} 的播客
+Podcasts → Speed rolls in place: 0.75× to 2×, the voice keeps its pitch.	播客中的速度选项支持 0.75× 到 2× 调节，并保持原音高。
+Pop	流行
+Popular	热门
+Popular Songs	热门歌曲
+Popular, Heard on Radio	热门电台及播放历史
+Posters, years and the seasons and episodes of a series.	提供海报、年份、季及剧集信息。
+Press any key or tap to begin	按任意键或触摸屏幕开始
+Press each button once, hold one to skip	依次按键，长按跳过
+Press each key as it's asked for. Hold any key to skip one and keep what it had.	按照提示按键；长按任意键以跳过并保留原设置。
+Press keys, swipe, scroll. Back exits.	按键、滑动或滚动。返回退出。
+Press the key you want for	请按下要设置的按键
+Press the new key. It's saved at once, and the list shows it.	按下新按键后立即保存，并更新列表中的显示。
+Press {BACK} at any step to cancel; the row keeps what it had.	在任意步骤按 {BACK} 取消，项目保留之前的设置。
+Press {DOWNLOAD} while a song plays, or hold {SELECT} on any song, album or playlist and choose **Download**.	播放歌曲时按 {DOWNLOAD}，或在歌曲、专辑和播放列表长按 {SELECT} 后选择 **下载**。
+Press {SELECT} to keep one, or {BACK} to leave it as it was. The dot before the name and the highlight take that colour.	按 {SELECT} 保存，或按 {BACK} 保持原样。名称前的圆点及选中时的高亮会显示该颜色。
+Press {SELECT}. The genre lights up: turn to **Rock**, press {SELECT}.	按 {SELECT} 后流派高亮，转到 **摇滚**，再按 {SELECT}。
+Previous	上一首
+Previous / next	上一首／下一首
+Profile: {0}	按键配置：{0}
+Public domain films, old TV, cartoons	公版电影、老电视节目及动画
+Public domain films, old TV, cartoons. These always play.	公版电影、老电视节目及动画，无需额外插件即可播放。
+Punk	朋克
+Purple	紫色
+Put them in an Audiobooks folder	请放在 Audiobooks 文件夹中
+QWERTY keys	QWERTY 键盘
+Quality & Data	音质与数据
+R&B	节奏布鲁斯
+Radio	电台
+Radio Stations	电台
+Radio Stations for {0}	{0} 的电台
+Rain: 	雨声：
+Rainy Day	雨天
+Random Station	随机电台
+Read on the iPod screen	在 iPod 界面阅读
+Reading	阅读
+Ready · 7/7	准备就绪 7/7
+Recent	最近
+Recent Searches	最近搜索
+Recently Added	最近添加
+Recently Played	最近播放
+Red	红色
+Reggae	雷鬼
+Relaxing	放松
+Remove Library	移除书库
+Remove from Playlist	从播放列表移除
+Remove from Up Next	从待播列表移除
+Removed	已移除
+Removed – Undo is in Options	已移除，可在选项中撤销
+Rename	重命名
+Rename Playlist	重命名播放列表
+Rename or delete	重命名或删除
+Renamed to {0}	已重命名为 {0}
+Repeat	重复播放
+ReplayGain: 	响度增益：
+Reset Keys	重置按键
+Reset Sound	重置声音
+Reset to Default Keys	恢复默认按键
+Reset to Defaults	恢复默认
+Restore failed	恢复失败
+Restored	已恢复
+Restored – restarting	已恢复，正在重启
+Restore…	恢复…
+Retry Failed	重试失败项
+Retrying	正在重试
+Reverb	混响
+Reverb: 	混响：
+Right	右
+Rock	摇滚
+Rock · 90s – 2000s · Any artist	摇滚 90–00 年代，不限艺人
+Rockbox font pack; without it	Rockbox 字体包，若无此字体包
+Rockbox themes, fitted to your screen	适配屏幕的 Rockbox 主题
+Rolls in place; sets the language for search and Top Shows.	在当前项目内切换，设置搜索及热门节目的语言。
+Romantic	浪漫
+Row is grey	项目显示为灰色
+Run the welcome steps again	重新运行设置向导
+Sad	伤感
+Same as Streaming	与在线播放相同
+Same sound as the source, never squeezed again	保持源音质，不再压缩
+Save Songs as FLAC	以 FLAC 保存歌曲
+Saved	已保存
+Saved Ebooks	已保存的电子书
+Saved to Music Videos	已保存至音乐视频
+Scroll	滚动
+Scroll Assist	滚动辅助
+Scroll down	向下滚动
+Scroll here to try it	在此滚动体验
+Scroll up	向上滚动
+Search	搜索
+Search 	搜索
+Search / Discover	搜索与发现
+Search / Discover, Radio and add-ons turn grey; selecting them says why.	搜索与发现、电台及扩展插件变灰；选择后会说明原因。
+Search Add-ons	搜索插件
+Search Add-ons…	搜索插件…
+Search Albums	搜索专辑
+Search Albums…	搜索专辑…
+Search Artists…	搜索艺人…
+Search Audius	搜索 Audius
+Search Audius…	搜索 Audius…
+Search LibriVox	搜索 LibriVox
+Search Movies & TV	搜索电影与电视
+Search Music Videos	搜索音乐视频
+Search Music Videos…	搜索音乐视频…
+Search Playlists	搜索播放列表
+Search Playlists…	搜索播放列表…
+Search Podcasts	搜索播客
+Search Recordings	搜索录音
+Search Recordings…	搜索录音…
+Search Songs	搜索歌曲
+Search Songs…	搜索歌曲…
+Search for anything, or browse by genre, mood and decade. Nothing is picked for you.	搜索任意内容，或按流派、心情、年代浏览。由你自己决定播放内容。
+Search the Archive	搜索档案库
+Search {0}	搜索 {0}
+Search, or Mix a genre, years and artist	搜索，或组合流派、年代与艺人
+Search: 	搜索：
+Search…	搜索…
+See **Subscribe to a Podcast** for the steps.	具体步骤参见 **订阅播客**。
+See Add a Movies & TV Add-on.	参见“添加影视插件”。
+See also	另见
+See and change every key	查看并修改全部按键
+Seek	定位
+Select	选择
+Select (hold: song menu)	选择（长按打开歌曲菜单）
+Select ({SELECT})	选择（{SELECT}）
+Select **Battery** (on some phones: App battery usage).	选择 **电池**（部分手机称为应用耗电量）。
+Select **Colour**. The colour now rolls inside the row: turn the wheel through the nine colours.	选择 **颜色**，然后转动转盘选择九种颜色之一。
+Select **FLAC**. The tick moves to it.	选择 **FLAC**，勾选标记会移动到此项。
+Select **Install**. KeyPod downloads it and switches to it.	选择 **安装**，KeyPod 下载后会自动切换至该主题。
+Select **Learn All Keys**.	选择 **学习所有按键**。
+Select **Subscribe**, the first row. It changes to ✓ Subscribed.	选择第一项 **订阅**，将变为 ✓ 已订阅。
+Select / menu.	选择或菜单。
+Select a theme to see who made it, how often it was downloaded and whether it works with current Rockbox.	选择主题可查看作者、下载次数及当前 Rockbox 兼容情况。
+Select an action below to give it another key	选择下方操作以重新绑定按键
+Select the action, for example **Like**.	选择操作，例如 **喜欢**。
+Select the show. Its page lists the episodes, newest first.	选择节目，页面会按最新优先的顺序列出各集。
+Select to continue	选择以继续
+Select to finish	选择以完成
+Select to try again	选择以重试
+Select: next   Menu: skip	选择：下一步   菜单：跳过
+Sending as {0}	以 {0} 同步
+Sending: 	同步：
+Sensitivity {0}	灵敏度 {0}
+Sensitivity: {0}	灵敏度：{0}
+Series	剧集
+Set them all at once	一次设置全部按键
+Settings	设置
+Settings shows the minutes left. **Turn Off** cancels it.	设置中会显示剩余分钟数，选择 **关闭** 可取消定时。
+Setup	初始设置
+Setup (in Settings) runs the Key Check again: Up, Down, Select, Back.	设置中的初始设置可重新运行按键检测，包括上、下、选择及返回。
+Show	显示
+Show Me Around	查看功能介绍
+Shows and video podcasts on YouTube.	YouTube 上的节目及视频播客。
+Shows from Apple's directory, fyyd and YouTube, and any feed by its address.	来自 Apple、fyyd 和 YouTube 目录的节目，也支持通过地址添加订阅源。
+Shuffle	随机播放
+Shuffle Songs	随机播放歌曲
+Shuffled	随机
+Similar Artists	相似艺人
+Singer-Songwriter	创作歌手
+Singles & EPs	单曲与 EP
+Skip, Use Defaults	跳过并使用默认设置
+Sleep	睡眠
+Sleep Timer	睡眠定时
+Sleep timer off	睡眠定时已关闭
+Small (48k)	省空间（48k）
+Smart Playlists	智能播放列表
+Some add-ons need your settings (language, quality, an account) before they work. They're grey; select one to see its setup address.	部分插件必须先设置语言、画质或账户才能使用。这些插件显示为灰色，选择它们可查看设置地址。
+Some keys never reach apps (the home key, some side keys). Pick another one.	部分按键不会传给应用（如主屏幕键和部分侧键），请选择其他按键。
+Song	歌曲
+Song Menu	歌曲菜单
+Song menu	歌曲菜单
+Songs	歌曲
+Songs you caught on air	听过的电台歌曲
+Songs: {0}	歌曲：{0}
+Soul	灵魂
+Sound	声音
+Sound reset	声音已重置
+Soundtrack	原声
+Specials	特别篇
+Speed	速度
+Speed: 	速度：
+Standard	标准
+Start	开始
+Start Radio	开启电台
+Starting radio…	正在开启电台…
+Starts from the beginning	从头开始
+Starts on Wi-Fi	连接 Wi-Fi 后开始
+Step {0} of {1}	第 {0} 步，共 {1} 步
+Steps	步骤
+Stereo	立体声
+Stereo Width	立体声宽度
+Stereo Width: 	立体声宽度：
+Stop Music Cutting Out	避免播放中断
+Stops after this one	本首播放结束后停止
+Stops in {0} minutes	{0} 分钟后停止
+Straight	直线
+Straight Swipe	直线滑动
+Stream and Search	在线播放与搜索
+Streaming stops if the signal drops. Downloaded songs don't.	网络信号中断时在线播放会停止，已下载歌曲则不受影响。
+Streams	播放源
+Stremio's official and community lists	Stremio 官方及社区列表
+Strong	强
+Style	主题
+Styles	主题
+Styles dress KeyPod in Rockbox themes made for real iPods, fitted to your screen.	主题将专为 iPod 制作的 Rockbox 界面适配到 KeyPod 的屏幕。
+Subscribe	订阅
+Subscribe to a Podcast	订阅播客
+Subscribe to a show and its new episodes collect in New Episodes, with a count of how many are waiting.	订阅节目后，新剧集会集中显示在最新剧集菜单中，并显示待收听数量。
+Subscribe to shows to see their new episodes here	订阅节目后可在这里看到新剧集
+Subscribed	已订阅
+Subscriptions	订阅
+Subtitle languages, chosen on the film's page before you play.	字幕语言，可在播放前从影片页面选择。
+Subtitles	字幕
+Subtitles: 	字幕：
+Summer	夏日
+Swap Left/Right	交换左右声道
+System default	跟随系统
+Talk	谈话
+Teal	青色
+Techno	科技舞曲
+The Mix row builds one long list from a genre, a range of years and, if you like, an artist. Best known songs come first, rarer ones as you scroll.	混合播放功能可将流派、年代范围和可选的艺人组合成一个长列表，先展示热门歌曲，再浏览较小众的歌曲。
+The Square Screen	方形屏幕
+The Titan's 1080 × 1200 screen is almost square, so menus show a preview beside them and Now Playing puts the text next to the cover. Rockbox themes made for tall iPods are fitted to it.	Titan 的 1080 × 1200 屏幕接近正方形，因此菜单旁会显示预览，正在播放界面则把文字放在封面旁边。纵向 iPod 的 Rockbox 主题也可适配此屏幕。
+The add-on has no catalogues; it only adds streams or subtitles. That's normal.	该插件没有目录，只提供播放源或字幕。这是正常的。
+The add-on's server is down or moved. Try later, or remove it and add its new address.	插件服务器已停止或迁移，请稍后重试，或移除后重新添加新地址。
+The address is mistyped or cut short. Check every letter, or copy and paste it instead.	地址可能输入错误或不完整，请检查，或直接复制粘贴。
+The address isn't an RSS feed. Copy the feed link, not the show's web page.	该地址不是 RSS 订阅源。请复制订阅源链接，而非节目的网页地址。
+The basics	基础
+The cover, the song and the time.	封面、歌曲及时间。
+The lists still show some add-ons that have shut down. Pick another one.	列表中可能仍包含已经停止运营的插件，请选择其他插件。
+The mix keeps loading as you scroll and gets more niche the further you go.	滚动时列表会不断加载，越往下越小众。
+The official add-on for movie…	官方影视插件…
+The rows	列表项目
+The sleep timer stops playback after a while, or at the end of the song.	睡眠定时可在指定时间或歌曲结束时停止播放。
+The song's menu: Up Next, Start Radio, Sleep Timer, Sound, Music Video.	歌曲菜单：待播列表、开启电台、睡眠定时、声音和音乐视频。
+The video. Without a stream add-on a film opens but says “No streams found”.	影片播放源。没有播放源插件时，打开影片会提示“未找到播放源”。
+The wheel skips it; it stays pinned at the top while you're in that section.	转盘会跳过该标题；浏览此分组时标题固定在顶部。
+The wheel: circles, or straight swipes (Settings → Controls).	转盘可使用圆形或直线滑动（设置 → 控制）。
+Their genre	所属流派
+Their own uploads (Audius)	艺人上传（Audius）
+Them and artists like them	该艺人及相似艺人
+Themes are kept in `Download/KeyPod/Styles`; **Import .zip…** installs one you got elsewhere.	主题文件存放于 `Download/KeyPod/Styles`，通过 **导入 ZIP…** 可安装其他来源的主题。
+Thin bar	细条
+This add-on isn't answering – it may have shut down	此插件无响应，可能已经停止服务
+This one can't be downloaded	此内容无法下载
+Thousands of live stations by genre or country,	按流派或国家浏览数千个电台，
+Thousands of live stations from around the world.	全球数千个直播电台。
+Titan 2 and Titan 2 Elite	Titan 2 与 Titan 2 Elite
+To Audiobooks/LibriVox	保存至 Audiobooks/LibriVox
+Token not accepted	令牌无效
+Top	顶部
+Top 25 Most Played	播放次数前 25 首
+Top Albums	热门专辑
+Top Shows	热门节目
+Top Songs	热门歌曲
+Torrent streams play, but can't be saved yet	种子源可播放但暂不能保存
+Torrents play but can't be saved yet. Hold {SELECT} on a web stream to save that instead.	目前种子源只能播放，不能保存。可长按网络播放源的 {SELECT} 保存影片。
+Transcript	文字稿
+Treble	高音
+Treble: 	高音：
+Trending	趋势
+Tune	调台
+Tune · Country: {0}	调台　国家：{0}
+Tune · Genre: 	调台　流派：
+Tuning in…	正在连接电台…
+Turn Effects Off	关闭音效
+Turn Off	关闭
+Turn it on	启用
+Turn on **Scroll Assist**.	开启 **滚动辅助**。
+Turn the Scroll Assist circle to try it	转动滚动辅助圆环以体验
+Turn the wheel	转动转盘
+Turn up past the first row into the covers; turn to flip through your albums; {SELECT} turns one round to its songs. {BACK} drops back to the list.	向上越过第一项进入封面浏览，转动以切换专辑，按 {SELECT} 展开专辑歌曲，按 {BACK} 回到列表。
+Turning on Scroll Assist	启用滚动辅助
+Type a Name…	输入名称…
+Type a name and press {SELECT}. It's made, empty, and comes first in the list.	输入名称并按 {SELECT}，即可创建一个位于列表顶部的空播放列表。
+Type an Address…	输入地址…
+Type an artist, song or album	输入艺人、歌曲或专辑
+Type an artist, song or album. Real artists only: no uploads, compilations or videos.	输入艺人、歌曲或专辑。仅搜索正式艺人，不含用户上传、合辑或视频。
+Type to search	输入以搜索
+Typing jumps around in lists	使用字母快速定位列表
+Under a style, the menus keep its look: icons, colours and the mini player follow the theme or step aside.	使用主题时，菜单将保持其外观，图标、配色和迷你播放器也会根据主题调整或隐藏。
+Unlike	取消喜欢
+Unliked	已取消喜欢
+Unsubscribe	取消订阅
+Unsubscribed	已取消订阅
+Up	上
+Up Next	待播列表
+Uplifting	振奋
+Use This Style	使用此主题
+Use Without	不使用字体
+Use “{0}”	使用“{0}”
+Using 	正在使用
+Using it now	正在使用
+Various Artists	群星
+Video Downloads: 	视频下载：
+Video waits for Wi-Fi	视频等待 Wi-Fi
+Vinyl: 	黑胶：
+Volume	音量
+Waiting	等待中
+Waiting for Wi-Fi	等待 Wi-Fi
+Waits for Wi-Fi	等待 Wi-Fi
+Watch Music Video	观看音乐视频
+Watch Video	观看视频
+Web streams are listed first, then torrents (marked ⇄ Torrent). A torrent comes from other people sharing it, so it starts in a few seconds when many share it and not at all when nobody does; then try another one. While it plays your phone also shares a little of it (at most 100 kB/s), and your IP address is visible to the others sharing it. When you close the film, what was fetched is deleted. Torrents play but can't be saved yet.	在线播放源列在前面，随后是标有 ⇄ Torrent 的种子播放源。种子依靠其他用户共享文件；共享者多时几秒即可启动，无人共享时无法播放，此时请选择其他播放源。播放期间手机也会共享少量数据（最多 100 kB/s），其他共享者可以看到你的 IP 地址。关闭影片后，已获取的数据会被删除。目前种子播放源仅支持播放，不能保存。
+Welcome	欢迎
+What FLAC means here	此处 FLAC 的含义
+What add-ons do	插件的作用
+What changes	更改后的效果
+What the screen tells you	界面提示
+Wheel	转盘
+Wheel Sensitivity	转盘灵敏度
+Wheel Sensitivity: {0}	转盘灵敏度：{0}
+Wheel Speed-up	转盘加速
+Wheel · 4/7	转盘 4/7
+Wheel: 	转盘：
+Wi-Fi Only: 	仅 Wi-Fi：
+Wi-Fi only	仅 Wi-Fi
+With how many each holds.	同时显示各类项目数量。
+Without the years	不限年代
+Workout	运动
+Works with current Rockbox	兼容当前 Rockbox
+Yellow	黄色
+YouTube Audiobooks	YouTube 有声读物
+YouTube Podcasts	YouTube 播客
+Your Music	你的音乐
+Your favorites	你的收藏
+Your last 3 searches and the last genre or artist you opened.	最近三次搜索以及上次打开的流派或艺人。
+Your listens show on your	收听记录将显示在你的
+Your music, the iPod way	用 iPod 的方式听音乐
+Your songs, and controls on the lock screen	访问歌曲并在锁屏界面控制播放
+Your songs: on the phone, downloaded and streamed ones you saved.	你的歌曲，包括本机、已下载和保存的在线播放歌曲。
+Yours · 6/7	个性化 6/7
+and a list of the songs you heard.	并查看播放过的歌曲。
+fitted to your screen.	自动适配你的屏幕。
+for lyrics that follow the song.	即可展示随歌曲同步的歌词。
+iPod Classic	iPod Classic
+iPod Classic Dark	iPod Classic 深色
+iPod Classic OLED	iPod Classic OLED
+iPod Classic or Rockbox themes	iPod Classic 或 Rockbox 主题
+in one row.	集中在同一个项目内。
+nothing goes online.	无需联网。
+sorted the iPod way.	以 iPod 的方式排列。
+{0} Albums	{0} 的专辑
+{0} Artists	{0} 的艺人
+{0} Minutes	{0} 分钟
+{0} Music	{0} 音乐
+{0} Playlists	{0} 的播放列表
+{0} Radio	{0} 电台
+{0} Songs	{0} 的歌曲
+{0} Top Albums	{0} 的热门专辑
+{0} Top Songs	{0} 的热门歌曲
+{0} albums	{0} 张专辑
+{0} by Decade	{0}（按年代）
+{0} min	{0} 分钟
+{0} songs	{0} 首歌曲
+{BACK} (hold: Options)	{BACK}（长按打开选项）
+{SELECT} (hold: song menu)	{SELECT}（长按打开歌曲菜单）
+“Isn't answering”	“无响应”
+“Made for an older Rockbox”	“为旧版 Rockbox 制作”
+“No one is sharing this torrent”	“无人共享此种子”
+“No streams found”	“未找到播放源”
+“Not a podcast feed”	“不是播客订阅源”
+“Not an add-on”	“不是插件”
+“Not reachable” under its name	名称下显示“无法连接”
+“Only torrent streams” when saving	保存时显示“仅有种子播放源”
+“{0}” already exists	“{0}”已存在
+↓ Downloading	↓ 正在下载
+♡ Liked	♡ 已喜欢
+♥ Liked	♥ 已喜欢
+✓ Subscribed	✓ 已订阅
+✓ Your keys work	✓ 按键可正常使用

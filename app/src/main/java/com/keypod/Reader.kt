@@ -55,7 +55,7 @@ class Reader(private val book: Books.Saved) : Custom(book.title) {
                     v.invalidate()
                 }
             }
-            if (l == null) { c.drawText("Opening\u2026", 10f, top + 24f, small); return }
+            if (l == null) { c.drawText(uiText("Opening\u2026"), 10f, top + 24f, small); return }
         }
         var y = top + 8f + paint.textSize
         for (i in first until minOf(l.size, first + perPage)) {

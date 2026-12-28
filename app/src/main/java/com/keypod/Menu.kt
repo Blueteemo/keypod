@@ -79,7 +79,7 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
     var error: String? = null
     var sel = 0
     var top = 0
-    var empty = "Empty"
+    var empty = uiText("Empty")
     /** called when the cursor nears the last row: the list loads more */
     var onEnd: (() -> Unit)? = null
     /** the row whose value is being chosen in place (-1: none), and the value showing in it */
@@ -99,7 +99,7 @@ open class ListScreen(title: String, val build: suspend () -> List<Item>) : Scre
 }
 
 /** Search: typed text on top, live results under it. */
-class SearchScreen(title: String = "Search", val run: suspend (String) -> List<Item>) : ListScreen(title, { emptyList() }) {
+class SearchScreen(title: String = uiText("Search"), val run: suspend (String) -> List<Item>) : ListScreen(title, { emptyList() }) {
     val query = StringBuilder()
     var ran = ""
     /** the iPod's on-screen letter wheel, for phones without letter keys */
@@ -110,7 +110,7 @@ class SearchScreen(title: String = "Search", val run: suspend (String) -> List<I
     var key = 3
     /** rows shown before anything is typed */
     var idle: () -> List<Item> = { emptyList() }
-    init { loading = false; empty = "Type to search" }
+    init { loading = false; empty = uiText("Type to search") }
 
     companion object {
         /** ✓ done, ⌫ delete, ␣ space, then letters and digits (order from ipod-classic-js) */
@@ -125,7 +125,7 @@ fun ease(p: Float): Float { val q = 1f - p.coerceIn(0f, 1f); return 1f - q * q *
 /** The phone's volume buttons do volume, so the wheel moves through the song (or the lyrics). */
 enum class NowMode { SCRUB, LYRICS }
 
-open class NowPlaying : Screen("Now Playing") {
+open class NowPlaying : Screen(uiText("Now Playing")) {
     var mode = NowMode.SCRUB
     var lyricTop = 0
     /** first drawn, for the cover swinging into place */
@@ -137,14 +137,14 @@ class PlayerOptions(val rows: () -> List<Item>) : NowPlaying() {
     var sel = 0
 }
 
-class KeyTest : Screen("Key Test") { val log = ArrayList<String>() }
+class KeyTest : Screen(uiText("Key Test")) { val log = ArrayList<String>() }
 
 /** Press each key in turn so KeyPod learns this phone's layout. */
 class LearnKeys(
     val steps: List<Pair<Act, String>> = ALL,
     /** true: add these keys to the ones already learned (rebinding one action), false: replace them all */
     val merge: Boolean = false,
-) : Screen("Learn Keys") {
+) : Screen(uiText("Learn Keys")) {
     companion object {
         val ALL = listOf(
             Act.UP to "Scroll up", Act.DOWN to "Scroll down", Act.SELECT to "Select",
@@ -157,7 +157,7 @@ class LearnKeys(
 }
 
 /** The first Welcome page: the KeyPod name fading in slowly, then a prompt. */
-class Hello(private val next: () -> Unit) : Custom("Welcome") {
+class Hello(private val next: () -> Unit) : Custom(uiText("Welcome")) {
     private val start = android.os.SystemClock.uptimeMillis()
     private val big = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
         typeface = android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL); textSize = 40f; letterSpacing = 0.04f
@@ -175,12 +175,12 @@ class Hello(private val next: () -> Unit) : Custom("Welcome") {
         c.drawText(name, (w - big.measureText(name)) / 2, cy + 6f * (1f - a), big)
         val b = fade(1300, 900)
         line.color = Pal.c(0xFF6E737A); line.alpha = (255 * b).toInt()
-        val sub = "Your music, the iPod way"
+        val sub = uiText("Your music, the iPod way")
         c.drawText(sub, (w - line.measureText(sub)) / 2, cy + 26f, line)
         val p = fade(2300, 700)
         val breathe = 0.65f + 0.35f * kotlin.math.sin((age() / 600.0)).toFloat().let { (it + 1f) / 2f }
         line.color = android.graphics.Color.argb((255 * p * breathe).toInt(), 42, 105, 211)
-        val go = "Press any key or tap to begin"
+        val go = uiText("Press any key or tap to begin")
         c.drawText(go, (w - line.measureText(go)) / 2, h - 22f, line)
     }
 
@@ -188,7 +188,7 @@ class Hello(private val next: () -> Unit) : Custom("Welcome") {
 }
 
 /** The feature tour: one page per feature, a big drawn icon and two lines fading in. */
-class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom("Features") {
+class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom(uiText("Features")) {
     class Page(val glyph: String, val c0: Int, val c1: Int, val title: String, val line1: String, val line2: String)
     var page = 0
     private var pageAt = android.os.SystemClock.uptimeMillis()
@@ -218,15 +218,15 @@ class Tour(private val pages: List<Page>, private val done: () -> Unit) : Custom
         c.restore()
         val t = fade(300, 600)
         head.color = Pal.c(0xFF141418); head.alpha = (255 * t).toInt()
-        c.drawText(pg.title, cx - head.measureText(pg.title) / 2, cy + r + 26f + 6f * (1f - t), head)
+        c.drawText(uiText(pg.title), cx - head.measureText(uiText(pg.title)) / 2, cy + r + 26f + 6f * (1f - t), head)
         val b = fade(550, 700)
         body.color = Pal.c(0xFF5A5F66); body.alpha = (255 * b).toInt()
-        listOf(pg.line1, pg.line2).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
+        listOf(uiText(pg.line1), uiText(pg.line2)).forEachIndexed { i, l -> c.drawText(l, cx - body.measureText(l) / 2, cy + r + 44f + i * 14f, body) }
         // page dots and how to move on
         val n = pages.size; val gap = 9f; val x0 = cx - (n - 1) * gap / 2
         for (i in 0 until n) { fill.color = if (i == page) 0xFF2A69D3.toInt() else Pal.c(0xFFC4C9D0); c.drawCircle(x0 + i * gap, h - 26f, 2.6f, fill) }
         body.color = 0xFF9AA0A8.toInt(); body.textSize = 9f
-        val hint = if (page == n - 1) "Select to finish" else "Select: next   Menu: skip"
+        val hint = if (page == n - 1) uiText("Select to finish") else uiText("Select: next   Menu: skip")
         c.drawText(hint, cx - body.measureText(hint) / 2, h - 10f, body); body.textSize = 10.5f
     }
 

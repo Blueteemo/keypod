@@ -16,14 +16,14 @@ internal suspend fun Menus.musicOnly(): List<Track> {
     return lib().filter { it.id !in books }
 }
 
-internal fun Menus.genres(): ListScreen = menu("Genres", "No genres \u2013 your songs have no genre tags") {
+internal fun Menus.genres(): ListScreen = menu(uiText("Genres"), uiText("No genres \u2013 your songs have no genre tags")) {
     val info = infos()
     musicOnly().groupBy { info[it.id]?.genre }.filterKeys { it != null }.toSortedMap(compareBy { sortKey(it!!) }).map { (g, t) ->
         Item(g!!, sub = "${t.size} " + if (t.size == 1) "song" else "songs", dot = Tints.genre(g), onLong = { pod.push(actions(g, { t.shuffled() })) }) { pod.push(albums(g, t)) }
     }
 }
 
-internal fun Menus.composers(): ListScreen = menu("Composers", "No composers \u2013 your songs have no composer tags") {
+internal fun Menus.composers(): ListScreen = menu(uiText("Composers"), uiText("No composers \u2013 your songs have no composer tags")) {
     val info = infos()
     musicOnly().groupBy { info[it.id]?.composer }.filterKeys { it != null }.toSortedMap(compareBy { sortKey(it!!) }).map { (c, t) ->
         Item(c!!, onLong = { pod.push(actions(c, { t })) }) { pod.push(albums(c, t)) }
@@ -31,7 +31,7 @@ internal fun Menus.composers(): ListScreen = menu("Composers", "No composers \u2
 }
 
 /** albums marked as compilations, or with many different artists under one album artist ("Various Artists") */
-internal fun Menus.compilations(): ListScreen = menu("Compilations", "No compilations") {
+internal fun Menus.compilations(): ListScreen = menu(uiText("Compilations"), uiText("No compilations")) {
     val info = infos()
     val all = musicOnly()
     val comp = all.groupBy { it.album }.filter { (_, t) ->
@@ -47,7 +47,7 @@ internal fun Menus.albumRows(tracks: List<Track>) = tracks.groupBy { it.album }.
 }
 
 /** newest first: songs added in the last 30 days (downloads count when they arrive) */
-internal fun Menus.recentlyAdded(): ListScreen = menu("Recently Added", "Nothing added in the last 30 days") {
+internal fun Menus.recentlyAdded(): ListScreen = menu(uiText("Recently Added"), uiText("Nothing added in the last 30 days")) {
     val info = infos()
     val since = System.currentTimeMillis() / 1000 - 30 * 86_400
     val t = musicOnly().filter { (info[it.id]?.addedSec ?: 0) >= since }.sortedByDescending { info[it.id]?.addedSec ?: 0 }
@@ -55,49 +55,49 @@ internal fun Menus.recentlyAdded(): ListScreen = menu("Recently Added", "Nothing
 }
 
 /** lists that fill themselves */
-internal fun Menus.smartPlaylists(): ListScreen = menu("Smart Playlists") {
+internal fun Menus.smartPlaylists(): ListScreen = menu(uiText("Smart Playlists")) {
     val info = infos()
     val all = musicOnly()
     val decades = all.groupBy { info[it.id]?.year?.let { y -> y / 10 * 10 } }.filterKeys { it != null }.toSortedMap(compareByDescending { it })
     listOfNotNull(
-        Item("Recently Added", sub = "Last 30 days") { pod.push(recentlyAdded()) },
-        Item("Never Played") {
-            pod.launchList("Never Played") {
+        Item(uiText("Recently Added"), sub = uiText("Last 30 days")) { pod.push(recentlyAdded()) },
+        Item(uiText("Never Played")) {
+            pod.launchList(uiText("Never Played")) {
                 val played = repo.mostPlayed(100_000).first().map { it.id }.toSet()
                 musicOnly().filter { it.id !in played }.shuffled()
             }
         },
-        Item("Liked, Not Played Lately", sub = "Liked songs you haven't heard in a while") {
-            pod.launchList("Liked, Not Played Lately") {
+        Item(uiText("Liked, Not Played Lately"), sub = uiText("Liked songs you haven't heard in a while")) {
+            pod.launchList(uiText("Liked, Not Played Lately")) {
                 val recent = repo.recentlyPlayed(200).first().map { it.id }.toSet()
                 lib(repo.favoriteTracks()).filter { it.id !in recent }
             }
         },
-        Item("Top 25 Most Played") { pod.launchList("Top 25 Most Played") { repo.mostPlayed(25).first() } },
-        Item("Recently Played") { pod.launchList("Recently Played") { repo.recentlyPlayed(50).first() } },
+        Item(uiText("Top 25 Most Played")) { pod.launchList(uiText("Top 25 Most Played")) { repo.mostPlayed(25).first() } },
+        Item(uiText("Recently Played")) { pod.launchList(uiText("Recently Played")) { repo.recentlyPlayed(50).first() } },
     ) + decades.map { (d, t) ->
         val name = if (d!! >= 2000) "${d}s" else "${d % 100}s"
-        Item("$name Music", sub = "${t.size} songs", onLong = { pod.push(actions("$name Music", { t.shuffled() })) }) { pod.push(songs("$name Music", t.sortedBy { sortKey(it.title) })) }
+        Item(uiFormat("{0} Music", name), sub = uiFormat("{0} songs", t.size), onLong = { pod.push(actions(uiFormat("{0} Music", name), { t.shuffled() })) }) { pod.push(songs(uiFormat("{0} Music", name), t.sortedBy { sortKey(it.title) })) }
     }
 }
 
 // ---------- audiobooks ----------
 
-internal fun Menus.audiobooksMenu(): ListScreen = menu("Audiobooks") {
+internal fun Menus.audiobooksMenu(): ListScreen = menu(uiText("Audiobooks")) {
     val online = !com.ctify.player.net.NetworkGate.offline.value
     val mine = withContext(Dispatchers.IO) { Library.audiobooks(a) }
     val books = mine.groupBy { it.album }
     listOfNotNull(
-        if (online) Item("LibriVox", sub = "20,000 free audiobooks") { pod.push(libriVoxMenu()) } else null,
-        if (online) Item("Internet Archive", sub = "Every audiobook the Archive holds, not only LibriVox") {
-            pod.push(kindSearch("Search the Archive") { q -> audioBookRows(Books.audiobooks(text = q, rows = 100, collection = "audio_bookspoetry")) })
+        if (online) Item("LibriVox", sub = uiText("20,000 free audiobooks")) { pod.push(libriVoxMenu()) } else null,
+        if (online) Item(uiText("Internet Archive"), sub = uiText("Every audiobook the Archive holds, not only LibriVox")) {
+            pod.push(kindSearch(uiText("Search the Archive")) { q -> audioBookRows(Books.audiobooks(text = q, rows = 100, collection = "audio_bookspoetry")) })
         } else null,
-        if (online) Item("YouTube Audiobooks", sub = "Full books read on YouTube") {
-            pod.push(kindSearch("YouTube Audiobooks") { q -> listOf(Item("All results for \u201C$q\u201D") { pod.push(paged<com.ctify.player.youtube.YtSong>("Audiobooks", "Nothing found", { n -> YtSearch.videos("$q full audiobook", n) }) { ytRows(it) }) }) + ytRows(YtSearch.videos("$q full audiobook").items) })
+        if (online) Item(uiText("YouTube Audiobooks"), sub = uiText("Full books read on YouTube")) {
+            pod.push(kindSearch(uiText("YouTube Audiobooks")) { q -> listOf(Item(uiFormat("All results for {0}", "\u201C$q\u201D")) { pod.push(paged<com.ctify.player.youtube.YtSong>(uiText("Audiobooks"), uiText("Nothing found"), { n -> YtSearch.videos("$q full audiobook", n) }) { ytRows(it) }) }) + ytRows(YtSearch.videos("$q full audiobook").items) })
         } else null,
-        if (online) Item("Free Ebooks", sub = "Read on the iPod screen") { pod.push(ebooksMenu()) } else null,
-        Item("Saved Ebooks") { pod.push(savedEbooks()) },
-        if (books.isEmpty()) Item("No audiobooks on this phone", sub = "Put them in an Audiobooks folder", arrow = false, enabled = false) {} else null,
+        if (online) Item(uiText("Free Ebooks"), sub = uiText("Read on the iPod screen")) { pod.push(ebooksMenu()) } else null,
+        Item(uiText("Saved Ebooks")) { pod.push(savedEbooks()) },
+        if (books.isEmpty()) Item(uiText("No audiobooks on this phone"), sub = uiText("Put them in an Audiobooks folder"), arrow = false, enabled = false) {} else null,
     ) + books.map { (title, ch) -> bookItem(title, ch) }
 }
 
@@ -111,7 +111,7 @@ internal fun Menus.bookItem(title: String, chapters: List<Track>): Item {
 /** Continue (or Start) on top, then every chapter with how much of it was heard */
 internal fun Menus.bookMenu(title: String, chapters: List<Track>): ListScreen = menu(title) {
     val at = Podcasts.lastChapter(title)?.let { id -> chapters.indexOfFirst { it.id == id } } ?: -1
-    listOf(Item(if (at >= 0) "Continue" else "Start", sub = if (chapters.size > 1) "Chapter ${at.coerceAtLeast(0) + 1}" else null, arrow = false) { play(chapters, at.coerceAtLeast(0)) }) +
+    listOf(Item(if (at >= 0) uiText("Continue") else uiText("Start"), sub = if (chapters.size > 1) "Chapter ${at.coerceAtLeast(0) + 1}" else null, arrow = false) { play(chapters, at.coerceAtLeast(0)) }) +
         chapters.mapIndexed { i, c ->
             val p = Podcasts.played(c.id, c.durationMs)
             Item(c.title, sub = p?.let { "${(it * 100).toInt()}% heard" }, arrow = false, trackId = c.id) { play(chapters, i) }

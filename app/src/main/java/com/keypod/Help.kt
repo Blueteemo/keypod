@@ -260,7 +260,7 @@ object Help {
         "Audiobooks" to "books", "Now Playing" to "now", "Settings" to "settings", "Controls" to "keys", "Keys" to "keys",
         "Styles" to "style", "Get Styles" to "style", "Sleep Timer" to "sleep", "Download Quality" to "flac",
     )
-    fun forScreen(title: String): Article? = SCREENS[title]?.let(::byId)
+    fun forScreen(title: String): Article? = (SCREENS[title] ?: SCREENS.entries.firstOrNull { uiText(it.key) == title }?.value)?.let(::byId)
 
     /** Splits markup into runs: **bold**, `code`, {ACT} (a key chip; its text is the Act name). */
     fun parse(s: String): List<Run> {
@@ -285,6 +285,37 @@ object Help {
 
     /** Wraps runs into lines no wider than [w], breaking only at spaces: code and key chips never split. */
     fun wrap(runs: List<Run>, w: Float, measure: (Run) -> Float): List<List<Run>> {
+        // The original English wrapper inserts spaces between words. Chinese has legal
+        // line boundaries between ideographs; preserve the original punctuation and spacing.
+        if (runs.any { it.text.any { ch -> ch in '\u3400'..'\u9fff' } }) {
+            val lines = ArrayList<List<Run>>()
+            var line = ArrayList<Run>()
+            var used = 0f
+            fun append(run: Run) {
+                val size = measure(run)
+                if (line.isNotEmpty() && used + size > w) {
+                    lines += line
+                    line = ArrayList()
+                    used = 0f
+                }
+                line += run
+                used += size
+            }
+            for (run in runs) {
+                if (run.style == Style.CODE || run.style == Style.KEY) { append(run); continue }
+                val breaks = java.text.BreakIterator.getLineInstance(java.util.Locale.SIMPLIFIED_CHINESE)
+                breaks.setText(run.text)
+                var start = breaks.first()
+                var end = breaks.next()
+                while (end != java.text.BreakIterator.DONE) {
+                    append(Run(run.text.substring(start, end), run.style))
+                    start = end
+                    end = breaks.next()
+                }
+            }
+            if (line.isNotEmpty()) lines += line
+            return lines
+        }
         val words = ArrayList<List<Run>>()
         var word = ArrayList<Run>()
         for (r in runs) {
@@ -326,7 +357,7 @@ internal class Glide {
  * stays pinned on top. At the bottom the wheel moves through See Also, select opens one.
  * [keyName] names the user's key for an action, for the key chips.
  */
-class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String) : Custom("Help") {
+class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String) : Custom(uiText("Help")) {
     // every colour of the page, in one place so a dark palette can swap them
     private val bg = Pal.c(0xFFFFFFFF)
     private val text = Pal.c(0xFF2B2F35)
@@ -405,7 +436,7 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
 
     private fun key(name: String) = keys.getOrPut(name) { runCatching { keyName(Act.valueOf(name)) }.getOrDefault(name) }
     /** [s] as plain text, keys named (for the small screen drawings) */
-    private fun plain(s: String) = Help.parse(s).joinToString("") { if (it.style == Help.Style.KEY) key(it.text) else it.text }
+    private fun plain(s: String) = Help.parse(uiText(s)).joinToString("") { if (it.style == Help.Style.KEY) key(it.text) else it.text }
 
     private fun measure(run: Help.Run, strong: Boolean): Float = when (run.style) {
         Help.Style.TEXT -> (if (strong) bold else body).measureText(run.text)
@@ -415,7 +446,7 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
     }
 
     private fun lines(s: String, w: Float, strong: Boolean) = wrapped.getOrPut(Triple(s, w, strong)) {
-        Help.wrap(Help.parse(s).map { if (it.style == Help.Style.KEY) Help.Run(key(it.text), it.style) else it }, w) { measure(it, strong) }
+        Help.wrap(Help.parse(uiText(s)).map { if (it.style == Help.Style.KEY) Help.Run(key(it.text), it.style) else it }, w) { measure(it, strong) }
     }
 
     /** Draws rich text [s] wrapped into [w] from (x, y); returns the y under it. [strong]: all bold (dl terms). */
@@ -452,7 +483,7 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
         c.save(); c.clipRect(x, y, x + w, y + h)
         gradient(y, y + 14f, barTop, barBottom); c.drawRect(x, y, x + w, y + 14f, fill); fill.shader = null
         fill.color = barLine; c.drawRect(x, y + 13.5f, x + w, y + 14f, fill)
-        c.drawText(s.title, x + w / 2, y + 10.5f, shotTitle)
+        c.drawText(uiText(s.title), x + w / 2, y + 10.5f, shotTitle)
         s.rows.forEachIndexed { i, row ->
             val ry = y + 14f + 16f * i
             val on = i == s.on
@@ -469,7 +500,7 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
 
     private fun heading(c: Canvas, t: String, y: Float, w: Float) {
         fill.color = band; c.drawRect(0f, y, w, y + 16f, fill)
-        c.drawText(t.uppercase(), L, y + 11.5f, caps)
+        c.drawText(uiText(t).uppercase(), L, y + 11.5f, caps)
     }
 
     override fun draw(c: Canvas, v: PodView, k: Skin, w: Float, top: Float, h: Float) {
@@ -484,17 +515,17 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
         val at = glide.now()
         c.save(); c.translate(0f, -at)
         var y = top + 10f
-        c.drawText(a.title, L, y + 13f, titleP); y += 20f
+        c.drawText(uiText(a.title), L, y + 13f, titleP); y += 20f
         // where: the menus to open, as chips
         var x = L
         y += 2f
         a.where.forEachIndexed { i, wh ->
             val sw = if (i > 0) sep.measureText("›") + 6f else 0f
-            val cw = chip.measureText(wh) + 12f
+            val cw = chip.measureText(uiText(wh)) + 12f
             if (x + sw + cw > L + tw && x > L) { x = L; y += 17f }
             if (i > 0) { c.drawText("›", x + 3f, y + 10.5f, sep); x += sw }
             fill.color = chipBg; r.set(x, y, x + cw, y + 14f); c.drawRoundRect(r, 7f, 7f, fill)
-            c.drawText(wh, x + 6f, y + 10.5f, chip); x += cw
+            c.drawText(uiText(wh), x + 6f, y + 10.5f, chip); x += cw
         }
         y += 14f + 8f
         y = para(c, a.intro, L, y, tw)
@@ -534,7 +565,7 @@ class HelpPage(private val a: Help.Article, private val keyName: (Act) -> String
                 val on = i == seeSel
                 if (on) { gradient(y, y + ROW, selA, selB); c.drawRect(0f, y, w, y + ROW, fill); fill.shader = null }
                 see.color = if (on) onText else chipText
-                c.drawText(Help.byId(id)?.title ?: id, L, y + 15.5f, see)
+                c.drawText(Help.byId(id)?.title?.let(::uiText) ?: id, L, y + 15.5f, see)
                 fill.color = rule; c.drawRect(L, y + ROW - 1f, L + tw, y + ROW, fill)
                 y += ROW
             }
@@ -566,10 +597,10 @@ internal fun Menus.helpPage(a: Help.Article) = HelpPage(a) { act -> keysFor(act,
 internal fun Menus.helpFor(title: String): Screen? = Help.forScreen(title)?.let(::helpPage)
 
 /** Settings → Help: "How Do I…" tasks, the parts of KeyPod, Unihertz, under grey section headers. */
-internal fun Menus.helpMenu(): ListScreen = menu("Help") {
+internal fun Menus.helpMenu(): ListScreen = menu(uiText("Help")) {
     Help.MENU.flatMapIndexed { n, (head, ids) ->
-        listOf(Item(head, header = true) {}) + ids.mapNotNull(Help::byId).map { a ->
-            Item(a.title, icon = if (n == 0) a.icon else null, preview = Preview.SETTINGS) { pod.push(helpPage(a)) }
+        listOf(Item(uiText(head), header = true) {}) + ids.mapNotNull(Help::byId).map { a ->
+            Item(uiText(a.title), icon = if (n == 0) a.icon else null, preview = Preview.SETTINGS) { pod.push(helpPage(a)) }
         }
     }
 }.also { it.sel = 1 }

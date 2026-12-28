@@ -61,14 +61,14 @@ private fun Item.remembering(q: String) = Item(label, arrow, onLong?.let { f -> 
 /** Search: type, results come in one list of sections. Before typing: recent searches. */
 fun Menus.search(): SearchScreen {
     lateinit var sc: SearchScreen
-    sc = SearchScreen("Search") { q ->
-        musicSearch(q).map { it.remembering(q) }.ifEmpty { listOf(Item("Nothing found \u2013 try other words", arrow = false, enabled = false) {}) }
+    sc = SearchScreen(uiText("Search")) { q ->
+        musicSearch(q).map { it.remembering(q) }.ifEmpty { listOf(Item(uiText("Nothing found \u2013 try other words"), arrow = false, enabled = false) {}) }
     }
     sc.idle = {
         val recent = SearchPrefs.recent()
-        if (recent.isEmpty()) listOf(Item("Type an artist, song or album", arrow = false, enabled = false) {})
-        else listOf(head("Recent Searches")) + recent.map { q -> Item(q, arrow = false) { pod.searchFor(sc, q) } } +
-            Item("Clear Recent Searches", arrow = false) { SearchPrefs.clearRecent(); sc.items = sc.idle(); pod.invalidate() }
+        if (recent.isEmpty()) listOf(Item(uiText("Type an artist, song or album"), arrow = false, enabled = false) {})
+        else listOf(head(uiText("Recent Searches"))) + recent.map { q -> Item(q, arrow = false) { pod.searchFor(sc, q) } } +
+            Item(uiText("Clear Recent Searches"), arrow = false) { SearchPrefs.clearRecent(); sc.items = sc.idle(); pod.invalidate() }
     }
     sc.items = sc.idle(); sc.sel = sc.items.indexOfFirst { !it.header }.coerceAtLeast(0)
     sc.keyboard = a.controls.profile == Profile.KEYPAD
@@ -76,26 +76,26 @@ fun Menus.search(): SearchScreen {
 }
 
 /** Live concerts, netlabels and old records from the Internet Archive. */
-internal fun Menus.liveAndRare(): ListScreen = menu("Live & Rare Recordings") {
-    listOf(Item("Search Recordings\u2026", preview = Preview.SEARCH) { pod.push(kindSearch("Search Recordings") { q -> archiveRows(Direct.archiveAlbums(q)) + Item("More\u2026") { pod.push(archivePages("Recordings: $q", q, null)) } }) }) +
+internal fun Menus.liveAndRare(): ListScreen = menu(uiText("Live & Rare Recordings")) {
+    listOf(Item(uiText("Search Recordings\u2026"), preview = Preview.SEARCH) { pod.push(kindSearch(uiText("Search Recordings")) { q -> archiveRows(Direct.archiveAlbums(q)) + Item(uiText("More\u2026")) { pod.push(archivePages("Recordings: $q", q, null)) } }) }) +
         Direct.ARCHIVE_SHELVES.map { (n, c) -> Item(n) { pod.push(musicArchive(n, c)) } }
 }
 
 internal fun Menus.independent(): ListScreen =
-    endless<com.ctify.player.data.Track>("Independent Artists", { it.id }, { p -> Direct.audiusTrending(page = p) }) { l ->
-        listOf(Item("Search Audius\u2026", preview = Preview.SEARCH) {
-            pod.push(kindSearch("Search Audius") { q -> audiusRows(Direct.audiusSearch(q)) + Item("More\u2026") { pod.push(endless<com.ctify.player.data.Track>("Audius: $q", { it.id }, { p -> Direct.audiusSearch(q, p) }) { audiusRows(it) }) } })
-        }, head("Trending")) + audiusRows(l)
+    endless<com.ctify.player.data.Track>(uiText("Independent Artists"), { it.id }, { p -> Direct.audiusTrending(page = p) }) { l ->
+        listOf(Item(uiText("Search Audius\u2026"), preview = Preview.SEARCH) {
+            pod.push(kindSearch(uiText("Search Audius")) { q -> audiusRows(Direct.audiusSearch(q)) + Item(uiText("More\u2026")) { pod.push(endless<com.ctify.player.data.Track>("Audius: $q", { it.id }, { p -> Direct.audiusSearch(q, p) }) { audiusRows(it) }) } })
+        }, head(uiText("Trending"))) + audiusRows(l)
     }
 
 /** Radio's dice: any working station from anywhere, then Now Playing. */
 internal fun Menus.randomStation() {
-    if (NetworkGate.offline.value) return pod.toast("Offline Mode is on")
-    pod.toast("Tuning in\u2026")
+    if (NetworkGate.offline.value) return pod.toast(uiText("Offline Mode is on"))
+    pod.toast(uiText("Tuning in\u2026"))
     pod.scope.launch {
         val list = radio.search(StationQuery(sort = StationSort.RANDOM, limit = 20)).getOrNull().orEmpty().filter { it.streamUrl.isNotBlank() }
-        if (list.isEmpty()) return@launch pod.toast("No station answered \u2013 try again")
-        if (PlayerHub.remote == null) return@launch pod.flash("Player is starting\u2026")
+        if (list.isEmpty()) return@launch pod.toast(uiText("No station answered \u2013 try again"))
+        if (PlayerHub.remote == null) return@launch pod.flash(uiText("Player is starting\u2026"))
         PlayerHub.playStations(list, 0)
         pod.push(NowPlaying())
     }

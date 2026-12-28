@@ -70,7 +70,7 @@ class VideoActivity : Activity() {
         val uri = intent.data
         val id = intent.getStringExtra(EXTRA_ID)
         if (uri != null) start(uri) else if (id != null) {
-            label.text = "Loading\u2026"
+            label.text = uiText("Loading\u2026")
             scope.launch {
                 runCatching { Videos.streams(id) }
                     .onSuccess { (v, a) ->
@@ -83,7 +83,7 @@ class VideoActivity : Activity() {
                         player.setMediaSource(if (v === a) source(v) else MergingMediaSource(source(v), source(a)))
                         player.prepare(); player.play()
                     }
-                    .onFailure { label.text = it.message ?: "Can't play this video"; label.alpha = 1f }
+                    .onFailure { label.text = it.message ?: uiText("Can't play this video"); label.alpha = 1f }
             }
         }
         label.postDelayed({ if (player.isPlaying) label.alpha = 0f }, 6000)

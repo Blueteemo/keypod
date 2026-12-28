@@ -40,7 +40,7 @@ internal fun Song(s: LastFm.Song) = Catalog.Hit(s.title, s.artist, "", null, 0L,
  */
 internal fun <T> Menus.endless(title: String, key: (T) -> Any, load: suspend (Int) -> List<T>, rows: (List<T>) -> List<Item>): ListScreen {
     val seen = HashSet<Any>()
-    return paged<T>(title, "Nothing found", { n ->
+    return paged<T>(title, uiText("Nothing found"), { n ->
         val page = n?.toInt() ?: 1
         val fresh = load(page).filter { seen.add(key(it)) }
         YtPage(fresh, (page + 1).takeIf { fresh.isNotEmpty() }?.toString())
@@ -52,7 +52,7 @@ internal fun <T> chunk(all: List<T>, page: Int, size: Int = 25) = all.drop((page
 
 /** Last.fm songs, matched to YouTube Music 25 at a time as you scroll */
 internal fun Menus.songPages(title: String, load: suspend (Int) -> List<LastFm.Song>) =
-    paged<YtSong>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(Catalog.playable(l.map(::Song)), (page + 1).takeIf { l.size >= 25 }?.toString()) }) {
+    paged<YtSong>(title, uiText("Nothing found"), { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(Catalog.playable(l.map(::Song)), (page + 1).takeIf { l.size >= 25 }?.toString()) }) {
         listHead(it.map { s -> s.toTrack() }) + ytRows(it)
     }
 
@@ -86,22 +86,22 @@ internal fun Menus.tagPage(name: String, tag: String): ListScreen = menu(name) {
     // Jump Back In offers the last genre (or mood, decade) you opened
     SearchPrefs.lastOpened = (if (MOODS.any { it.first == name }) "Mood" else if (tag in TAG_DECADES) "Decade" else "Genre") + "|" + name + "|" + tag
     listOf(
-        Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
-        Item("Shuffle", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag, page = (1..3).random()) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it.shuffled(), 0) } } },
+        Item(uiText("Play"), arrow = false) { pod.toast(uiText("Finding songs\u2026")); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag) } }.onSuccess { if (it.isEmpty()) pod.toast(uiText("Nothing found")) else play(it, 0) } } },
+        Item(uiText("Shuffle"), arrow = false) { pod.toast(uiText("Finding songs\u2026")); pod.scope.launch { runCatching { songsOf { LastFm.tagTracks(tag, page = (1..3).random()) } }.onSuccess { if (it.isEmpty()) pod.toast(uiText("Nothing found")) else play(it.shuffled(), 0) } } },
         // rolls in place; this page keeps it for the session, Settings → Genre Order sets the default
-        Item("Order", arrow = false, value = o.label, choices = Order.entries.map { it.label }, choice = o.ordinal,
+        Item(uiText("Order"), arrow = false, value = uiText(o.label), choices = Order.entries.map { uiText(it.label) }, choice = o.ordinal,
             onChoose = { i -> pageOrder[tag] = Order.entries[i]; refresh() }) {},
-        Item("Songs", sub = o.sub, onLong = { pod.push(actions("$name Songs", { songsOf { LastFm.tagTracks(tag) } })) }) { pod.push(songPages("$name Songs", o.pages { p -> LastFm.tagTracks(tag, p, 25) })) },
-        Item("Artists", sub = o.sub) { pod.push(artistPages("$name Artists", o.pages { p -> LastFm.tagArtists(tag, p, 30) })) },
-        Item("Albums", sub = o.sub) { pod.push(albumPages("$name Albums", o.pages { p -> LastFm.tagAlbums(tag, p, 30) })) },
+        Item(uiText("Songs"), sub = uiText(o.sub), onLong = { pod.push(actions(uiFormat("{0} Songs", name), { songsOf { LastFm.tagTracks(tag) } })) }) { pod.push(songPages(uiFormat("{0} Songs", name), o.pages { p -> LastFm.tagTracks(tag, p, 25) })) },
+        Item(uiText("Artists"), sub = uiText(o.sub)) { pod.push(artistPages(uiFormat("{0} Artists", name), o.pages { p -> LastFm.tagArtists(tag, p, 30) })) },
+        Item(uiText("Albums"), sub = uiText(o.sub)) { pod.push(albumPages(uiFormat("{0} Albums", name), o.pages { p -> LastFm.tagAlbums(tag, p, 30) })) },
     )
 }
 
 internal fun Menus.artistPages(title: String, load: suspend (Int) -> List<LastFm.Artist>) =
-    paged<LastFm.Artist>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { a -> fmArtistItem(a.name, a.image) } }
+    paged<LastFm.Artist>(title, uiText("Nothing found"), { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { a -> fmArtistItem(a.name, a.image) } }
 
 internal fun Menus.albumPages(title: String, load: suspend (Int) -> List<LastFm.Album>) =
-    paged<LastFm.Album>(title, "Nothing found", { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { al -> fmAlbumItem(al) } }
+    paged<LastFm.Album>(title, uiText("Nothing found"), { n -> val page = n?.toInt() ?: 1; val l = load(page); YtPage(l, (page + 1).takeIf { l.size >= 20 }?.toString()) }) { it.map { al -> fmAlbumItem(al) } }
 
 internal fun Menus.fmArtistItem(name: String, image: String?, sub: String = "Artist") = Item(name, sub = sub, cover = image,
     onLong = { pod.push(actions(name, { songsOf { LastFm.artistTracks(name) } })) }) { pod.push(fmArtist(name)) }
@@ -122,11 +122,11 @@ internal fun Menus.fmArtist(name: String): ListScreen = menu(name) {
     SearchPrefs.lastOpened = "Artist|$name|"
     val tag = runCatching { LastFm.artistTopTag(name) }.getOrNull()
     listOfNotNull(
-        Item("Play", arrow = false) { pod.toast("Finding songs\u2026"); pod.scope.launch { runCatching { songsOf { LastFm.artistTracks(name) } }.onSuccess { if (it.isEmpty()) pod.toast("Nothing found") else play(it, 0) } } },
-        Item("Popular Songs") { pod.push(songPages("$name Popular Songs") { p -> LastFm.artistTracks(name, p, 25) }) },
-        Item("Albums") { pod.push(menu("$name Albums", "None found") { artistAlbums(name) }) },
-        Item("Similar Artists", sub = "Closest first") { pod.push(artistPages("Like $name") { p -> chunk(LastFm.similar(name, 250), p, 30) }) },
-        tag?.let { t -> Item("More ${t.replaceFirstChar { it.uppercase() }}", sub = "Their genre") { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
+        Item(uiText("Play"), arrow = false) { pod.toast(uiText("Finding songs\u2026")); pod.scope.launch { runCatching { songsOf { LastFm.artistTracks(name) } }.onSuccess { if (it.isEmpty()) pod.toast(uiText("Nothing found")) else play(it, 0) } } },
+        Item(uiText("Popular Songs")) { pod.push(songPages("$name Popular Songs") { p -> LastFm.artistTracks(name, p, 25) }) },
+        Item(uiText("Albums")) { pod.push(menu(uiFormat("{0} Albums", name), uiText("None found")) { artistAlbums(name) }) },
+        Item(uiText("Similar Artists"), sub = uiText("Closest first")) { pod.push(artistPages("Like $name") { p -> chunk(LastFm.similar(name, 250), p, 30) }) },
+        tag?.let { t -> Item("More ${t.replaceFirstChar { it.uppercase() }}", sub = uiText("Their genre")) { pod.push(tagPage(t.replaceFirstChar { it.uppercase() }, t)) } },
     )
 }
 
@@ -137,16 +137,16 @@ private suspend fun Menus.artistAlbums(name: String): List<Item> {
 }
 
 /** Genres: the main families, then every style Last.fm knows, A to Z. */
-internal fun Menus.tagGenres(): ListScreen = menu("Genres") {
-    listOf(Item("Genre Roulette", sub = "Any genre, picked at random", arrow = false) {
+internal fun Menus.tagGenres(): ListScreen = menu(uiText("Genres")) {
+    listOf(Item(uiText("Genre Roulette"), sub = uiText("Any genre, picked at random"), arrow = false) {
         val (n, t) = (MAIN_GENRES + GENRES.map { it to it.lowercase() }).random()
         pod.toast(n); pod.push(tagPage(n, t))
     }) + MAIN_GENRES.map { (n, t) -> Item(n, dot = Tints.genre(n)) { pod.push(tagPage(n, t)) } } +
-        Item("More Genres", sub = "${GENRES.size} styles, A to Z") { pod.push(menu("More Genres") { GENRES.sorted().map { g -> Item(g, dot = Tints.genre(g)) { pod.push(tagPage(g, g.lowercase())) } } }) }
+        Item(uiText("More Genres"), sub = "${GENRES.size} styles, A to Z") { pod.push(menu(uiText("More Genres")) { GENRES.sorted().map { g -> Item(uiText(g), dot = Tints.genre(g)) { pod.push(tagPage(g, g.lowercase())) } } }) }
 }
 
-internal fun Menus.moods(): ListScreen = menu("Moods") { MOODS.map { (n, t) -> Item(n) { pod.push(tagPage(n, t)) } } }
-internal fun Menus.decades(): ListScreen = menu("Decades") { TAG_DECADES.map { d -> Item(d) { pod.push(tagPage(d, d)) } } }
+internal fun Menus.moods(): ListScreen = menu(uiText("Moods")) { MOODS.map { (n, t) -> Item(uiText(n)) { pod.push(tagPage(n, t)) } } }
+internal fun Menus.decades(): ListScreen = menu(uiText("Decades")) { TAG_DECADES.map { d -> Item(d) { pod.push(tagPage(d, d)) } } }
 
 // ---------- search ----------
 
@@ -160,19 +160,19 @@ internal suspend fun Menus.musicSearch(q: String): List<Item> = coroutineScope {
     fun section(title: String, rows: List<Item>) = if (rows.isEmpty()) emptyList() else listOf(head(title)) + rows
     val quoted = "\u201C$q\u201D"
     // each section ends with More…: an endless list of that kind
-    section("Artists", ar.take(4).map { a -> fmArtistItem(a.title, a.cover) } + Item("More Artists\u2026") {
+    section(uiText("Artists"), ar.take(4).map { a -> fmArtistItem(a.title, a.cover) } + Item(uiText("More Artists\u2026")) {
         pod.push(endless<Catalog.Ref>("Artists: $q", { it.id }, { p -> Catalog.artists(q, (p - 1) * 25).filter { !it.title.equals("Various Artists", true) } }) { l -> l.map { a -> fmArtistItem(a.title, a.cover) } })
     }) +
-        section("Songs", ytRows(s) + Item("More Songs\u2026") { pod.push(songPages("Songs: $q") { p -> LastFm.searchTracks(q, p) }) }) +
-        section("Albums", al.take(6).map { catalogAlbumItem(it) } + Item("More Albums\u2026") {
+        section(uiText("Songs"), ytRows(s) + Item(uiText("More Songs\u2026")) { pod.push(songPages("Songs: $q") { p -> LastFm.searchTracks(q, p) }) }) +
+        section(uiText("Albums"), al.take(6).map { catalogAlbumItem(it) } + Item(uiText("More Albums\u2026")) {
             pod.push(endless<Catalog.Ref>("Albums: $q", { it.id }, { p -> Catalog.albums(q, (p - 1) * 25) }) { l -> l.map { catalogAlbumItem(it) } })
         }) +
-        section("On Your Phone", trackRows(mine.take(5), artist = true) + listOfNotNull(if (mine.size > 5) Item("All ${mine.size} on Your Phone") { pod.push(songs("On Your Phone", mine)) } else null)) +
-        listOf(head("Also Search"),
-            Item("Podcasts for $quoted") { pod.push(menu("Podcasts", "No shows found") { showRows(Podcasts.search(q)) }) },
-            Item("Radio Stations for $quoted") { pod.push(stations("Radio Stations") { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
-            Item("Audiobooks for $quoted") { pod.push(menu("Audiobooks", "No books found") { audioBookRows(Books.audiobooks(text = q)) }) },
-            Item("Movies & TV for $quoted") { pod.push(menu("Movies & TV", "Nothing found") { movieRows(q) }) },
-            Item("Live & Rare Recordings for $quoted") { pod.push(archivePages("Recordings: $q", q, null)) },
+        section(uiText("On Your Phone"), trackRows(mine.take(5), artist = true) + listOfNotNull(if (mine.size > 5) Item(uiFormat("All {0} on Your Phone", mine.size)) { pod.push(songs(uiText("On Your Phone"), mine)) } else null)) +
+        listOf(head(uiText("Also Search")),
+            Item(uiFormat("Podcasts for {0}", quoted)) { pod.push(menu(uiText("Podcasts"), uiText("No shows found")) { showRows(Podcasts.search(q)) }) },
+            Item(uiFormat("Radio Stations for {0}", quoted)) { pod.push(stations(uiText("Radio Stations")) { radio.search(com.ctify.player.radio.StationQuery(name = q, limit = 60)).getOrThrow() }) },
+            Item(uiFormat("Audiobooks for {0}", quoted)) { pod.push(menu(uiText("Audiobooks"), uiText("No books found")) { audioBookRows(Books.audiobooks(text = q)) }) },
+            Item(uiFormat("Movies & TV for {0}", quoted)) { pod.push(menu(uiText("Movies & TV"), uiText("Nothing found")) { movieRows(q) }) },
+            Item(uiFormat("Live & Rare Recordings for {0}", quoted)) { pod.push(archivePages("Recordings: $q", q, null)) },
         )
 }

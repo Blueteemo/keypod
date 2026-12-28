@@ -43,7 +43,7 @@ class Adjust(
 }
 
 /** The 10-band equalizer as a bar graph: the wheel raises or lowers a band, select or next moves on. */
-class EqScreen : Custom("Equalizer") {
+class EqScreen : Custom(uiText("Equalizer")) {
     private val freqs = listOf("31", "62", "125", "250", "500", "1k", "2k", "4k", "8k", "16k")
     private var band = 0
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -87,57 +87,57 @@ class EqScreen : Custom("Equalizer") {
 
 private fun db(v: Float) = if (v == 0f) "0 dB" else "%+.1f dB".format(v)
 
-internal fun Menus.soundMenu(): ListScreen = menu("Sound") {
+internal fun Menus.soundMenu(): ListScreen = menu(uiText("Sound")) {
     val e = SoundSettings.eq.value
     val h = SoundSettings.hifi.value
     val treble = (e.graphic[8] + e.graphic[9]) / 2
     listOf(
-        Item("Bass: " + db(PlayerHub.bassGain.value)) { pod.push(Adjust("Bass", -12f, 12f, 1f, ::db, { PlayerHub.bassGain.value }) { PlayerHub.setBass(it, PlayerHub.bassFreq.value) }) },
+        Item(uiText("Bass: ") + db(PlayerHub.bassGain.value)) { pod.push(Adjust(uiText("Bass"), -12f, 12f, 1f, ::db, { PlayerHub.bassGain.value }) { PlayerHub.setBass(it, PlayerHub.bassFreq.value) }) },
         // shortcut: treble moves the equalizer's 8k and 16k bands together; a real shelf filter would keep the EQ untouched
-        Item("Treble: " + db(treble)) {
-            pod.push(Adjust("Treble", -12f, 12f, 1f, ::db, { (SoundSettings.eq.value.graphic[8] + SoundSettings.eq.value.graphic[9]) / 2 }) { v ->
+        Item(uiText("Treble: ") + db(treble)) {
+            pod.push(Adjust(uiText("Treble"), -12f, 12f, 1f, ::db, { (SoundSettings.eq.value.graphic[8] + SoundSettings.eq.value.graphic[9]) / 2 }) { v ->
                 SoundSettings.setEq { it.copy(on = true, mode = EqMode.GRAPHIC, graphic = it.graphic.toMutableList().also { g -> g[8] = v; g[9] = v }) }
             })
         },
-        Item("Balance: " + when { h.balance < -0.01f -> "L ${(-h.balance * 100).roundToInt()}%"; h.balance > 0.01f -> "R ${(h.balance * 100).roundToInt()}%"; else -> "Centre" }) {
-            pod.push(Adjust("Balance", -1f, 1f, 0.1f, { b -> when { b < -0.01f -> "Left ${(-b * 100).roundToInt()}%"; b > 0.01f -> "Right ${(b * 100).roundToInt()}%"; else -> "Centre" } },
+        Item(uiText("Balance: ") + when { h.balance < -0.01f -> "L ${(-h.balance * 100).roundToInt()}%"; h.balance > 0.01f -> "R ${(h.balance * 100).roundToInt()}%"; else -> "Centre" }) {
+            pod.push(Adjust(uiText("Balance"), -1f, 1f, 0.1f, { b -> when { b < -0.01f -> "Left ${(-b * 100).roundToInt()}%"; b > 0.01f -> "Right ${(b * 100).roundToInt()}%"; else -> "Centre" } },
                 { SoundSettings.hifi.value.balance }) { v -> SoundSettings.setHifi { it.copy(balance = v) } })
         },
-        Item("Channels: " + when { h.mono -> "Mono"; h.swap -> "Swap Left/Right"; else -> "Stereo" }, arrow = false) {
+        Item(uiText("Channels: ") + when { h.mono -> "Mono"; h.swap -> "Swap Left/Right"; else -> "Stereo" }, arrow = false) {
             SoundSettings.setHifi { when { !it.mono && !it.swap -> it.copy(mono = true); it.mono -> it.copy(mono = false, swap = true); else -> it.copy(swap = false) } }; refresh()
         },
-        Item("Equalizer: " + if (e.on) "On" else "Off", arrow = false) { SoundSettings.setEq { it.copy(on = !it.on) }; refresh() },
-        Item("Equalizer Presets", sub = SoundSettings.genreKey.value.let { com.ctify.player.player.sound.GenrePreset.labelOf(it) }) {
-            pod.push(menu("Equalizer Presets") {
+        Item(uiText("Equalizer: ") + if (e.on) uiText("On") else uiText("Off"), arrow = false) { SoundSettings.setEq { it.copy(on = !it.on) }; refresh() },
+        Item(uiText("Equalizer Presets"), sub = SoundSettings.genreKey.value.let { com.ctify.player.player.sound.GenrePreset.labelOf(it) }) {
+            pod.push(menu(uiText("Equalizer Presets")) {
                 SoundSettings.presets.value.map { p ->
                     Item((if (p.key == SoundSettings.genreKey.value) "\u2713 " else "") + p.label, arrow = false) {
                         SoundSettings.setGenreAuto(false); SoundSettings.applyGenre(p.key); refresh()
                     }
-                } + Item("Follow the Song's Genre: " + if (SoundSettings.genreAuto.value) "On" else "Off", arrow = false) { SoundSettings.setGenreAuto(!SoundSettings.genreAuto.value); refresh() }
+                } + Item(uiText("Follow the Song's Genre: ") + if (SoundSettings.genreAuto.value) uiText("On") else uiText("Off"), arrow = false) { SoundSettings.setGenreAuto(!SoundSettings.genreAuto.value); refresh() }
             })
         },
-        Item("Graphic Equalizer", sub = "10 bands, turn to set") { pod.push(EqScreen()) },
-        Item("ReplayGain: " + h.rgMode.label, sub = "Evens out loud and quiet songs", arrow = false) {
+        Item(uiText("Graphic Equalizer"), sub = uiText("10 bands, turn to set")) { pod.push(EqScreen()) },
+        Item(uiText("ReplayGain: ") + h.rgMode.label, sub = uiText("Evens out loud and quiet songs"), arrow = false) {
             SoundSettings.setHifi { it.copy(rgMode = RgMode.entries[(it.rgMode.ordinal + 1) % RgMode.entries.size]) }; refresh()
         },
-        Item("Effects") { pod.push(effectsMenu()) },
-        Item("Reset Sound", arrow = false) {
+        Item(uiText("Effects")) { pod.push(effectsMenu()) },
+        Item(uiText("Reset Sound"), arrow = false) {
             PlayerHub.resetFx(); SoundSettings.setEq { it.copy(on = false, graphic = List(10) { 0f }) }
             SoundSettings.setHifi { it.copy(balance = 0f, mono = false, swap = false, rgMode = RgMode.OFF) }; SoundSettings.applyGenre(com.ctify.player.player.sound.GenrePreset.BALANCED)
-            refresh(); pod.flash("Sound reset")
+            refresh(); pod.flash(uiText("Sound reset"))
         },
     )
 }
 
-internal fun Menus.effectsMenu(): ListScreen = menu("Effects") {
+internal fun Menus.effectsMenu(): ListScreen = menu(uiText("Effects")) {
     fun pct(v: Float) = "${(v * 100).roundToInt()}%"
     listOf(
-        Item("Speed: " + "%.2f\u00d7".format(PlayerHub.speed.value)) { pod.push(Adjust("Speed", 0.5f, 1.5f, 0.05f, { "%.2f\u00d7".format(it) }, { PlayerHub.speed.value }) { PlayerHub.setSpeed(it) }) },
-        Item("Reverb: " + pct(PlayerHub.reverb.value)) { pod.push(Adjust("Reverb", 0f, 1f, 0.05f, ::pct, { PlayerHub.reverb.value }) { PlayerHub.setReverb(it) }) },
-        Item("8D Audio: " + pct(PlayerHub.pan8d.value)) { pod.push(Adjust("8D Audio", 0f, 1f, 0.1f, ::pct, { PlayerHub.pan8d.value }) { PlayerHub.setSpace(pan8d = it) }) },
-        Item("Stereo Width: " + pct(PlayerHub.width.value)) { pod.push(Adjust("Stereo Width", 0f, 2f, 0.1f, ::pct, { PlayerHub.width.value }) { PlayerHub.setSpace(width = it) }) },
-        Item("Rain: " + PlayerHub.rain.value.label, arrow = false) { PlayerHub.setRain(RainPreset.entries[(PlayerHub.rain.value.ordinal + 1) % RainPreset.entries.size]); refresh() },
-        Item("Vinyl: " + if (PlayerHub.vinyl.value.on) "On" else "Off", arrow = false) { PlayerHub.setVinyl(PlayerHub.vinyl.value.copy(on = !PlayerHub.vinyl.value.on)); refresh() },
-        Item("Turn Effects Off", arrow = false) { PlayerHub.resetFx(); refresh(); pod.flash("Effects off") },
+        Item(uiText("Speed: ") + "%.2f\u00d7".format(PlayerHub.speed.value)) { pod.push(Adjust(uiText("Speed"), 0.5f, 1.5f, 0.05f, { "%.2f\u00d7".format(it) }, { PlayerHub.speed.value }) { PlayerHub.setSpeed(it) }) },
+        Item(uiText("Reverb: ") + pct(PlayerHub.reverb.value)) { pod.push(Adjust(uiText("Reverb"), 0f, 1f, 0.05f, ::pct, { PlayerHub.reverb.value }) { PlayerHub.setReverb(it) }) },
+        Item(uiText("8D Audio: ") + pct(PlayerHub.pan8d.value)) { pod.push(Adjust(uiText("8D Audio"), 0f, 1f, 0.1f, ::pct, { PlayerHub.pan8d.value }) { PlayerHub.setSpace(pan8d = it) }) },
+        Item(uiText("Stereo Width: ") + pct(PlayerHub.width.value)) { pod.push(Adjust(uiText("Stereo Width"), 0f, 2f, 0.1f, ::pct, { PlayerHub.width.value }) { PlayerHub.setSpace(width = it) }) },
+        Item(uiText("Rain: ") + PlayerHub.rain.value.label, arrow = false) { PlayerHub.setRain(RainPreset.entries[(PlayerHub.rain.value.ordinal + 1) % RainPreset.entries.size]); refresh() },
+        Item(uiText("Vinyl: ") + if (PlayerHub.vinyl.value.on) uiText("On") else uiText("Off"), arrow = false) { PlayerHub.setVinyl(PlayerHub.vinyl.value.copy(on = !PlayerHub.vinyl.value.on)); refresh() },
+        Item(uiText("Turn Effects Off"), arrow = false) { PlayerHub.resetFx(); refresh(); pod.flash(uiText("Effects off")) },
     )
 }

@@ -313,7 +313,7 @@ class PodView(val app: MainActivity) : View(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
-                scr.error = e.message?.take(80) ?: "Couldn't load"
+                scr.error = e.message?.take(80) ?: uiText("Couldn't load")
             }
             scr.loading = false
             invalidate()
@@ -366,7 +366,7 @@ class PodView(val app: MainActivity) : View(app) {
     fun toast(msg: String) { if (theme != null) return flash(msg); toastMsg = msg; toastAt = uptime(); invalidate() }
     /** the heart that pops after liking, or shrinks away after unliking */
     fun heart(on: Boolean) {
-        if (theme != null) return flash(if (on) "\u2665 Liked" else "Unliked")
+        if (theme != null) return flash(if (on) uiText("\u2665 Liked") else uiText("Unliked"))
         heartOn = on; heartAt = uptime(); flashMsg = null; invalidate()
     }
     private val heartPath = Path()
@@ -417,7 +417,7 @@ class PodView(val app: MainActivity) : View(app) {
                     line.color = 0xFF9AA0A8.toInt(); line.strokeWidth = 2f; line.style = Paint.Style.STROKE; line.alpha = (255 * fade * (1f - 0.4f * ease(age / 700f))).toInt()
                     c.drawPath(heartPath, line); line.strokeWidth = 1f; line.alpha = 255
                 }
-                val label = if (heartOn) "Liked" else "Unliked"
+                val label = if (heartOn) uiText("Liked") else uiText("Unliked")
                 small.color = if (heartOn) 0xFFE0244B.toInt() else 0xFF8A9098.toInt(); small.alpha = (255 * fade).toInt()
                 c.drawText(label, cx - small.measureText(label) / 2, cy + 36f, small); small.alpha = 255
             }
@@ -500,7 +500,7 @@ class PodView(val app: MainActivity) : View(app) {
                     val tr = now?.track
                     // no lyrics: a small note comes and goes, the cover stays
                     if (next == NowMode.LYRICS && t !is PlayerOptions && (tr == null || lyricsFor == tr.id && lyrics?.found == false))
-                        toast(if (tr == null) "No lyrics for radio" else "No lyrics found")
+                        toast(if (tr == null) uiText("No lyrics for radio") else uiText("No lyrics found"))
                     else { t.mode = next; t.lyricTop = 0; app.tick() }
                 }
                 Act.BACK -> if (t.mode != NowMode.SCRUB) t.mode = NowMode.SCRUB else if (t is PlayerOptions) back() else backFromNow()
@@ -605,7 +605,7 @@ class PodView(val app: MainActivity) : View(app) {
             t.loading = true; t.error = null; invalidate()
             try {
                 val rows = withContext(Dispatchers.IO) { t.run(q) }
-                t.items = if (app.controls.profile == Profile.KEYPAD) listOf(Item("Edit Search\u2026", arrow = false, preview = Preview.SEARCH) { t.keyboard = true }) + rows else rows
+                t.items = if (app.controls.profile == Profile.KEYPAD) listOf(Item(uiText("Edit Search\u2026"), arrow = false, preview = Preview.SEARCH) { t.keyboard = true }) + rows else rows
                 t.ran = t.query.toString(); t.top = 0
                 t.sel = t.items.indexOfFirst { !it.header }.coerceAtLeast(0)
             } catch (e: CancellationException) {
@@ -635,7 +635,7 @@ class PodView(val app: MainActivity) : View(app) {
             // rebinding one action keeps the other learned keys; a new key replaces whatever it did before
             app.controls.learned = if (t.merge) app.controls.learned.filterKeys { it !in t.learned } + t.learned else t.learned.toMap()
             back()
-            flash("Keys saved")
+            flash(uiText("Keys saved"))
         }
         invalidate()
     }
@@ -988,8 +988,8 @@ class PodView(val app: MainActivity) : View(app) {
         val rw = if (bar && !fading) w - 8f else w
         val mid = y0 + (lh - y0) / 2
         when {
-            t.error != null -> { center(c, t.error!!, w, mid - 6f); say(c, "Select to try again", w / 2, mid + 12f, small, ink(0xFF8A8A8A, dim = true), w, center = true) }
-            t.loading && items.isEmpty() -> center(c, "Loading\u2026", w, mid)
+            t.error != null -> { center(c, t.error!!, w, mid - 6f); say(c, uiText("Select to try again"), w / 2, mid + 12f, small, ink(0xFF8A8A8A, dim = true), w, center = true) }
+            t.loading && items.isEmpty() -> center(c, uiText("Loading\u2026"), w, mid)
             items.isEmpty() -> center(c, t.empty, w, mid)
         }
         val playingId = now?.track?.id
@@ -1080,7 +1080,7 @@ class PodView(val app: MainActivity) : View(app) {
             } else if (idx == t.cycling && it.choices != null) {
                 // choosing: the value sits between arrows and changes as the wheel turns
                 val v = it.choices.getOrNull(t.cycleAt).orEmpty()
-                val name = it.label.substringBefore(": ") + ": "
+                val name = if (UiLocale.isChinese()) it.label.substringBefore("：").substringBefore(": ") + "：" else it.label.substringBefore(": ") + ": "
                 say(c, name, x, y + rh / 2 + 4.5f, text, fc, right - x)
                 val vx = x + (look?.font?.width(name) ?: text.measureText(name))
                 say(c, "\u2039 $v \u203A", vx, y + rh / 2 + 4.5f, text, fc, right - vx - 10f)
@@ -1270,10 +1270,10 @@ class PodView(val app: MainActivity) : View(app) {
             else -> {
                 fill.shader = grad(tb, lh, 0xFFB1B5C0, 0xFF686E7A); c.drawRect(x, tb, lw, lh, fill); fill.shader = null
                 val (glyph, label) = when (preview) {
-                    Preview.SETTINGS -> "\u2699" to "Settings"
-                    Preview.RADIO -> "\u25C9" to "Live Radio"
-                    Preview.PODCASTS -> "\uD83C\uDF99" to "Podcasts"
-                    else -> "\u2315" to "Search"
+                    Preview.SETTINGS -> "\u2699" to uiText("Settings")
+                    Preview.RADIO -> "\u25C9" to uiText("Live Radio")
+                    Preview.PODCASTS -> "\uD83C\uDF99" to uiText("Podcasts")
+                    else -> "\u2315" to uiText("Search")
                 }
                 val cx = x + (lw - x) / 2; val cy = tb + (lh - tb) / 2
                 val old = text.textSize
@@ -1307,7 +1307,7 @@ class PodView(val app: MainActivity) : View(app) {
 
     private fun drawNow(c: Canvas, t: NowPlaying) {
         val st = now
-        if (st == null || st.track == null && st.station == null) { center(c, "Nothing playing", lw, lh / 2); return }
+        if (st == null || st.track == null && st.station == null) { center(c, uiText("Nothing playing"), lw, lh / 2); return }
         val radio = st.station
         val lines = if (radio != null) listOf(radio.name, st.track?.title ?: st.radioStatus.orEmpty(), st.track?.artist.orEmpty())
         else listOf(st.track!!.title, st.track.artist, chapterNow(st) ?: st.track.album)
@@ -1394,7 +1394,7 @@ class PodView(val app: MainActivity) : View(app) {
     }
 
     private fun drawLyrics(c: Canvas, t: NowPlaying, st: NowState) {
-        val track = st.track ?: run { t.mode = NowMode.SCRUB; toast("No lyrics for radio"); return }
+        val track = st.track ?: run { t.mode = NowMode.SCRUB; toast(uiText("No lyrics for radio")); return }
         if (lyricsFor != track.id) {
             lyricsFor = track.id
             lyrics = cachedWords(track)
@@ -1416,10 +1416,10 @@ class PodView(val app: MainActivity) : View(app) {
         }
         val cx = (x0 + x1) / 2
         val aw = x1 - x0
-        val l = lyrics ?: return center(c, "Loading lyrics\u2026", lw, lh / 2)
+        val l = lyrics ?: return center(c, uiText("Loading lyrics\u2026"), lw, lh / 2)
         val synced = l.synced
         val rows = synced?.map { it.text } ?: l.plain.orEmpty().lines()
-        if (!l.found || rows.isEmpty()) { t.mode = NowMode.SCRUB; toast("No lyrics found"); return }
+        if (!l.found || rows.isEmpty()) { t.mode = NowMode.SCRUB; toast(uiText("No lyrics found")); return }
         val cur = synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
         val lineH = maxOf(15f, (L?.font?.height ?: 0) + 3f)
         val measure: (String) -> Float = { s -> L?.font?.width(s) ?: text.measureText(s) }
@@ -1475,8 +1475,8 @@ class PodView(val app: MainActivity) : View(app) {
 
     private fun drawKeys(c: Canvas, t: KeyTest) {
         small.color = Pal.c(0xFF333333)
-        c.drawText("Press keys, swipe, scroll. Back exits.", 6f, tb + 13f, small)
-        c.drawText("Profile: ${app.controls.profile.label}", 6f, tb + 25f, small)
+        c.drawText(uiText("Press keys, swipe, scroll. Back exits."), 6f, tb + 13f, small)
+        c.drawText(uiFormat("Profile: {0}", uiText(app.controls.profile.label)), 6f, tb + 25f, small)
         t.log.forEachIndexed { i, s ->
             val y = tb + 40f + i * 13f
             if (y > lh - 2) return
@@ -1488,15 +1488,15 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawLearn(c: Canvas, t: LearnKeys) {
         val step = t.steps.getOrNull(t.step) ?: return
         small.color = Pal.c(0xFF333333)
-        c.drawText("Step ${t.step + 1} of ${t.steps.size}", 8f, tb + 16f, small)
+        c.drawText(uiFormat("Step {0} of {1}", t.step + 1, t.steps.size), 8f, tb + 16f, small)
         text.color = Pal.c(0xFF000000)
         val p = "Press the key for"
         c.drawText(p, (lw - text.measureText(p)) / 2, lh / 2 - 14f, text)
         val old = text.textSize; text.textSize = 18f; text.color = 0xFF2A69D3.toInt()
-        c.drawText(step.second, (lw - text.measureText(step.second)) / 2, lh / 2 + 10f, text)
+        c.drawText(uiText(step.second), (lw - text.measureText(uiText(step.second))) / 2, lh / 2 + 10f, text)
         text.textSize = old
         small.color = Pal.c(0xFF8A8A8A)
-        val h = "Hold any key to skip this one"
+        val h = uiText("Hold any key to skip this one")
         c.drawText(h, (lw - small.measureText(h)) / 2, lh - 14f, small)
     }
 
@@ -1535,7 +1535,7 @@ class PodView(val app: MainActivity) : View(app) {
     private fun activity(): Int = when {
         top is NowPlaying -> 2
         stack.size == 1 -> 1
-        stack.any { it.title == "Settings" } -> 6
+        stack.any { it.title == uiText("Settings") } -> 6
         else -> 8
     }
 
@@ -1735,7 +1735,7 @@ class PodView(val app: MainActivity) : View(app) {
             y0 += rh
         }
         if (l is SearchScreen) {
-            font.draw(c, ellipsize(font, "Search: " + l.query + "_", w, true), 0f, y0, fg)
+            font.draw(c, ellipsize(font, uiText("Search: ") + l.query + "_", w, true), 0f, y0, fg)
             y0 += rh
         }
         val items = l.items
@@ -1749,7 +1749,7 @@ class PodView(val app: MainActivity) : View(app) {
         val rw = w - sbw - (if (bar) 1f else 0f)
         val msg = when {
             l.error != null -> l.error!!
-            l.loading && items.isEmpty() -> "Loading\u2026"
+            l.loading && items.isEmpty() -> uiText("Loading\u2026")
             items.isEmpty() -> l.empty
             else -> null
         }
@@ -1860,16 +1860,16 @@ class PodView(val app: MainActivity) : View(app) {
     private fun drawThemedNow(c: Canvas, t: Theme, n: NowPlaying, w: Float, h: Float, font: SkinFont, fg: Int, bg: Int) {
         val st = now
         if (st == null || st.track == null && st.station == null) {
-            val m = "Nothing playing"; font.draw(c, m, (w - font.width(m)) / 2, (h - font.height) / 2, fg); return
+            val m = uiText("Nothing playing"); font.draw(c, m, (w - font.width(m)) / 2, (h - font.height) / 2, fg); return
         }
         val rh = font.height.toFloat()
         if (n.mode == NowMode.LYRICS) {
             val track = st.track
             val l = track?.let { tr -> if (lyricsFor == tr.id) lyrics else { lyricsFor = tr.id; lyrics = cachedWords(tr); if (lyrics == null) scope.launch { val x = runCatching { words(tr) }.getOrDefault(Lyrics.NONE); if (lyricsFor == tr.id) { lyrics = x; invalidate() } }; lyrics } }
             val rows = when {
-                track == null -> { n.mode = NowMode.SCRUB; flash("No lyrics for radio"); return }
-                l == null -> listOf("Loading lyrics\u2026")
-                !l.found -> { n.mode = NowMode.SCRUB; flash("No lyrics found"); return }
+                track == null -> { n.mode = NowMode.SCRUB; flash(uiText("No lyrics for radio")); return }
+                l == null -> listOf(uiText("Loading lyrics\u2026"))
+                !l.found -> { n.mode = NowMode.SCRUB; flash(uiText("No lyrics found")); return }
                 else -> l.synced?.map { it.text } ?: l.plain.orEmpty().lines()
             }
             val cur = l?.synced?.let { Lrc.indexAt(it, st.progressMs.toLong()) } ?: -1
@@ -1906,7 +1906,7 @@ class PodView(val app: MainActivity) : View(app) {
         val vol = uptime() < volumeUntil
         if (!vol && n.mode != NowMode.SCRUB) return
         val font = t.uiFont
-        val label = if (vol) "Volume" else "Seek"
+        val label = if (vol) uiText("Volume") else uiText("Seek")
         val frac = if (vol) skinState.volume / maxOf(1, skinState.volumeMax).toFloat() else if (skinState.lengthMs > 0) skinState.elapsedMs / skinState.lengthMs.toFloat() else 0f
         val bh = font.height + 12f
         val y = h - bh - 4f

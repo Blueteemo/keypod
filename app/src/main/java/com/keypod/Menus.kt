@@ -33,7 +33,7 @@ class Menus(internal val a: MainActivity) {
     /** marks "download the streamed songs of this list" (the usual case) */
     internal val DEFAULT_DOWNLOAD: suspend () -> Unit = {}
 
-    internal fun menu(title: String, empty: String = "Empty", build: suspend () -> List<Item>) =
+    internal fun menu(title: String, empty: String = uiText("Empty"), build: suspend () -> List<Item>) =
         ListScreen(title, build).also { it.empty = empty }
 
     // ---------- main ----------
@@ -99,47 +99,47 @@ class Menus(internal val a: MainActivity) {
 
     /** Now Playing's L key: like or unlike the playing song. */
     fun likeNow() {
-        val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing to like")
+        val t = PlayerHub.playback.value?.track ?: return pod.flash(uiText("Nothing to like"))
         pod.heart(toggleLike(t))
     }
 
     /** Now Playing's K key: download the playing song. */
     fun downloadNow() {
-        val t = PlayerHub.playback.value?.track ?: return pod.flash("Nothing playing")
-        Podcasts.episodeOf(t.id)?.let { e -> return if (Podcasts.isDownloaded(e)) pod.flash("Already on your phone") else downloadEpisode(e) }
+        val t = PlayerHub.playback.value?.track ?: return pod.flash(uiText("Nothing playing"))
+        Podcasts.episodeOf(t.id)?.let { e -> return if (Podcasts.isDownloaded(e)) pod.flash(uiText("Already on your phone")) else downloadEpisode(e) }
         when {
-            Direct.isDirect(t) -> runCatching { Direct.download(listOf(t)) }.fold({ pod.flash("\u2193 Downloading") }, { pod.flash(it.message ?: "Can't download") })
-            isSaved(t) || !t.isStreamed() -> pod.flash("Already on your phone")
-            t.ytVideoId() == null -> pod.flash("This one can't be downloaded")
-            else -> pod.scope.launch { val n = Downloads.enqueue(listOf(t.toYtSong())); pod.flash(if (n > 0) "\u2193 Downloading" else "Already downloading") }
+            Direct.isDirect(t) -> runCatching { Direct.download(listOf(t)) }.fold({ pod.flash(uiText("\u2193 Downloading")) }, { pod.flash(it.message ?: uiText("Can't download")) })
+            isSaved(t) || !t.isStreamed() -> pod.flash(uiText("Already on your phone"))
+            t.ytVideoId() == null -> pod.flash(uiText("This one can't be downloaded"))
+            else -> pod.scope.launch { val n = Downloads.enqueue(listOf(t.toYtSong())); pod.flash(if (n > 0) uiText("\u2193 Downloading") else uiText("Already downloading")) }
         }
     }
 
     /** Hold back (or your Options key): everything you can do here, each with its key, for when you forget them. */
     fun options() {
-        if (pod.top.title == "Options") return
+        if (pod.top.title == uiText("Options")) return
         val holdBack = "Hold " + keysFor(Act.BACK)
         val under = pod.top
-        pod.push(menu("Options") {
+        pod.push(menu(uiText("Options")) {
             val st = PlayerHub.playback.value
             val t = st?.track?.takeIf { st.station == null }
             fun key(act: Act) = keysFor(act, "")
             listOfNotNull(
-                if (t != null) Item(if (repo.isFavorite(t.id)) "Unlike" else "Like", sub = key(Act.LIKE) + " \u00b7 " + t.title, arrow = false) { pod.back(); likeNow() } else null,
-                if (t != null) Item("Download", sub = key(Act.DOWNLOAD) + " \u00b7 " + t.title, arrow = false) { pod.back(); downloadNow() } else null,
-                if (t != null) Item("Song Menu", sub = "Hold " + keysFor(Act.SELECT) + " on Now Playing") { pod.back(); nowActions() } else null,
-                if (st?.track != null || st?.station != null) Item(if (st.isPlaying) "Pause" else "Play", sub = keysFor(Act.PLAY), arrow = false) { PlayerHub.togglePlay(); pod.back() } else null,
-                if (st != null) Item("Next", sub = keysFor(Act.NEXT, "Right"), arrow = false) { PlayerHub.next(); pod.back() } else null,
-                if (st != null) Item("Previous", sub = keysFor(Act.PREV, "Left"), arrow = false) { PlayerHub.previous(); pod.back() } else null,
-                if (com.ctify.player.youtube.Chapters.current.value.isNotEmpty()) Item("Chapters") { pod.push(chaptersMenu()) } else null,
-                if (st?.track != null && st.station == null) Item("Up Next") { pod.push(upNext()) } else null,
-                if (st?.track != null || st?.station != null) Item("Now Playing") { pod.back(); if (pod.top !is NowPlaying) pod.push(NowPlaying()) } else null,
-                Item("Main Menu", arrow = false) { pod.home() },
-                lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; done("Restored") } },
-                Item("Keys", sub = "See and change every key") { pod.push(keybinds(null)) },
+                if (t != null) Item(if (repo.isFavorite(t.id)) uiText("Unlike") else uiText("Like"), sub = key(Act.LIKE) + " \u00b7 " + t.title, arrow = false) { pod.back(); likeNow() } else null,
+                if (t != null) Item(uiText("Download"), sub = key(Act.DOWNLOAD) + " \u00b7 " + t.title, arrow = false) { pod.back(); downloadNow() } else null,
+                if (t != null) Item(uiText("Song Menu"), sub = uiText("Hold ") + keysFor(Act.SELECT) + " on Now Playing") { pod.back(); nowActions() } else null,
+                if (st?.track != null || st?.station != null) Item(if (st.isPlaying) uiText("Pause") else uiText("Play"), sub = keysFor(Act.PLAY), arrow = false) { PlayerHub.togglePlay(); pod.back() } else null,
+                if (st != null) Item(uiText("Next"), sub = keysFor(Act.NEXT, "Right"), arrow = false) { PlayerHub.next(); pod.back() } else null,
+                if (st != null) Item(uiText("Previous"), sub = keysFor(Act.PREV, "Left"), arrow = false) { PlayerHub.previous(); pod.back() } else null,
+                if (com.ctify.player.youtube.Chapters.current.value.isNotEmpty()) Item(uiText("Chapters")) { pod.push(chaptersMenu()) } else null,
+                if (st?.track != null && st.station == null) Item(uiText("Up Next")) { pod.push(upNext()) } else null,
+                if (st?.track != null || st?.station != null) Item(uiText("Now Playing")) { pod.back(); if (pod.top !is NowPlaying) pod.push(NowPlaying()) } else null,
+                Item(uiText("Main Menu"), arrow = false) { pod.home() },
+                lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; done(uiText("Restored")) } },
+                Item(uiText("Keys"), sub = uiText("See and change every key")) { pod.push(keybinds(null)) },
                 // the article about the screen under this popup
-                helpFor(under.title)?.let { h -> Item("Help for This Screen", sub = under.title) { pod.back(); pod.push(h) } },
-                Item("Options", sub = holdBack + (keysFor(Act.OPTIONS, "").takeIf { it.isNotEmpty() }?.let { " or $it" } ?: ""), arrow = false) { pod.back() },
+                helpFor(under.title)?.let { h -> Item(uiText("Help for This Screen"), sub = under.title) { pod.back(); pod.push(h) } },
+                Item(uiText("Options"), sub = holdBack + (keysFor(Act.OPTIONS, "").takeIf { it.isNotEmpty() }?.let { " or $it" } ?: ""), arrow = false) { pod.back() },
             )
         })
     }
@@ -147,25 +147,25 @@ class Menus(internal val a: MainActivity) {
     /** The library, without streamed songs while offline. */
     internal fun lib(tracks: List<Track> = repo.tracks.value) = if (NetworkGate.offline.value) tracks.filter { !it.isStreamed() || isSaved(it) } else tracks
 
-    fun main(): ListScreen = menu("KeyPod") {
+    fun main(): ListScreen = menu(uiText("KeyPod")) {
         val st = PlayerHub.playback.value
         val online = !NetworkGate.offline.value
         listOfNotNull(
-            Item("Music") { pod.push(music()) },
+            Item(uiText("Music")) { pod.push(music()) },
             // offline these stay in place, greyed, and say why
-            Item("Search / Discover", preview = Preview.SEARCH, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(searchMenu()) },
-            Item("Radio", preview = Preview.RADIO, enabled = online, why = if (online) null else "Offline Mode is on (Settings)") { pod.push(radioMenu()) },
-            Item("Podcasts", preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
-            Item("Movies & TV") { pod.push(moviesMenu()) },
-            Item("Settings", preview = Preview.SETTINGS) { pod.push(settings()) },
-            Item("Shuffle Songs", arrow = false) { shuffleAll() },
-            if (st?.track != null || st?.station != null) Item("Now Playing", preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
+            Item(uiText("Search / Discover"), preview = Preview.SEARCH, enabled = online, why = if (online) null else uiText("Offline Mode is on (Settings)")) { pod.push(searchMenu()) },
+            Item(uiText("Radio"), preview = Preview.RADIO, enabled = online, why = if (online) null else uiText("Offline Mode is on (Settings)")) { pod.push(radioMenu()) },
+            Item(uiText("Podcasts"), preview = Preview.PODCASTS) { pod.push(podcastsMenu()) },
+            Item(uiText("Movies & TV")) { pod.push(moviesMenu()) },
+            Item(uiText("Settings"), preview = Preview.SETTINGS) { pod.push(settings()) },
+            Item(uiText("Shuffle Songs"), arrow = false) { shuffleAll() },
+            if (st?.track != null || st?.station != null) Item(uiText("Now Playing"), preview = Preview.NOW) { pod.push(NowPlaying()) } else null,
         )
     }
 
     internal fun shuffleAll() {
         val all = lib()
-        if (all.isEmpty()) return pod.flash("No music found")
+        if (all.isEmpty()) return pod.flash(uiText("No music found"))
         play(all.shuffled(), 0)
     }
 
@@ -178,92 +178,92 @@ class Menus(internal val a: MainActivity) {
     }
 
     /** Music: a Cover Flow strip of your albums on top, the four lists, the rest under More (opens in place). */
-    internal fun music(): ListScreen = menu("Music") {
+    internal fun music(): ListScreen = menu(uiText("Music")) {
         val all = lib()
         val now = android.os.SystemClock.uptimeMillis()
         fun more(label: String, icon: String, go: () -> Unit) = Item(label, icon = icon, child = true, shownAt = musicMoreAt, onSelect = go)
         listOf(
-            Item("Playlists", icon = "Playlists", value = repo.playlists.value.size.toString()) { pod.push(playlists()) },
-            Item("Artists", icon = "Artists", value = all.map { it.artist }.distinct().size.toString()) { pod.push(artists()) },
-            Item("Albums", icon = "Albums", value = all.map { it.album }.distinct().size.toString()) { pod.push(albums("Albums", lib())) },
-            Item("Songs", icon = "Songs", value = all.size.toString()) { pod.push(songs("Songs", lib().sortedBy { sortKey(it.title) }, search = true)) },
-            Item(if (musicMore) "Less" else "More", icon = if (musicMore) "Less" else "More", arrow = false) {
+            Item(uiText("Playlists"), icon = "Playlists", value = repo.playlists.value.size.toString()) { pod.push(playlists()) },
+            Item(uiText("Artists"), icon = "Artists", value = all.map { it.artist }.distinct().size.toString()) { pod.push(artists()) },
+            Item(uiText("Albums"), icon = "Albums", value = all.map { it.album }.distinct().size.toString()) { pod.push(albums(uiText("Albums"), lib())) },
+            Item(uiText("Songs"), icon = "Songs", value = all.size.toString()) { pod.push(songs(uiText("Songs"), lib().sortedBy { sortKey(it.title) }, search = true)) },
+            Item(if (musicMore) uiText("Less") else uiText("More"), icon = if (musicMore) "Less" else "More", arrow = false) {
                 musicMore = !musicMore; musicMoreAt = if (musicMore) now else 0L; refresh()
             },
         ) + if (!musicMore) emptyList() else listOf(
-            more("Cover Flow", "Cover Flow") { pod.push(coverFlow()) },
-            more("Genres", "Genres") { pod.push(genres()) },
-            more("Composers", "Composers") { pod.push(composers()) },
-            more("Compilations", "Compilations") { pod.push(compilations()) },
-            more("Audiobooks", "Audiobooks") { pod.push(audiobooksMenu()) },
-            more("Recently Added", "Recently Added") { pod.push(recentlyAdded()) },
-            more("Smart Playlists", "Smart Playlists") { pod.push(smartPlaylists()) },
-            more("Downloads", "Downloads") { pod.push(downloads()) },
-            more("Music Videos", "Music Videos") { pod.push(savedVideos()) },
+            more(uiText("Cover Flow"), "Cover Flow") { pod.push(coverFlow()) },
+            more(uiText("Genres"), "Genres") { pod.push(genres()) },
+            more(uiText("Composers"), "Composers") { pod.push(composers()) },
+            more(uiText("Compilations"), "Compilations") { pod.push(compilations()) },
+            more(uiText("Audiobooks"), "Audiobooks") { pod.push(audiobooksMenu()) },
+            more(uiText("Recently Added"), "Recently Added") { pod.push(recentlyAdded()) },
+            more(uiText("Smart Playlists"), "Smart Playlists") { pod.push(smartPlaylists()) },
+            more(uiText("Downloads"), "Downloads") { pod.push(downloads()) },
+            more(uiText("Music Videos"), "Music Videos") { pod.push(savedVideos()) },
         )
     }.also { it.strip = coverFlow() }
 
-    internal fun playlists(): ListScreen = menu("Playlists") {
+    internal fun playlists(): ListScreen = menu(uiText("Playlists")) {
         val lists = com.ctify.player.data.PlaylistRecency.order(repo.playlists.value)
         listOfNotNull(
-            Item("Search Playlists\u2026", preview = Preview.SEARCH) { pod.push(playlistSearch()) },
-            Item("New Playlist\u2026") { pod.push(namePrompt("New Playlist", "") { n -> repo.createPlaylist(n); com.ctify.player.data.PlaylistRecency.touch(n); pod.back(); refresh(); pod.flash("Made $n \u2013 hold select on songs to add them") }) },
-            lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; refresh(); pod.flash("Restored") } },
-            Item(OTG, onLong = { pod.push(actions(OTG, { lib(repo.playlistTracks(OTG)) })) }) { pod.push(songs(OTG, emptyList(), clear = true, playlist = OTG)) },
-            Item("Liked Songs", onLong = { pod.push(actions("Liked Songs", { lib(repo.favoriteTracks()) })) }) { pod.push(songs("Liked Songs", lib(repo.favoriteTracks()))) },
-            Item("Recently Played") { pod.launchList("Recently Played") { repo.recentlyPlayed(50).first() } },
-            Item("Top 25 Most Played") { pod.launchList("Top 25 Most Played") { repo.mostPlayed(25).first() } },
+            Item(uiText("Search Playlists\u2026"), preview = Preview.SEARCH) { pod.push(playlistSearch()) },
+            Item(uiText("New Playlist\u2026")) { pod.push(namePrompt(uiText("New Playlist"), "") { n -> repo.createPlaylist(n); com.ctify.player.data.PlaylistRecency.touch(n); pod.back(); refresh(); pod.flash(uiFormat("Made {0} – hold select on songs to add them", n)) }) },
+            lastUndo?.let { (label, undo) -> Item(label, arrow = false) { undo(); lastUndo = null; refresh(); pod.flash(uiText("Restored")) } },
+            Item(uiText(OTG), onLong = { pod.push(actions(OTG, { lib(repo.playlistTracks(OTG)) })) }) { pod.push(songs(uiText(OTG), emptyList(), clear = true, playlist = OTG)) },
+            Item(uiText("Liked Songs"), onLong = { pod.push(actions(uiText("Liked Songs"), { lib(repo.favoriteTracks()) })) }) { pod.push(songs(uiText("Liked Songs"), lib(repo.favoriteTracks()))) },
+            Item(uiText("Recently Played")) { pod.launchList(uiText("Recently Played")) { repo.recentlyPlayed(50).first() } },
+            Item(uiText("Top 25 Most Played")) { pod.launchList(uiText("Top 25 Most Played")) { repo.mostPlayed(25).first() } },
         ) + lists.filter { it.name != OTG }.map { p ->
-            Item(p.name, sub = "${p.trackIds.size} songs", dot = Tints.of(p.name), onLong = { pod.push(playlistActions(p.name)) }) { pod.push(songs(p.name, emptyList(), playlist = p.name)) }
+            Item(p.name, sub = uiFormat("{0} songs", p.trackIds.size), dot = Tints.of(p.name), onLong = { pod.push(playlistActions(p.name)) }) { pod.push(songs(p.name, emptyList(), playlist = p.name)) }
         }
     }
 
     internal fun playlistActions(name: String): ListScreen = actions(name, { lib(repo.playlistTracks(name)) }) {
         listOf(
             // the colour rolls in place: select, turn, select
-            Item("Colour: " + Tints.NAMES[Tints.index(name)], arrow = false, choices = Tints.NAMES, choice = Tints.index(name),
+            Item(uiText("Colour: ") + uiText(Tints.NAMES[Tints.index(name)]), arrow = false, choices = Tints.NAMES.map(::uiText), choice = Tints.index(name),
                 onChoose = { i -> Tints.set(name, i); refresh(); pod.refreshAll() }) {},
-            Item("Rename") {
-                pod.push(namePrompt("Rename Playlist", name) { n ->
+            Item(uiText("Rename")) {
+                pod.push(namePrompt(uiText("Rename Playlist"), name) { n ->
                     if (n != name) { repo.renamePlaylist(name, n); com.ctify.player.data.PlaylistRecency.rename(name, n); Tints.rename(name, n) }
-                    pod.back(); pod.back(); refresh(); pod.flash("Renamed to $n")
+                    pod.back(); pod.back(); refresh(); pod.flash(uiFormat("Renamed to {0}", n))
                 })
             },
-            Item("Delete", arrow = false) {
+            Item(uiText("Delete"), arrow = false) {
                 lastUndo = "Undo Delete \u201C$name\u201D" to repo.deletePlaylist(name)
-                pod.back(); refresh(); pod.flash("Deleted \u2013 Undo is at the top")
+                pod.back(); refresh(); pod.flash(uiText("Deleted \u2013 Undo is at the top"))
             },
         )
     }
 
     internal fun PodView.launchList(title: String, get: suspend () -> List<Track>): Unit =
-        push(menu(title, "No songs") { trackRows(get(), artist = true) })
+        push(menu(title, uiText("No songs")) { trackRows(get(), artist = true) })
 
-    internal fun artists(): ListScreen = menu("Artists", "No music found") {
+    internal fun artists(): ListScreen = menu(uiText("Artists"), uiText("No music found")) {
         lib().map { it.artist }.distinct().sortedBy(::sortKey).map { name ->
             Item(name, onLong = { pod.push(actions(name, { lib().filter { it.artist == name } })) }) { pod.push(albums(name, lib().filter { it.artist == name })) }
         }
     }
 
-    internal fun albums(title: String, tracks: List<Track>): ListScreen = menu(title, "No music found") {
+    internal fun albums(title: String, tracks: List<Track>): ListScreen = menu(title, uiText("No music found")) {
         val groups = tracks.groupBy { it.album }.toSortedMap(compareBy(::sortKey))
-        val all = if (title != "Albums" && groups.size > 1) listOf(Item("All Songs") { pod.push(songs(title, tracks.sortedBy { sortKey(it.title) })) })
-            else if (title == "Albums") listOf(Item("Search Albums\u2026", preview = Preview.SEARCH) { pod.push(albumSearch(tracks)) }) else emptyList()
+        val all = if (title != uiText("Albums") && groups.size > 1) listOf(Item(uiText("All Songs")) { pod.push(songs(title, tracks.sortedBy { sortKey(it.title) })) })
+            else if (title == uiText("Albums")) listOf(Item(uiText("Search Albums\u2026"), preview = Preview.SEARCH) { pod.push(albumSearch(tracks)) }) else emptyList()
         all + groups.map { (album, t) ->
             Item(album, sub = t[0].artist, cover = t[0].coverUri, audio = t[0].uri, onLong = { pod.push(actions(album, { t }, artist = t[0].artist)) }) { pod.push(songs(album, t)) }
         }
     }
 
-    internal fun songs(title: String, tracks: List<Track>, artist: Boolean = false, clear: Boolean = false, search: Boolean = false, playlist: String? = null): ListScreen = menu(title, "No songs") {
+    internal fun songs(title: String, tracks: List<Track>, artist: Boolean = false, clear: Boolean = false, search: Boolean = false, playlist: String? = null): ListScreen = menu(title, uiText("No songs")) {
         // a playlist is read again each time, so removed and moved songs show at once
         @Suppress("NAME_SHADOWING") val tracks = playlist?.let { lib(repo.playlistTracks(it)) } ?: tracks
-        listHead(tracks) + (if (search && tracks.isNotEmpty()) listOf(Item("Search Songs\u2026", preview = Preview.SEARCH) {
-            pod.push(SearchScreen("Search Songs") { q ->
+        listHead(tracks) + (if (search && tracks.isNotEmpty()) listOf(Item(uiText("Search Songs\u2026"), preview = Preview.SEARCH) {
+            pod.push(SearchScreen(uiText("Search Songs")) { q ->
                 trackRows(tracks.filter { it.title.contains(q, true) || it.artist.contains(q, true) || it.album.contains(q, true) }, artist = true)
-                    .ifEmpty { listOf(Item("No songs match", arrow = false, enabled = false) {}) }
+                    .ifEmpty { listOf(Item(uiText("No songs match"), arrow = false, enabled = false) {}) }
             }.also { it.keyboard = a.controls.profile == Profile.KEYPAD })
-        }) else emptyList()) + trackRows(tracks, artist, playlist) + if (clear && tracks.isNotEmpty()) listOf(Item("Clear Playlist", arrow = false) {
-            repo.removeFromPlaylist(OTG, tracks.map { it.id }); pod.flash("Playlist cleared"); pod.back()
+        }) else emptyList()) + trackRows(tracks, artist, playlist) + if (clear && tracks.isNotEmpty()) listOf(Item(uiText("Clear Playlist"), arrow = false) {
+            repo.removeFromPlaylist(OTG, tracks.map { it.id }); pod.flash(uiText("Playlist cleared")); pod.back()
         }) else emptyList()
     }
 
@@ -273,41 +273,41 @@ class Menus(internal val a: MainActivity) {
     }
 
     /** Settings → Downloads: how downloads behave, and everything waiting, downloading or saved. */
-    internal fun downloadSettings(): ListScreen = menu("Downloads") {
+    internal fun downloadSettings(): ListScreen = menu(uiText("Downloads")) {
         val wifi = NetworkGate.wifiOnlyDownloads.value
         val songs = Downloads.all().first()
         val waiting = songs.count { it.state == DownloadState.QUEUED || it.state == DownloadState.RUNNING }
         val others = Downloading.all(a)
         listOf(
-            Item("Wi-Fi Only: " + if (wifi) "On" else "Off", sub = if (wifi) "Mobile data is never used for downloads" else "Downloads also use mobile data", arrow = false) {
+            Item(uiText("Wi-Fi Only: ") + if (wifi) uiText("On") else uiText("Off"), sub = if (wifi) uiText("Mobile data is never used for downloads") else uiText("Downloads also use mobile data"), arrow = false) {
                 NetworkGate.setWifiOnlyDownloads(!wifi)
                 // the song queue picks up the new rule at once (episodes and films keep the rule they started with)
                 Downloads.kick(replace = true)
                 refresh()
             },
-            Item("Video Downloads: " + Videos.VIDEO_QUALITIES.first { it.first == Videos.videoMax(a) }.second, sub = "Above 1080p saves as WebM (VP9)", arrow = false) {
+            Item(uiText("Video Downloads: ") + uiText(Videos.VIDEO_QUALITIES.first { it.first == Videos.videoMax(a) }.second), sub = uiText("Above 1080p saves as WebM (VP9)"), arrow = false) {
                 val q = Videos.VIDEO_QUALITIES; Videos.setVideoMax(a, q[(q.indexOfFirst { it.first == Videos.videoMax(a) } + 1) % q.size].first); refresh()
             },
-            Item("Download Liked Songs: " + if (autoLiked) "On (Wi-Fi)" else "Off", arrow = false) {
+            Item(uiText("Download Liked Songs: ") + if (autoLiked) uiText("On (Wi-Fi)") else uiText("Off"), arrow = false) {
                 autoLiked = !autoLiked
-                if (autoLiked) { autoSave(repo.favoriteTracks()); if (NetworkGate.isMetered()) pod.flash("Starts on Wi-Fi") }
+                if (autoLiked) { autoSave(repo.favoriteTracks()); if (NetworkGate.isMetered()) pod.flash(uiText("Starts on Wi-Fi")) }
                 refresh()
             },
-            Item("Download Only When Charging: " + if (Downloads.chargingOnly.value) "On" else "Off", arrow = false) {
+            Item(uiText("Download Only When Charging: ") + if (Downloads.chargingOnly.value) uiText("On") else uiText("Off"), arrow = false) {
                 Downloads.setChargingOnly(!Downloads.chargingOnly.value); refresh()
             },
-            Item("Songs", sub = if (waiting > 0) "$waiting " + (if (wifiWait()) "waiting for Wi-Fi" else "in progress") else "${songs.count { it.state == DownloadState.DONE }} saved") { pod.push(downloads()) },
-            Item("Episodes & Films", sub = others.count { it.second != "Saved" }.let { n -> if (n > 0) "$n in progress" else "${others.size} saved" }) {
-                pod.push(menu("Episodes & Films", "Nothing yet") {
+            Item(uiText("Songs"), sub = if (waiting > 0) "$waiting " + (if (wifiWait()) "waiting for Wi-Fi" else "in progress") else "${songs.count { it.state == DownloadState.DONE }} saved") { pod.push(downloads()) },
+            Item(uiText("Episodes & Films"), sub = others.count { it.second != "Saved" }.let { n -> if (n > 0) "$n in progress" else "${others.size} saved" }) {
+                pod.push(menu(uiText("Episodes & Films"), uiText("Nothing yet")) {
                     Downloading.all(a).map { (title, state, id) ->
-                        Item(title, sub = state, arrow = false, onLong = { Downloading.remove(a, id); refresh(); pod.flash("Removed") }) { pod.flash("Hold select to remove") }
+                        Item(title, sub = state, arrow = false, onLong = { Downloading.remove(a, id); refresh(); pod.flash(uiText("Removed")) }) { pod.flash(uiText("Hold select to remove")) }
                     }
                 })
             },
         ) + Videos.active.map { (title, state) -> Item(title, sub = "Music video \u00b7 $state", arrow = false, enabled = false) {} }
     }
 
-    internal fun downloads(): ListScreen = menu("Downloads", "Nothing downloaded yet") {
+    internal fun downloads(): ListScreen = menu(uiText("Downloads"), uiText("Nothing downloaded yet")) {
         val all = Downloads.all().first()
         val rows = all.map { d ->
             val state = when (d.state) {
@@ -318,27 +318,27 @@ class Menus(internal val a: MainActivity) {
                 DownloadState.SKIPPED -> "skipped"
             }
             Item(d.title + (state?.let { " ($it)" } ?: ""), arrow = false) {
-                val t = d.trackId?.let(repo::trackById)
+                val t = d.trackId?.let(repo::uiTextackById)
                 when {
                     t != null -> play(listOf(t), 0)
-                    d.state == DownloadState.FAILED -> { Downloads.retryFailed(); pod.flash("Retrying") }
-                    else -> pod.flash("Not saved yet")
+                    d.state == DownloadState.FAILED -> { Downloads.retryFailed(); pod.flash(uiText("Retrying")) }
+                    else -> pod.flash(uiText("Not saved yet"))
                 }
             }
         }
         rows + listOfNotNull(
-            if (all.any { it.state == DownloadState.FAILED }) Item("Retry Failed", arrow = false) { Downloads.retryFailed(); pod.flash("Retrying") } else null,
-            if (all.any { it.state == DownloadState.DONE }) Item("Clear Finished", arrow = false) { Downloads.clearFinished(); pod.load(pod.top as ListScreen) } else null,
+            if (all.any { it.state == DownloadState.FAILED }) Item(uiText("Retry Failed"), arrow = false) { Downloads.retryFailed(); pod.flash(uiText("Retrying")) } else null,
+            if (all.any { it.state == DownloadState.DONE }) Item(uiText("Clear Finished"), arrow = false) { Downloads.clearFinished(); pod.load(pod.top as ListScreen) } else null,
         )
     }
 
     // ---------- playback ----------
 
     fun play(tracks: List<Track>, index: Int) {
-        if (PlayerHub.remote == null) return pod.flash("Player is starting\u2026")
+        if (PlayerHub.remote == null) return pod.flash(uiText("Player is starting\u2026"))
         repo.remember(tracks)
         PlayerHub.playQueue(tracks.map { it.id }, index)
-        pod.origin = pod.stack.filter { it !is NowPlaying && it.title != "Options" }
+        pod.origin = pod.stack.filter { it !is NowPlaying && it.title != uiText("Options") }
         pod.push(NowPlaying())
     }
 

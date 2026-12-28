@@ -11,7 +11,7 @@ import kotlin.math.sign
  * with floor reflections (layout after ipod-classic-js). The wheel flips through; select turns
  * the album round to its track list, select again plays, menu turns it back.
  */
-class CoverFlow(private val albums: List<List<Track>>, private val play: (List<Track>, Int) -> Unit) : Custom("Cover Flow") {
+class CoverFlow(private val albums: List<List<Track>>, private val play: (List<Track>, Int) -> Unit) : Custom(uiText("Cover Flow")) {
     private var index = 0
     private var pos = 0f
     private var flipped = false
@@ -57,7 +57,7 @@ class CoverFlow(private val albums: List<List<Track>>, private val play: (List<T
         k.fill.shader = k.grad(top, h, 0xFF000000, 0xFF1C1E21); c.drawRect(0f, top, w, h, k.fill); k.fill.shader = null
         if (albums.isEmpty()) {
             k.text.color = 0xFF9A9A9A.toInt()
-            c.drawText("No albums", (w - k.text.measureText("No albums")) / 2, (top + h) / 2, k.text)
+            c.drawText(uiText("No albums"), (w - k.text.measureText(uiText("No albums"))) / 2, (top + h) / 2, k.text)
             return
         }
         // ease towards the chosen album and flip state so it feels like the iPod

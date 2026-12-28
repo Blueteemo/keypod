@@ -13,8 +13,8 @@ fun checkKey(p: Profile, learned: Map<Int, Act>, code: Int, act: Act): Map<Int, 
     if (keyAct(code, p, learned) == act) learned else learned + (code to act)
 
 /** Welcome 3/7: press the key you want for Down, Up, Select and Back; holding a key keeps the phone's default. */
-class KeyCheck(private val c: Controls, private val name: (Int) -> String, private val next: () -> Unit) : Custom("Keys \u00B7 3/7") {
-    private val steps = listOf(Act.DOWN to "Down", Act.UP to "Up", Act.SELECT to "Select", Act.BACK to "Back")
+class KeyCheck(private val c: Controls, private val name: (Int) -> String, private val next: () -> Unit) : Custom(uiText("Keys \u00B7 3/7")) {
+    private val steps = listOf(Act.DOWN to uiText("Down"), Act.UP to uiText("Up"), Act.SELECT to uiText("Select"), Act.BACK to uiText("Back"))
     private val ticks = ArrayList<String>()
     private val used = HashSet<Int>()
     private var holding = false
@@ -60,7 +60,7 @@ class KeyCheck(private val c: Controls, private val name: (Int) -> String, priva
         }
         var y: Float
         if (!finished) {
-            say("Press the key you want for", top + ah * 0.22f, 0xFF333333.toInt())
+            say(uiText("Press the key you want for"), top + ah * 0.22f, 0xFF333333.toInt())
             val label = steps[ticks.size].second
             val cw = maxOf(64f, capText.measureText(label) + 30f); val cy = top + ah * 0.38f
             // a key cap: grey edge, thicker at the bottom, white-to-grey top
@@ -70,11 +70,11 @@ class KeyCheck(private val c: Controls, private val name: (Int) -> String, priva
             fill.shader = LinearGradient(0f, r.top, 0f, r.bottom, 0xFFFFFFFF.toInt(), 0xFFE8EBEF.toInt(), Shader.TileMode.CLAMP)
             c.drawRoundRect(r, 7f, 7f, fill); fill.shader = null
             c.drawText(label, (w - capText.measureText(label)) / 2, r.centerY() + 6f, capText)
-            say("Hold it to keep the phone's default", top + ah * 0.56f, 0xFF8A8A8A.toInt(), 10f)
+            say(uiText("Hold it to keep the phone's default"), top + ah * 0.56f, 0xFF8A8A8A.toInt(), 10f)
             y = top + ah * 0.70f
         } else {
-            say("\u2713 Your keys work", top + ah * 0.32f, 0xFF2A69D3.toInt(), 18f)
-            say("Select to continue", h - 16f, 0xFF8A8A8A.toInt(), 10f)
+            say(uiText("\u2713 Your keys work"), top + ah * 0.32f, 0xFF2A69D3.toInt(), 18f)
+            say(uiText("Select to continue"), h - 16f, 0xFF8A8A8A.toInt(), 10f)
             y = top + ah * 0.46f
         }
         for (t in ticks) { say(t, y, 0xFF3F8F2F.toInt(), 10.5f); y += 14f }

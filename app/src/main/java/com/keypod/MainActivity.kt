@@ -44,6 +44,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(state: Bundle?) {
         super.onCreate(state)
+        UiLocale.init(this)
         // draw under the camera cutout too, so no black strip is left above the title bar
         if (Build.VERSION.SDK_INT >= 28) window.attributes = window.attributes.apply {
             layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -109,7 +110,7 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(code: Int, perms: Array<String>, results: IntArray) {
         if (code != 1) return
         if (results.firstOrNull() == PackageManager.PERMISSION_GRANTED) loadLibrary(true)
-        else pod.flash("Allow music access to see your songs")
+        else pod.flash(uiText("Allow music access to see your songs"))
         afterAccess?.let { afterAccess = null; it() }
     }
 
@@ -279,7 +280,7 @@ class MainActivity : Activity() {
             // opens in Download/KeyPod/Styles, where zips you copy over are easy to find
             .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
                 android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + Styles.FOLDER.trimEnd('/')))
-        runCatching { startActivityForResult(i, IMPORT) }.onFailure { pod.flash("No file picker on this phone") }
+        runCatching { startActivityForResult(i, IMPORT) }.onFailure { pod.flash(uiText("No file picker on this phone")) }
     }
 
     @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION") // the result API needs AndroidX; a plain Activity keeps the app small
@@ -295,14 +296,14 @@ class MainActivity : Activity() {
         val i = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
             .putExtra(android.provider.DocumentsContract.EXTRA_INITIAL_URI,
                 android.provider.DocumentsContract.buildDocumentUri("com.android.externalstorage.documents", "primary:" + Backup.FOLDER.trimEnd('/')))
-        runCatching { startActivityForResult(i, RESTORE) }.onFailure { pod.flash("No file picker on this phone") }
+        runCatching { startActivityForResult(i, RESTORE) }.onFailure { pod.flash(uiText("No file picker on this phone")) }
     }
 
     private fun restoreFrom(uri: android.net.Uri) {
         pod.scope.launch {
             val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { contentResolver.openInputStream(uri)!!.use { Backup.restore(this@MainActivity, it) } } }
-            r.onFailure { pod.flash(it.message ?: "Restore failed") }
-            r.onSuccess { pod.flash("Restored \u2013 restarting"); pod.postDelayed({ Backup.restartApp(this@MainActivity) }, 1200) }
+            r.onFailure { pod.flash(it.message ?: uiText("Restore failed")) }
+            r.onSuccess { pod.flash(uiText("Restored \u2013 restarting")); pod.postDelayed({ Backup.restartApp(this@MainActivity) }, 1200) }
         }
     }
 
@@ -315,7 +316,7 @@ class MainActivity : Activity() {
             val r = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 runCatching { contentResolver.openInputStream(uri)!!.use { styles.install(it, name) } }
             }
-            r.onFailure { pod.flash(it.message ?: "Import failed") }
+            r.onFailure { pod.flash(it.message ?: uiText("Import failed")) }
             r.getOrNull()?.firstOrNull()?.let { styleInstalled(it) }
         }
     }
