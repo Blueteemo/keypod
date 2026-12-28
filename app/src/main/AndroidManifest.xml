@@ -18,10 +18,10 @@
 
     <application
         android:name="com.ctify.player.CtifyApp"
-        android:label="KeyPod"
+        android:label="KeyPod 测试版"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:networkSecurityConfig="@xml/network_security_config"
         android:theme="@android:style/Theme.Black.NoTitleBar.Fullscreen">
 
@@ -35,7 +35,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
             <!-- Rockbox theme zips: "Open with KeyPod" installs them as a style -->
-            <intent-filter android:label="Install KeyPod style">
+            <intent-filter android:label="Install KeyPod test style">
                 <action android:name="android.intent.action.VIEW" />
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -64,7 +64,7 @@
             android:name="com.google.android.gms.car.application"
             android:resource="@xml/automotive_app_desc" />
 
-        <receiver android:name="com.keypod.Widget" android:exported="false" android:label="KeyPod">
+        <receiver android:name="com.keypod.Widget" android:exported="false" android:label="KeyPod 测试版">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

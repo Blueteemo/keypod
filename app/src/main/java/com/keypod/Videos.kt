@@ -246,7 +246,7 @@ object Videos {
         val v = ContentValues().apply {
             put(MediaStore.Video.Media.DISPLAY_NAME, name)
             put(MediaStore.Video.Media.MIME_TYPE, mime)
-            put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/KeyPod")
+            put(MediaStore.Video.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MOVIES}/KeyPod-test")
             put(MediaStore.Video.Media.IS_PENDING, 1)
         }
         val u = cr.insert(MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), v) ?: error("Can't save to Movies")
@@ -270,7 +270,7 @@ object Videos {
         ctx.contentResolver.query(
             MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
             arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME),
-            "${MediaStore.Video.Media.RELATIVE_PATH} LIKE ?", arrayOf("${Environment.DIRECTORY_MOVIES}/KeyPod%"),
+            "${MediaStore.Video.Media.RELATIVE_PATH} LIKE ?", arrayOf("${Environment.DIRECTORY_MOVIES}/KeyPod-test%"),
             "${MediaStore.Video.Media.DATE_ADDED} DESC",
         )?.use { c ->
             while (c.moveToNext()) out += c.getString(1).removeSuffix(".mp4") to

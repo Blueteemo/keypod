@@ -99,7 +99,7 @@ object Direct {
         tracks.forEach { t ->
             val url = best[t.id] ?: t.uri
             val ext = url.substringBefore('?').substringAfterLast('.', "").lowercase().takeIf { it.length in 2..4 } ?: "mp3"
-            val path = "KeyPod/${safe(t.artist)}/${safe(t.album)}/${safe(t.title)}.$ext"
+            val path = "KeyPod-test/${safe(t.artist)}/${safe(t.album)}/${safe(t.title)}.$ext"
             val req = Downloading.request(url, t.title, t.artist).addRequestHeader("User-Agent", Podcasts.AGENT)
             // shortcut: Android 8-9 keep these in KeyPod's own folder, which the media index doesn't read
             if (Build.VERSION.SDK_INT >= 29) req.setDestinationInExternalPublicDir(Environment.DIRECTORY_MUSIC, path)

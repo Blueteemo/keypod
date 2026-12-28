@@ -1,7 +1,7 @@
 name: KeyPod keypad validation
 on:
   push:
-    branches: [feature/zh-cn-c3]
+    branches: [feature/zh-cn-c3-device-test]
   workflow_dispatch:
 permissions:
   contents: read

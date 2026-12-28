@@ -16,7 +16,7 @@ import java.util.zip.ZipOutputStream
  * settings files (keys, styles, podcast subscriptions, books), zipped into Download/KeyPod/Backup.
  */
 object Backup {
-    const val FOLDER = "Download/KeyPod/Backup/"
+    const val FOLDER = "Download/KeyPod-test/Backup/"
 
     /** the files a backup holds, relative to the app's data folder */
     private fun files(c: Context): List<File> {

@@ -111,7 +111,7 @@ class PlaybackService : MediaLibraryService() {
         val app = application as CtifyApp
         playback = PlaybackController(this, player, app.repository, app.radio, ::showStationButtons)
         library = AutoLibrary(app.repository, app.radio)
-        mediaSession = MediaLibrarySession.Builder(this, player, SessionCallback()).build()
+        mediaSession = MediaLibrarySession.Builder(this, player, SessionCallback()).setId("keypod-zhcn-test").build()
     }
 
     /** Live radio has one item, so the system next/previous buttons switch stations instead. */

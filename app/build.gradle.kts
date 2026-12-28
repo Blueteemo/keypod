@@ -47,6 +47,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".zhcn.test" }
         release {
             // as in ctify: R8 strips reflection the YouTube extractor and Rhino need
             isMinifyEnabled = false

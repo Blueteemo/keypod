@@ -212,7 +212,7 @@ class Styles(private val ctx: Context) {
     }
 
     companion object {
-        const val FOLDER = "Download/KeyPod/Styles/"
+        const val FOLDER = "Download/KeyPod-test/Styles/"
         const val ORIGINAL = "Original"
         const val SAME = "Same as Menus"
         const val ADAPTIVE = "Adaptive"
